@@ -635,6 +635,7 @@ cd "/Users/jacekdudzic/Documents/Claude/Projects/ICPEMission.pl registration fun
 - Dane: `EVENT_POSTS` w `book/src/config.ts` (id, data, `rows` = rzędy zdjęć, `pull` = akapit-cytat), teksty w i18n `events.posts[id]` (tab, kind, place, title, paras, closing, photos = alt). Nowa relacja = wpis w EVENT_POSTS + teksty w 4 językach + zdjęcia `public/img/events/<id>-NN.jpg` (+ thumb-).
 - Malta: tekst EN verbatim z „From Malta to the World” (docx od Jacka), tłumaczenia PL/IT/ES moje. 10 zdjęć `malta-01..10.jpg`, ułożone w rzędy (szerokie osobno, pionowe po 2–3).
 - Bez JS wszystkie relacje wyświetlają się jedna pod drugą (zakładki ukryte).
+- Poprawka: dwa podobne ujęcia kaplicy (malta-01, malta-02) rozdzielone — 01 w 2. rzędzie, 02 w 4. Nie stawiać obok siebie podobnych zdjęć.
 
 ### Book events zamiast promocji polskiej premiery (2026-10-17)
 - Premiera PL odbyła się 16.10.2026 → z icpebook.org usunięte: pasek „Polish edition launch”, sekcja rejestracji Luma, status „Launch” w Wydaniach, `EVENTS` i skrypt `data-until`, klucze `launchBar` i `editions.launch`.

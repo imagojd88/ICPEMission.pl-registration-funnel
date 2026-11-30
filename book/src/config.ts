@@ -68,10 +68,10 @@ export const EVENT_POSTS: { id: string; date: string; pull?: number; rows: Event
     id: 'malta-2025', date: '2025-10-24',
     rows: [
       [ph('malta-08.jpg', 1600, 1066)],
-      [ph('malta-01.jpg', 900, 1600), ph('malta-02.jpg', 900, 1600), ph('malta-10.jpg', 1066, 1600)],
+      [ph('malta-01.jpg', 900, 1600), ph('malta-10.jpg', 1066, 1600), ph('malta-03.jpg', 900, 1600)],
       [ph('malta-07.jpg', 1600, 900)],
-      [ph('malta-03.jpg', 900, 1600), ph('malta-04.jpg', 900, 1600), ph('malta-06.jpg', 900, 1600)],
-      [ph('malta-05.jpg', 900, 1600), ph('malta-09.jpg', 1472, 1600)],
+      [ph('malta-04.jpg', 900, 1600), ph('malta-05.jpg', 900, 1600), ph('malta-02.jpg', 900, 1600)],
+      [ph('malta-06.jpg', 900, 1600), ph('malta-09.jpg', 1472, 1600)],
     ],
   },
 ];
