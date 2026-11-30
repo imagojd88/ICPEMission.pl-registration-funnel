@@ -50,12 +50,12 @@ const en: Dict = {
       { year: 'Early 1980s', place: 'Malta', text: 'Anna and Mario gather people who want to live like the first Christians: a community open to all and guided by the Holy Spirit.' },
       { year: '1985', place: 'Malta', text: 'The Institute for World Evangelisation – ICPE Mission is founded and begins forming and sending lay missionaries.' },
       { year: 'The decades that follow', place: 'Every continent', text: 'Missionaries reach some of the world’s toughest places, and HopeXchange, the humanitarian arm of the mission, is born.' },
-      { year: '2025', place: 'The whole Church', text: 'The 40th anniversary of the ICPE Mission, and A Cast of Light is published in English.' },
+      { year: '2025', place: 'Legacy in Print', text: 'ICPE Mission celebrates its 40th anniversary, and A Cast of Light is published in English.' },
       { year: '2026', place: 'New languages', text: 'The Polish edition is launched in Kraków; Italian and Spanish editions follow.' },
     ],
   },
   author: {
-    lead: 'Co-founder of the ICPE Mission. With her husband Mario she has guided its global growth, including its humanitarian arm, HopeXchange.',
+    lead: 'Co-founder of the ICPE Mission. Alongside her husband Mario, she helped guide its growth, and fostered the development of HopeXchange, its humanitarian arm.',
     p1: 'Holding a Licentiate in Sacred Theology (Rome), Anna devotes her time to retreats, formation and pastoral care within the ICPE Mission. She also runs seminars with Mario on marriage, leadership and discernment.',
     p2: 'Passionate about education and women’s dignity, she founded an educational programme for underprivileged children in Ghana and established Woman-to-Woman, a ministry empowering women worldwide. Anna and Mario make their home in Malta, where they live when not travelling for ministry and mission.',
     caption: 'Anna Cappello Fava',
@@ -98,7 +98,7 @@ const en: Dict = {
     },
   },
   events: {
-    h2: "Book events", lead: "Stories from launches and gatherings around the book.",
+    h2: "Book events", lead: "A glimpse into the launches, talks, and encounters inspired by the book.",
     cta: "Order your copy", ctaAlt: "Polish edition", more: "Also read",
     posts: {
       'krakow-2026': {

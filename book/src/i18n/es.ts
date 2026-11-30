@@ -52,12 +52,12 @@ const es: Dict = {
       { year: 'Principios de los 80', place: 'Malta', text: 'Anna y Mario reúnen a personas que desean vivir como los primeros cristianos: una comunidad abierta a todos y guiada por el Espíritu Santo.' },
       { year: '1985', place: 'Malta', text: 'Nace el Instituto para la Evangelización Mundial – Misión ICPE, que empieza a formar y enviar misioneros laicos.' },
       { year: 'Las décadas siguientes', place: 'Todos los continentes', text: 'Los misioneros llegan a algunos de los lugares más difíciles del mundo; nace HopeXchange, el brazo humanitario de la misión.' },
-      { year: '2025', place: 'Toda la Iglesia', text: 'El 40.º aniversario de la Misión ICPE y la publicación del libro en inglés.' },
+      { year: '2025', place: 'Un legado impreso', text: 'La Misión ICPE celebra su 40.º aniversario y A Cast of Light se publica en inglés.' },
       { year: '2026', place: 'Nuevos idiomas', text: 'La edición polaca se presenta en Cracovia; le siguen las ediciones italiana y española.' },
     ],
   },
   author: {
-    lead: 'Anna Cappello Fava y su esposo, Mario, cofundaron la Misión ICPE y desde entonces han guiado su crecimiento global, incluido su brazo humanitario, HopeXchange.',
+    lead: 'Cofundadora de la Misión ICPE. Junto a su esposo, Mario, ayudó a guiar su crecimiento e impulsó el desarrollo de HopeXchange, su brazo humanitario.',
     p1: 'Licenciada en Sagrada Teología (Roma), Anna dedica su tiempo a retiros, formación y atención pastoral en la Misión ICPE. También imparte seminarios con Mario sobre matrimonio, liderazgo y discernimiento.',
     p2: 'Apasionada por la educación y la dignidad de la mujer, fundó un programa educativo para niños desfavorecidos en Ghana y Woman-to-Woman, un ministerio que empodera a mujeres de todo el mundo. Anna y Mario viven en Malta cuando no viajan por motivos ministeriales y misioneros.',
     caption: 'Anna Cappello Fava',
@@ -100,7 +100,7 @@ const es: Dict = {
     },
   },
   events: {
-    h2: "Eventos del libro", lead: "Crónicas de presentaciones y encuentros en torno al libro.",
+    h2: "Eventos del libro", lead: "Una mirada a las presentaciones, charlas y encuentros inspirados por el libro.",
     cta: "Pide tu ejemplar", ctaAlt: "Edición polaca", more: "Lee también",
     posts: {
       'krakow-2026': {

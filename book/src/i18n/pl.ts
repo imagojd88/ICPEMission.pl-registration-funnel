@@ -51,12 +51,12 @@ const pl: Dict = {
       { year: 'Początek lat 80.', place: 'Malta', text: 'Anna i Mario gromadzą ludzi, którzy chcą żyć jak pierwsi chrześcijanie: we wspólnocie otwartej dla każdego i prowadzonej przez Ducha Świętego.' },
       { year: '1985', place: 'Malta', text: 'Powstaje Instytut Ewangelizacji Świata – ICPE Mission. Wspólnota zaczyna formować świeckich i posyłać ich w świat.' },
       { year: 'Kolejne dekady', place: 'Wszystkie kontynenty', text: 'Misjonarze docierają do najtrudniejszych miejsc świata. Rodzi się HopeXchange, humanitarne ramię misji.' },
-      { year: '2025', place: 'Cały Kościół', text: 'Czterdziesta rocznica założenia ICPE Mission. Książka ukazuje się po angielsku.' },
+      { year: '2025', place: 'Dziedzictwo na piśmie', text: 'ICPE Mission świętuje 40-lecie, a „A Cast of Light” ukazuje się po angielsku.' },
       { year: '2026', place: 'Nowe języki', text: 'Polska edycja ma premierę w Krakowie; w przygotowaniu wydania włoskie i hiszpańskie.' },
     ],
   },
   author: {
-    lead: 'Współzałożycielka ICPE Mission. Od ponad czterdziestu lat razem z mężem Mario prowadzi rozwój wspólnoty na całym świecie, także jej humanitarnego ramienia HopeXchange.',
+    lead: 'Współzałożycielka ICPE Mission. Razem z mężem Mario pomagała kierować jej rozwojem i wspierała powstanie HopeXchange, humanitarnego ramienia misji.',
     p1: 'Ukończyła teologię w Rzymie (licencjat kanoniczny). Prowadzi rekolekcje, formację i opiekę duszpasterską w ICPE Mission, a z Mario seminaria o małżeństwie, przywództwie i rozeznawaniu.',
     p2: 'Bliska jest jej edukacja i godność kobiet: założyła program edukacyjny dla dzieci w Ghanie oraz Woman-to-Woman, posługę wspierającą kobiety na całym świecie. Gdy nie jest w podróży misyjnej, mieszka z mężem na Malcie.',
     caption: 'Anna Cappello Fava',
@@ -92,7 +92,7 @@ const pl: Dict = {
     },
   },
   events: {
-    h2: "Spotkania z książką", lead: "Relacje z premier i spotkań wokół książki.",
+    h2: "Spotkania z książką", lead: "Migawki z premier, rozmów i spotkań, które zainspirowała książka.",
     cta: "Zamów polskie wydanie", ctaAlt: "Wydanie angielskie", more: "Przeczytaj też",
     posts: {
       'krakow-2026': {

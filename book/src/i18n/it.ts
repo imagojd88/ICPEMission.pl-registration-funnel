@@ -54,12 +54,12 @@ const it: Dict = {
       { year: 'Inizio anni ’80', place: 'Malta', text: 'Anna e Mario riuniscono persone che desiderano vivere come i primi cristiani: una comunità aperta a tutti e guidata dallo Spirito Santo.' },
       { year: '1985', place: 'Malta', text: 'Nasce l’Institute for World Evangelisation – ICPE Mission, che inizia a formare e inviare missionari laici.' },
       { year: 'I decenni seguenti', place: 'Tutti i continenti', text: 'I missionari raggiungono alcuni dei luoghi più difficili del mondo; nasce HopeXchange, l’iniziativa umanitaria della missione.' },
-      { year: '2025', place: 'Tutta la Chiesa', text: 'Il 40° anniversario dell’ICPE Mission e la pubblicazione del libro in inglese.' },
+      { year: '2025', place: 'Un’eredità sulla carta', text: 'L’ICPE Mission celebra il suo 40° anniversario e A Cast of Light viene pubblicato in inglese.' },
       { year: '2026', place: 'Nuove lingue', text: 'L’edizione polacca viene presentata a Cracovia; seguono le edizioni italiana e spagnola.' },
     ],
   },
   author: {
-    lead: 'Anna Cappello Fava e suo marito Mario sono i co-fondatori dell’ICPE Mission, che guidano da anni promuovendone la crescita a livello globale, inclusa la sua iniziativa umanitaria, HopeXchange.',
+    lead: 'Co-fondatrice dell’ICPE Mission. Insieme al marito Mario ne ha guidato la crescita e ha favorito lo sviluppo di HopeXchange, il suo braccio umanitario.',
     p1: 'Laureata in Sacra Teologia a Roma, Anna si dedica attivamente ai ritiri spirituali, alla formazione e alla cura pastorale dell’ICPE Mission. Insieme a Mario, conduce seminari su tematiche relative al matrimonio, alla leadership e al discernimento.',
     p2: 'Appassionata di educazione e della dignità femminile, ha avviato un programma educativo per i bambini svantaggiati in Ghana e fondato Woman-to-Woman, un ministero dedicato all’emancipazione delle donne in tutto il mondo. Anna e Mario risiedono a Malta, quando non sono impegnati nei viaggi per il loro ministero e per le opere missionarie.',
     caption: 'Anna Cappello Fava',
@@ -102,7 +102,7 @@ const it: Dict = {
     },
   },
   events: {
-    h2: "Eventi del libro", lead: "Racconti dalle presentazioni e dagli incontri intorno al libro.",
+    h2: "Eventi del libro", lead: "Uno sguardo alle presentazioni, ai dialoghi e agli incontri ispirati dal libro.",
     cta: "Ordina la tua copia", ctaAlt: "Edizione polacca", more: "Leggi anche",
     posts: {
       'krakow-2026': {
