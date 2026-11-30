@@ -14,6 +14,7 @@ import PaymentsScreen from '@/components/admin/payments/PaymentsScreen'
 import DeskActivityScreen from '@/components/admin/desk/DeskActivityScreen'
 import CoursesScreen from '@/components/admin/courses/CoursesScreen'
 import LibraryScreen from '@/components/admin/library/LibraryScreen'
+import IcpebookScreen from '@/components/admin/icpebook/IcpebookScreen'
 import HelpScreen, { HELP_HASH } from '@/components/admin/help/HelpScreen'
 import PanelVersionBanner from '@/components/admin/PanelVersionBanner'
 import { markInternalBrowserOnce } from '@/lib/analytics'
@@ -28,6 +29,7 @@ type AdminScreen =
   | 'attendance'
   | 'desk'
   | 'courses'
+  | 'icpebook'
   | 'settings'
   | 'help'
 
@@ -41,6 +43,7 @@ const SCREEN_TITLES: Record<AdminScreen, { title: string; subtitle?: string }> =
   attendance: { title: 'Obecność', subtitle: 'Lista obecności i weryfikacja uczestników' },
   desk: { title: 'Recepcja', subtitle: 'Prośby dodatkowe gości i dziennik działań stanowiska przyjęć' },
   courses: { title: 'Formacja online', subtitle: 'Kursy online: filmy, materiały PDF i dostęp kursantów' },
+  icpebook: { title: 'icpebook admin', subtitle: 'Lista mailowa strony książki icpebook.org — zapisy z formularza „Join the email community”' },
   settings: { title: 'Ustawienia', subtitle: 'Konfiguracja systemu i konta' },
   help: { title: 'Pomoc', subtitle: 'Instrukcje dla administratora: recepcja, eventy, zgłoszenia, płatności' },
 }
@@ -138,6 +141,8 @@ export default function AdminPanel() {
         return <DeskActivityScreen />
       case 'courses':
         return <CoursesScreen />
+      case 'icpebook':
+        return <IcpebookScreen />
       case 'settings':
         return <SettingsScreen onLogout={handleLogout} />
       case 'help':

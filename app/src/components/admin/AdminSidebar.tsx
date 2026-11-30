@@ -9,6 +9,7 @@ import {
   ConciergeBell,
   Settings,
   GraduationCap,
+  BookOpen,
   Library,
   LifeBuoy,
   LogOut,
@@ -29,6 +30,7 @@ type AdminScreen =
   | 'attendance'
   | 'desk'
   | 'courses'
+  | 'icpebook'
   | 'settings'
   | 'help'
 
@@ -49,6 +51,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'attendance', label: 'Obecność', icon: UserCheck },
   { id: 'desk', label: 'Recepcja', icon: ConciergeBell },
   { id: 'courses', label: 'Formacja online', icon: GraduationCap },
+  { id: 'icpebook', label: 'icpebook admin', icon: BookOpen },
   { id: 'settings', label: 'Ustawienia', icon: Settings },
   { id: 'help', label: 'Pomoc', icon: LifeBuoy },
 ]

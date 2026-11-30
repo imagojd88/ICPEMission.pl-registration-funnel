@@ -1,4 +1,4 @@
-import { BadRequestException, HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -155,10 +155,21 @@ export class BookNewsletterService {
   async list() {
     const rows = await this.prisma.bookSubscriber.findMany({
       orderBy: { createdAt: 'desc' },
-      select: { email: true, firstName: true, locale: true, status: true, createdAt: true, confirmedAt: true, unsubscribedAt: true },
+      select: {
+        id: true, email: true, firstName: true, locale: true, status: true, consentText: true,
+        createdAt: true, lastSentAt: true, confirmedAt: true, unsubscribedAt: true,
+      },
     });
     const count = (s: string) => rows.filter((r) => r.status === s).length;
     return { confirmed: count('CONFIRMED'), pending: count('PENDING'), unsubscribed: count('UNSUBSCRIBED'), rows };
+  }
+
+  /** Trwałe usunięcie osoby z listy (prośba o usunięcie danych — RODO). */
+  async remove(id: string): Promise<{ ok: true }> {
+    await this.prisma.bookSubscriber.delete({ where: { id } }).catch(() => {
+      throw new NotFoundException('Nie ma takiego adresu na liście.');
+    });
+    return { ok: true };
   }
 
   /** CSV potwierdzonych adresów (do importu w narzędziu mailingowym). */

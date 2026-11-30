@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -42,6 +42,14 @@ export class BookNewsletterController {
   @ApiOperation({ summary: 'Lista zapisanych (wszystkie statusy) + liczniki' })
   list() {
     return this.svc.list();
+  }
+
+  @Delete('admin/book-newsletter/:id')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Usuń osobę z listy (RODO)' })
+  remove(@Param('id') id: string) {
+    return this.svc.remove(id);
   }
 
   @Get('admin/book-newsletter.csv')

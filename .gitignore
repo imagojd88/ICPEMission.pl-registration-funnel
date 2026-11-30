@@ -25,3 +25,4 @@ _to_delete/
 Claude outputs/
 .api-src.tgz
 .newsletter.tgz
+.app-src.tgz
