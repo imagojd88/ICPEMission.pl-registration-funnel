@@ -4,6 +4,12 @@ export interface Endorsement {
   text: string;
 }
 
+/** Relacja z wydarzenia. `paras` i `closing` mogą zawierać <em>. `photos` = opisy (alt) w kolejności zdjęć z config. */
+export interface EventPost {
+  tab: string; kind: string; place: string; title: string;
+  paras: string[]; closing: string; photos: string[];
+}
+
 export interface Dict {
   htmlLang: string;
   nativeName: string;
@@ -28,8 +34,8 @@ export interface Dict {
     download: string; soon: string; read: string;
     newsletter: { h: string; firstName: string; email: string; submit: string; gdpr: string; fallback: string };
   };
-  /** Sekcja „Book events”: relacje z wydarzeń. `paras` mogą zawierać <em>. */
-  events: { h2: string; lead: string; place: string; title: string; paras: string[]; closing: string; cta: string; ctaAlt: string; photos: string[] };
+  /** Sekcja „Book events”: zakładki z relacjami. Klucze `posts` = `id` z EVENT_POSTS (config.ts). */
+  events: { h2: string; lead: string; cta: string; ctaAlt: string; more: string; posts: Record<string, EventPost> };
   footer: { about: string; contact: string; follow: string };
   consent: { text: string; accept: string; decline: string; settings: string };
   extracts: { title: string; lead: string; note: string; copy: string; copied: string; share: string; back: string; ctaH: string; cta: string; description: string };

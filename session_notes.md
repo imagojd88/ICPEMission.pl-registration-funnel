@@ -630,6 +630,12 @@ cd "/Users/jacekdudzic/Documents/Claude/Projects/ICPEMission.pl registration fun
 
 ## Dziennik prac — nowa strona icpebook.org („A Cast of Light")
 
+### Book events: zakładki z relacjami + premiera na Malcie (2026-11-30)
+- Sekcja `#events` na icpebook.org ma teraz zakładki (karty: data, miejsce, rodzaj wydarzenia), od najnowszej: Kraków 16.10.2026 (premiera PL) i Valletta 24.10.2025 (premiera książki, 40-lecie ICPE). Przełączanie bez opuszczania strony, strzałki na klawiaturze, adres `#ev-<id>` (np. icpebook.org/#ev-malta-2025) otwiera daną relację; pod artykułem karta „Also read” do następnej relacji. GA: zdarzenie `event_tab`.
+- Dane: `EVENT_POSTS` w `book/src/config.ts` (id, data, `rows` = rzędy zdjęć, `pull` = akapit-cytat), teksty w i18n `events.posts[id]` (tab, kind, place, title, paras, closing, photos = alt). Nowa relacja = wpis w EVENT_POSTS + teksty w 4 językach + zdjęcia `public/img/events/<id>-NN.jpg` (+ thumb-).
+- Malta: tekst EN verbatim z „From Malta to the World” (docx od Jacka), tłumaczenia PL/IT/ES moje. 10 zdjęć `malta-01..10.jpg`, ułożone w rzędy (szerokie osobno, pionowe po 2–3).
+- Bez JS wszystkie relacje wyświetlają się jedna pod drugą (zakładki ukryte).
+
 ### Book events zamiast promocji polskiej premiery (2026-10-17)
 - Premiera PL odbyła się 16.10.2026 → z icpebook.org usunięte: pasek „Polish edition launch”, sekcja rejestracji Luma, status „Launch” w Wydaniach, `EVENTS` i skrypt `data-until`, klucze `launchBar` i `editions.launch`.
 - PL edycja w `EDITIONS` ma status `available` (przycisk „Polish edition” → icpemission.pl/promyk-swiatla). Teksty hero/journey we wszystkich 4 językach zaktualizowane (PL dostępne). PL CTA: „Zamów polskie wydanie”.

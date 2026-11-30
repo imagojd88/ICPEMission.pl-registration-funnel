@@ -2,7 +2,7 @@
 import { DICTS } from '../i18n';
 import Analytics from './Analytics.astro';
 import GAHead from './GAHead.astro';
-import { LANGS, LINKS, EDITIONS, NEWS, GALLERY, RESOURCES, NEWSLETTER_ACTION, COVERS, DEFAULT_COVER, GA_ID, langPath, type Lang } from '../config';
+import { LANGS, LINKS, EDITIONS, EVENT_POSTS, GALLERY, RESOURCES, NEWSLETTER_ACTION, COVERS, DEFAULT_COVER, GA_ID, langPath, type Lang } from '../config';
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
@@ -22,12 +22,14 @@ const titleB = tw.slice(cut).join(' ');
 const fmtShort = (iso: string) => new Intl.DateTimeFormat(t.htmlLang === 'en' ? 'en-GB' : t.htmlLang, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(iso + 'T12:00:00Z'));
 // Book events: drugi przycisk prowadzi do „drugiego” wydania (PL ↔ EN).
 const altHref = lang === 'pl' ? LINKS.amazon : LINKS.polishEdition;
-// Book events: rzędy zdjęć — poziome osobno, pozostałe parami (wspólna wysokość w rzędzie).
-const newsRows: { p: (typeof NEWS.photos)[number]; i: number }[][] = [];
-NEWS.photos.forEach((p, i) => {
-  const last = newsRows[newsRows.length - 1];
-  if (p.w / p.h > 1.3 || !last || last.length > 1 || last[0].p.w / last[0].p.h > 1.3) newsRows.push([{ p, i }]);
-  else last.push({ p, i });
+// Book events: zakładki; numer kolejny zdjęcia (do opisu alt) liczony przez wszystkie rzędy.
+const eventPosts = EVENT_POSTS.map((e, k) => {
+  let n = 0;
+  return {
+    ...e, post: t.events.posts[e.id],
+    rows: e.rows.map((row) => row.map((p) => ({ p, i: n++ }))),
+    next: EVENT_POSTS.length > 1 ? EVENT_POSTS[(k + 1) % EVENT_POSTS.length] : undefined,
+  };
 });
 
 const galleryTabs = (['community', 'outreach', 'events'] as const).map((k) => ({ key: k, label: t.gallery.tabs[k], photos: GALLERY[k] }));
@@ -247,35 +249,55 @@ const longQuote = (s: string) => s.length > 520;
     </div>
   </section>
 
-  <section class="sec tint" id="events">
+  <section class="sec tint" id="events" data-events>
     <div class="wrap">
       <div class="nw-head">
         <h2 class="h2">{t.events.h2}</h2>
         <p class="lead">{t.events.lead}</p>
       </div>
-      <article class="nw">
-        <div class="nw-photos">
-          {newsRows.map((row) => (
-            <div class="nw-row">
-              {row.map(({ p, i }) => (
-                <a class="nw-ph" href={`/img/events/${p.file}`} data-full={`/img/events/${p.file}`} style={`--r:${(p.w / p.h).toFixed(4)}`}>
-                  <img src={`/img/events/thumb-${p.file}`} alt={t.events.photos[i] ?? ''} width={p.w} height={p.h} loading="lazy" />
-                </a>
-              ))}
-            </div>
+      {eventPosts.length > 1 && (
+        <div class="ev-tabs" role="tablist" aria-label={t.events.h2}>
+          {eventPosts.map((e, k) => (
+            <button type="button" role="tab" id={`evtab-${e.id}`} aria-controls={`ev-${e.id}`} aria-selected={k === 0 ? 'true' : 'false'} tabindex={k === 0 ? 0 : -1} data-ga="event_tab" data-ga-label={e.id}>
+              <span class="evt-date">{fmtShort(e.date)}</span>
+              <span class="evt-place">{e.post.tab}</span>
+              <span class="evt-kind">{e.post.kind}</span>
+            </button>
           ))}
         </div>
-        <div class="nw-body">
-          <p class="nw-meta"><time datetime={NEWS.date}>{fmtShort(NEWS.date)}</time><span aria-hidden="true">·</span>{t.events.place}</p>
-          <h3 class="nw-title">{t.events.title}</h3>
-          {t.events.paras.map((para, i) => <p class={i === 3 ? 'nw-pull' : undefined} set:html={para} />)}
-          <p class="nw-closing">{t.events.closing}</p>
-          <p class="nw-cta">
-            <a class="btn btn-ink" href={primaryHref} target="_blank" rel="noopener" data-ga="order_click" data-ga-label="events">{t.events.cta}</a>
-            <a class="link" href={altHref} target="_blank" rel="noopener" data-ga="edition_click" data-ga-label="events_alt">{t.events.ctaAlt}</a>
-          </p>
-        </div>
-      </article>
+      )}
+      {eventPosts.map((e, k) => (
+        <article class={`nw${k === 0 ? ' is-on' : ''}`} id={`ev-${e.id}`} role={eventPosts.length > 1 ? 'tabpanel' : undefined} aria-labelledby={eventPosts.length > 1 ? `evtab-${e.id}` : undefined}>
+          <div class="nw-photos">
+            {e.rows.map((row) => (
+              <div class="nw-row">
+                {row.map(({ p, i }) => (
+                  <a class="nw-ph" href={`/img/events/${p.file}`} data-full={`/img/events/${p.file}`} style={`--r:${(p.w / p.h).toFixed(4)}`}>
+                    <img src={`/img/events/thumb-${p.file}`} alt={e.post.photos[i] ?? ''} width={p.w} height={p.h} loading="lazy" />
+                  </a>
+                ))}
+              </div>
+            ))}
+          </div>
+          <div class="nw-body">
+            <p class="nw-meta"><time datetime={e.date}>{fmtShort(e.date)}</time><span aria-hidden="true">·</span>{e.post.place}</p>
+            <h3 class="nw-title">{e.post.title}</h3>
+            {e.post.paras.map((para, i) => <p class={i === e.pull ? 'nw-pull' : undefined} set:html={para} />)}
+            <p class="nw-closing" set:html={e.post.closing} />
+            <p class="nw-cta">
+              <a class="btn btn-ink" href={primaryHref} target="_blank" rel="noopener" data-ga="order_click" data-ga-label={`events_${e.id}`}>{t.events.cta}</a>
+              <a class="link" href={altHref} target="_blank" rel="noopener" data-ga="edition_click" data-ga-label="events_alt">{t.events.ctaAlt}</a>
+            </p>
+            {e.next && (
+              <a class="nw-next" href={`#ev-${e.next.id}`} data-ev-go={e.next.id}>
+                <span class="nw-next-l">{t.events.more}</span>
+                <span class="nw-next-t">{t.events.posts[e.next.id].title}</span>
+                <span class="nw-next-m">{fmtShort(e.next.date)} · {t.events.posts[e.next.id].tab}</span>
+              </a>
+            )}
+          </div>
+        </article>
+      ))}
     </div>
   </section>
 
@@ -593,6 +615,29 @@ const longQuote = (s: string) => s.length > 520;
 
   /* Wydarzenie */
   .nw-head { max-width: 760px; }
+  .ev-tabs { margin-top: 40px; display: none; gap: 12px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+  .ev-tabs::-webkit-scrollbar { display: none; }
+  .js .ev-tabs { display: flex; }
+  .ev-tabs [role=tab] { flex: 0 0 auto; min-width: 240px; display: grid; gap: 4px; text-align: left; padding: 16px 22px 18px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; transition: background .25s, border-color .25s, color .25s; }
+  .ev-tabs [role=tab]:hover { border-color: var(--ember); }
+  .ev-tabs [role=tab]:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
+  .ev-tabs [aria-selected=true] { background: var(--night); border-color: var(--night); color: var(--day); }
+  .evt-date { font-size: 12.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ember); }
+  .evt-place { font-family: var(--serif); font-size: 30px; line-height: 1.1; }
+  .evt-kind { font-size: 14px; color: var(--ink-soft); }
+  .ev-tabs [aria-selected=true] .evt-date { color: var(--beam); }
+  .ev-tabs [aria-selected=true] .evt-kind { color: rgba(245, 241, 226, .7); }
+  .js .nw:not(.is-on) { display: none; }
+  .nw.is-on { animation: nwIn .45s cubic-bezier(.2, .7, .2, 1); }
+  @keyframes nwIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .nw + .nw { border-top: 1px solid var(--line); padding-top: 64px; }
+  .js .nw + .nw { border-top: 0; padding-top: 0; }
+  .nw-next { margin-top: 44px; display: grid; gap: 4px; padding: 22px 24px; border-radius: 12px; background: var(--day); text-decoration: none; color: var(--ink); border: 1px solid var(--line); transition: border-color .25s; }
+  .nw-next:hover { border-color: var(--ember); }
+  .nw-next-l { font-size: 12.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ember); }
+  .nw-next-t { font-family: var(--serif); font-size: 24px; line-height: 1.2; }
+  .nw-next-t::after { content: ' →'; color: var(--ember); }
+  .nw-next-m { font-size: 14px; color: var(--ink-soft); }
   .nw { margin-top: 48px; display: grid; grid-template-columns: 1fr 1.05fr; gap: 64px; align-items: start; }
   .nw-photos { position: sticky; top: 96px; display: grid; gap: 12px; }
   .nw-row { display: flex; gap: 12px; }
@@ -624,6 +669,7 @@ const longQuote = (s: string) => s.length > 520;
   @media (max-width: 1100px) { .nav-links { display: none; } .nav-in { justify-content: flex-end; } .brand { margin-right: auto; } .menu { display: block; } }
   @media (max-width: 1000px) {
     .nw { grid-template-columns: 1fr; gap: 40px; }
+
     .nw-photos { position: static; }
     .hero-in { grid-template-columns: 1fr; gap: 56px; }
     .hero-book { justify-self: start; margin-left: 40px; }
@@ -641,6 +687,11 @@ const longQuote = (s: string) => s.length > 520;
     .foot-grid { grid-template-columns: 1fr; }
   }
   @media (max-width: 640px) {
+    .js .ev-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; overflow: visible; }
+    .ev-tabs [role=tab] { min-width: 0; padding: 12px 14px 14px; }
+    .evt-date { font-size: 11px; letter-spacing: .05em; }
+    .evt-place { font-size: 21px; }
+    .evt-kind { font-size: 13px; }
     .wrap, .hero-in, .nav-in { padding-left: 20px; padding-right: 20px; }
     .nav-in { padding-top: 12px; padding-bottom: 12px; gap: 8px; }
     .brand span { font-size: 20px; }
@@ -659,6 +710,7 @@ const longQuote = (s: string) => s.length > 520;
   @media (prefers-reduced-motion: reduce) {
     .ray, .hero-copy > *, .hero-book { animation: none !important; }
     .book, .gal-item img, .nw-ph img { transition: none; }
+    .nw.is-on { animation: none; }
     .promise-text .w { color: var(--beam-hi); }
     html { scroll-behavior: auto; }
   }
@@ -753,6 +805,33 @@ const longQuote = (s: string) => s.length > 520;
         timer = setInterval(function () { if (!paused) show((cur + 1) % qs.length); }, 14000);
         voices.addEventListener('mouseenter', function () { paused = true; }); voices.addEventListener('mouseleave', function () { if (!timer) return; paused = false; });
       }
+    }
+
+    // Book events: zakładki z relacjami (strzałki, #ev-… w adresie, link „Przeczytaj też”).
+    var evs = document.querySelector('[data-events]');
+    if (evs) {
+      var etabs = Array.prototype.slice.call(evs.querySelectorAll('[role=tab]'));
+      var evIdx = function (id) { for (var k = 0; k < etabs.length; k++) if (etabs[k].getAttribute('aria-controls') === 'ev-' + id) return k; return -1; };
+      var evSel = function (i, opts) {
+        opts = opts || {};
+        etabs.forEach(function (t, j) { var on = i === j; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; document.getElementById(t.getAttribute('aria-controls')).classList.toggle('is-on', on); });
+        etabs[i].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        if (opts.focus) etabs[i].focus();
+        if (opts.hash) history.replaceState(null, '', '#' + etabs[i].getAttribute('aria-controls'));
+        if (opts.scroll) { var top = etabs[i].parentElement.getBoundingClientRect().top + scrollY - 110; scrollTo({ top: top, behavior: reduce ? 'auto' : 'smooth' }); }
+      };
+      etabs.forEach(function (t, i) {
+        t.addEventListener('click', function () { evSel(i, { hash: true }); });
+        t.addEventListener('keydown', function (e) {
+          if (e.key === 'ArrowRight') { e.preventDefault(); evSel((i + 1) % etabs.length, { focus: true, hash: true }); }
+          if (e.key === 'ArrowLeft') { e.preventDefault(); evSel((i - 1 + etabs.length) % etabs.length, { focus: true, hash: true }); }
+        });
+      });
+      evs.querySelectorAll('[data-ev-go]').forEach(function (a) {
+        a.addEventListener('click', function (e) { var k = evIdx(a.getAttribute('data-ev-go')); if (k < 0) return; e.preventDefault(); evSel(k, { hash: true, scroll: true }); });
+      });
+      var fromHash = function () { var h = location.hash.replace('#ev-', ''); var k = location.hash.indexOf('#ev-') === 0 ? evIdx(h) : -1; if (k >= 0) evSel(k, { scroll: true }); };
+      fromHash(); addEventListener('hashchange', fromHash);
     }
 
     // Galeria: zakładki (strzałki) + podgląd zdjęć.

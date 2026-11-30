@@ -45,22 +45,36 @@ export const EDITIONS: { lang: Lang; native: string; title: string; status: 'ava
   { lang: 'es', native: 'Español', title: 'Un destello de luz. La historia de la misión ICPE', status: 'soon', format: 'eBook' },
 ];
 
+type EventPhoto = { file: string; w: number; h: number };
+const ph = (file: string, w: number, h: number): EventPhoto => ({ file, w, h });
+
 /**
- * Sekcja „Book events”: relacja z wydarzenia (teksty w i18n → events).
- * Zdjęcia w public/img/events/ (pełne + thumb-…), kolejność = podpisy `events.photos`.
- * Układ: zdjęcie poziome (w/h > 1.3) w osobnym rzędzie, pozostałe parami; w rzędzie wspólna wysokość, bez kadrowania.
+ * Sekcja „Book events”: zakładki z relacjami, od najnowszej (pierwsza jest otwarta).
+ * Teksty w i18n → events.posts[id]. Zdjęcia w public/img/events/ (pełne + thumb-…).
+ * `rows` = rzędy zdjęć (w rzędzie wspólna wysokość, bez kadrowania); opisy `photos` idą w tej samej kolejności.
+ * `pull` = numer akapitu wyróżnionego jako cytat (opcjonalnie).
  */
-export const NEWS = {
-  date: '2026-10-16',
-  photos: [
-    { file: 'krakow-01.jpg', w: 1600, h: 1121 },
-    { file: 'krakow-02.jpg', w: 901, h: 1600 },
-    { file: 'krakow-03.jpg', w: 1186, h: 1126 },
-    { file: 'krakow-04.jpg', w: 1152, h: 1127 },
-    { file: 'krakow-05.jpg', w: 1105, h: 1600 },
-    { file: 'krakow-06.jpg', w: 1600, h: 900 },
-  ],
-};
+export const EVENT_POSTS: { id: string; date: string; pull?: number; rows: EventPhoto[][] }[] = [
+  {
+    id: 'krakow-2026', date: '2026-10-16', pull: 3,
+    rows: [
+      [ph('krakow-01.jpg', 1600, 1121)],
+      [ph('krakow-02.jpg', 901, 1600), ph('krakow-03.jpg', 1186, 1126)],
+      [ph('krakow-04.jpg', 1152, 1127), ph('krakow-05.jpg', 1105, 1600)],
+      [ph('krakow-06.jpg', 1600, 900)],
+    ],
+  },
+  {
+    id: 'malta-2025', date: '2025-10-24',
+    rows: [
+      [ph('malta-08.jpg', 1600, 1066)],
+      [ph('malta-01.jpg', 900, 1600), ph('malta-02.jpg', 900, 1600), ph('malta-10.jpg', 1066, 1600)],
+      [ph('malta-07.jpg', 1600, 900)],
+      [ph('malta-03.jpg', 900, 1600), ph('malta-04.jpg', 900, 1600), ph('malta-06.jpg', 900, 1600)],
+      [ph('malta-05.jpg', 900, 1600), ph('malta-09.jpg', 1472, 1600)],
+    ],
+  },
+];
 
 /** Galeria: pliki w public/img/gallery/ (pełne + thumb-…). Wymiary pełnych plików. */
 export const GALLERY: Record<'community' | 'outreach' | 'events', { file: string; w: number; h: number }[]> = {
