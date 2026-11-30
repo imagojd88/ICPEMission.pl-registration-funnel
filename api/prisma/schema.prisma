@@ -939,3 +939,27 @@ model EventConfigHistory {
 
   @@index([instanceId, createdAt])
 }
+
+/// Lista mailowa strony książki icpebook.org („Join the email community”), double opt-in.
+/// Zapis → PENDING + mail z linkiem potwierdzającym → CONFIRMED. Wypisanie → UNSUBSCRIBED (rekord zostaje jako ślad zgody/wypisu).
+model BookSubscriber {
+  id             String    @id @default(cuid())
+  email          String    @unique // małe litery
+  firstName      String
+  /// język strony, z której się zapisano: en | pl | it | es
+  locale         String    @default("en")
+  /// PENDING | CONFIRMED | UNSUBSCRIBED
+  status         String    @default("PENDING")
+  /// losowy token z linków w mailach (potwierdzenie i wypisanie); nowy przy każdym ponownym zapisie
+  token          String    @unique
+  /// treść zgody pokazana przy formularzu (dowód zgody RODO)
+  consentText    String
+  source         String    @default("icpebook.org")
+  lastSentAt     DateTime?
+  confirmedAt    DateTime?
+  unsubscribedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status])
+}

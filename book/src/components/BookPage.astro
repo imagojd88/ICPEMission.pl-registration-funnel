@@ -2,7 +2,7 @@
 import { DICTS } from '../i18n';
 import Analytics from './Analytics.astro';
 import GAHead from './GAHead.astro';
-import { LANGS, LINKS, EDITIONS, EVENT_POSTS, GALLERY, RESOURCES, NEWSLETTER_ACTION, COVERS, DEFAULT_COVER, GA_ID, langPath, type Lang } from '../config';
+import { LANGS, LINKS, EDITIONS, EVENT_POSTS, GALLERY, RESOURCES, NEWSLETTER_API, TURNSTILE_SITE_KEY, COVERS, DEFAULT_COVER, GA_ID, langPath, type Lang } from '../config';
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
@@ -360,16 +360,25 @@ const longQuote = (s: string) => s.length > 520;
       </div>
       <div class="news" id="newsletter">
         <h3>{t.resources.newsletter.h}</h3>
-        {NEWSLETTER_ACTION ? (
-          <form class="news-form" method="post" action={NEWSLETTER_ACTION} target="_blank">
-            <div class="field"><label for="nl-name">{t.resources.newsletter.firstName}</label><input id="nl-name" name="FIRSTNAME" type="text" autocomplete="given-name" /></div>
-            <div class="field grow"><label for="nl-email">{t.resources.newsletter.email}</label><input id="nl-email" name="EMAIL" type="email" autocomplete="email" required /></div>
-            <button class="btn btn-beam" type="submit">{t.resources.newsletter.submit}</button>
+        {NEWSLETTER_API ? (
+          <form class="news-form" data-newsletter action={NEWSLETTER_API} method="post" novalidate
+            data-msg-sending={t.resources.newsletter.sending} data-msg-sent={t.resources.newsletter.sent}
+            data-msg-error={t.resources.newsletter.error} data-msg-captcha={t.resources.newsletter.captcha}>
+            <div class="field"><label for="nl-name">{t.resources.newsletter.firstName}</label><input id="nl-name" name="firstName" type="text" autocomplete="given-name" maxlength="80" required /></div>
+            <div class="field grow"><label for="nl-email">{t.resources.newsletter.email}</label><input id="nl-email" name="email" type="email" autocomplete="email" maxlength="200" required /></div>
+            <div class="hp" aria-hidden="true"><label for="nl-website">Website</label><input id="nl-website" name="website" type="text" tabindex="-1" autocomplete="off" /></div>
+            <input type="hidden" name="lang" value={lang} />
+            <input type="hidden" name="consentText" value={t.resources.newsletter.gdpr} />
+            <button class="btn btn-beam" type="submit" data-ga="newsletter_submit" data-ga-label={lang}>{t.resources.newsletter.submit}</button>
+            {TURNSTILE_SITE_KEY && <div class="cf-turnstile" data-sitekey={TURNSTILE_SITE_KEY} data-theme="dark" data-language={lang} data-appearance="interaction-only" data-action="newsletter"></div>}
             <p class="fine">{t.resources.newsletter.gdpr}</p>
           </form>
         ) : (
           <p><a class="btn btn-beam" href={`mailto:${LINKS.email}?subject=${encodeURIComponent(t.resources.newsletter.h)}`} data-ga="newsletter_click" data-ga-label="mailto">{t.resources.newsletter.fallback}</a></p>
         )}
+        <p class="news-msg" role="status" aria-live="polite" hidden
+          data-msg-confirmed={t.resources.newsletter.confirmed} data-msg-unsubscribed={t.resources.newsletter.unsubscribed} data-msg-invalid={t.resources.newsletter.invalid}></p>
+        {NEWSLETTER_API && TURNSTILE_SITE_KEY && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
       </div>
     </div>
   </section>
@@ -612,6 +621,13 @@ const longQuote = (s: string) => s.length > 520;
   .field input { min-height: 50px; padding: 0 18px; border-radius: 12px; border: 1px solid rgba(245, 241, 226, .25); background: rgba(245, 241, 226, .06); color: var(--day); font: inherit; }
   .field input:focus { border-color: var(--beam); outline: none; }
   .fine { flex-basis: 100%; font-size: 13px; color: rgba(245, 241, 226, .55); }
+  .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .cf-turnstile { flex-basis: 100%; }
+  .cf-turnstile:empty { display: none; }
+  .news-form.is-busy { opacity: .7; pointer-events: none; }
+  .news-form.is-done { display: none; }
+  .news-msg { margin-top: 20px; padding: 18px 22px; border-radius: 12px; border: 1px solid rgba(242, 212, 138, .35); background: rgba(242, 212, 138, .08); color: var(--day); font-size: 16px; line-height: 1.55; max-width: 720px; }
+  .news-msg.is-error { border-color: rgba(240, 140, 120, .5); background: rgba(240, 140, 120, .08); }
 
   /* Wydarzenie */
   .nw-head { max-width: 760px; }
@@ -805,6 +821,55 @@ const longQuote = (s: string) => s.length > 520;
         timer = setInterval(function () { if (!paused) show((cur + 1) % qs.length); }, 14000);
         voices.addEventListener('mouseenter', function () { paused = true; }); voices.addEventListener('mouseleave', function () { if (!timer) return; paused = false; });
       }
+    }
+
+    // Lista mailowa: zapis przez API (double opt-in) + komunikat po powrocie z linku w mailu.
+    var nl = document.querySelector('[data-newsletter]');
+    var nlMsg = document.querySelector('.news-msg');
+    var nlShow = function (text, isError) {
+      if (!nlMsg) return;
+      nlMsg.textContent = text; nlMsg.hidden = false; nlMsg.classList.toggle('is-error', !!isError);
+    };
+    if (nlMsg) {
+      var nlState = new URLSearchParams(location.search).get('newsletter');
+      var nlText = nlState && nlMsg.getAttribute('data-msg-' + nlState);
+      if (nlText) {
+        nlShow(nlText, nlState === 'invalid');
+        if (nlState === 'confirmed' && nl) nl.classList.add('is-done');
+        if (typeof gtag === 'function') gtag('event', 'newsletter_' + nlState);
+        history.replaceState(null, '', location.pathname + '#newsletter');
+      }
+    }
+    if (nl) {
+      nl.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!nl.checkValidity()) { nl.reportValidity(); return; }
+        var fd = new FormData(nl);
+        var body = {
+          firstName: String(fd.get('firstName') || ''), email: String(fd.get('email') || ''),
+          lang: String(fd.get('lang') || 'en'), consentText: String(fd.get('consentText') || ''),
+          website: String(fd.get('website') || ''), turnstileToken: String(fd.get('cf-turnstile-response') || ''),
+        };
+        if (nl.querySelector('.cf-turnstile') && !body.turnstileToken) { nlShow(nl.getAttribute('data-msg-captcha'), true); return; }
+        nl.classList.add('is-busy'); nlShow(nl.getAttribute('data-msg-sending'));
+        fetch(nl.action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            nl.classList.remove('is-busy');
+            if (res.ok) {
+              nl.classList.add('is-done'); nlShow(nl.getAttribute('data-msg-sent'));
+              if (typeof gtag === 'function') gtag('event', 'newsletter_signup', { page_language: body.lang });
+              return;
+            }
+            var captcha = res.d && res.d.message === 'captcha';
+            nlShow(nl.getAttribute(captcha ? 'data-msg-captcha' : 'data-msg-error'), true);
+            if (window.turnstile) window.turnstile.reset();
+          })
+          .catch(function () {
+            nl.classList.remove('is-busy'); nlShow(nl.getAttribute('data-msg-error'), true);
+            if (window.turnstile) window.turnstile.reset();
+          });
+      });
     }
 
     // Book events: zakładki z relacjami (strzałki, #ev-… w adresie, link „Przeczytaj też”).

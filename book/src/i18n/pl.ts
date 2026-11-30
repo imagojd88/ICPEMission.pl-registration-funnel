@@ -89,6 +89,13 @@ const pl: Dict = {
       submit: 'Zapisz się',
       gdpr: 'Dane osobowe przetwarzamy zgodnie z RODO. Możesz się wypisać w każdej chwili.',
       fallback: 'Napisz do nas, aby dołączyć',
+      sending: "Wysyłanie…",
+      sent: "Prawie gotowe! Wysłaliśmy Ci e-mail. Kliknij link w wiadomości, aby potwierdzić zapis.",
+      error: "Coś poszło nie tak. Spróbuj ponownie za chwilę albo napisz do nas: book@icpe.org.",
+      captcha: "Dokończ weryfikację zabezpieczającą i spróbuj ponownie.",
+      confirmed: "Dziękujemy! Zapis został potwierdzony. Witamy w społeczności.",
+      unsubscribed: "Wypisaliśmy Cię z listy. Nie będziesz już otrzymywać od nas wiadomości.",
+      invalid: "Ten link jest już nieaktualny. Możesz zapisać się ponownie poniżej.",
     },
   },
   events: {

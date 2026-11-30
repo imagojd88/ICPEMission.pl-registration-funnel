@@ -18,11 +18,17 @@ export const LINKS = {
 };
 
 /**
- * Formularz newslettera: adres `action` formularza z Brevo (Formularze ▸ Udostępnij ▸ HTML,
- * atrybut action). Puste → zamiast formularza przycisk „napisz do nas” (mailto).
- * Pola formularza: EMAIL i FIRSTNAME (domyślne nazwy w Brevo).
+ * Lista mailowa („Join the email community”): zapis przez API ICPE (`api/src/book-newsletter`),
+ * double opt-in (mail z linkiem potwierdzającym). Puste → przycisk „napisz do nas” (mailto).
  */
-export const NEWSLETTER_ACTION = '';
+export const NEWSLETTER_API = 'https://icpe-api.onrender.com/book-newsletter/subscribe';
+
+/**
+ * Cloudflare Turnstile (captcha) — klucz publiczny „Site key” widgetu (Cloudflare ▸ Turnstile).
+ * Klucz tajny („Secret key”) wpisuje się w Renderze jako TURNSTILE_SECRET usługi icpe-api.
+ * Puste → formularz bez captcha (działa, ale bez ochrony przed botami poza pułapką i limitem).
+ */
+export const TURNSTILE_SITE_KEY = '0x4AAAAAAGaCUJ0WOtgVFu05';
 
 /**
  * Google Analytics 4 — identyfikator strumienia danych (Admin ▸ Strumienie danych ▸ G-XXXXXXXXXX).

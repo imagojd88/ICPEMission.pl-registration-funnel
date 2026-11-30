@@ -99,6 +99,13 @@ const it: Dict = {
       submit: 'Iscriviti',
       gdpr: 'I dati personali saranno trattati in conformità al GDPR. Puoi annullare l’iscrizione in qualsiasi momento.',
       fallback: 'Scrivici per iscriverti',
+      sending: "Invio in corso…",
+      sent: "Ci siamo quasi! Ti abbiamo inviato un’email: clicca sul link per confermare l’iscrizione.",
+      error: "Qualcosa è andato storto. Riprova tra poco oppure scrivici a book@icpe.org.",
+      captcha: "Completa la verifica di sicurezza e riprova.",
+      confirmed: "Grazie! La tua iscrizione è confermata. Benvenuto/a nella comunità.",
+      unsubscribed: "La tua iscrizione è stata annullata. Non riceverai più email da noi.",
+      invalid: "Questo link non è più valido. Puoi iscriverti di nuovo qui sotto.",
     },
   },
   events: {

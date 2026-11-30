@@ -32,7 +32,11 @@ export interface Dict {
     h2: string; lead: string;
     items: { extracts: { title: string; text: string }; quotes: { title: string; text: string }; prayers: { title: string; text: string } };
     download: string; soon: string; read: string;
-    newsletter: { h: string; firstName: string; email: string; submit: string; gdpr: string; fallback: string };
+    newsletter: {
+      h: string; firstName: string; email: string; submit: string; gdpr: string; fallback: string;
+      /** komunikaty formularza i powrotu z linków w mailu (?newsletter=confirmed|unsubscribed|invalid) */
+      sending: string; sent: string; error: string; captcha: string; confirmed: string; unsubscribed: string; invalid: string;
+    };
   };
   /** Sekcja „Book events”: zakładki z relacjami. Klucze `posts` = `id` z EVENT_POSTS (config.ts). */
   events: { h2: string; lead: string; cta: string; ctaAlt: string; more: string; posts: Record<string, EventPost> };

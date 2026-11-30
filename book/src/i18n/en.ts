@@ -96,6 +96,13 @@ const en: Dict = {
       submit: 'Sign up',
       gdpr: 'Personal data will be processed in accordance with the GDPR. You can unsubscribe at any time.',
       fallback: 'Write to us to join',
+      sending: "Sending…",
+      sent: "Almost done! We have sent you an email. Please click the link inside to confirm your subscription.",
+      error: "Something went wrong. Please try again in a moment or write to us at book@icpe.org.",
+      captcha: "Please complete the security check and try again.",
+      confirmed: "Thank you! Your subscription is confirmed. Welcome to the community.",
+      unsubscribed: "You have been unsubscribed. You will not receive any more emails from us.",
+      invalid: "This link is no longer valid. You can sign up again below.",
     },
   },
   events: {

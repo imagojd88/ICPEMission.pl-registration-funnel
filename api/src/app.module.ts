@@ -21,6 +21,7 @@ import { CourseAccessModule } from './courses/course-access.module';
 import { CoursesModule } from './courses/courses.module';
 import { IcpeGoModule } from './icpe-go/icpe-go.module';
 import { DeskModule } from './desk/desk.module';
+import { BookNewsletterModule } from './book-newsletter/book-newsletter.module';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { DeskModule } from './desk/desk.module';
     CoursesModule,
     IcpeGoModule,
     DeskModule,
+    BookNewsletterModule,
   ],
 })
 export class AppModule {}

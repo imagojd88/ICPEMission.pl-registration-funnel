@@ -97,6 +97,13 @@ const es: Dict = {
       submit: 'Suscribirme',
       gdpr: 'Los datos personales se tratarán de conformidad con el RGPD. Puedes darte de baja en cualquier momento.',
       fallback: 'Escríbenos para suscribirte',
+      sending: "Enviando…",
+      sent: "¡Casi listo! Te hemos enviado un correo. Haz clic en el enlace para confirmar tu suscripción.",
+      error: "Algo ha salido mal. Inténtalo de nuevo en un momento o escríbenos a book@icpe.org.",
+      captcha: "Completa la verificación de seguridad e inténtalo de nuevo.",
+      confirmed: "¡Gracias! Tu suscripción está confirmada. Bienvenido/a a la comunidad.",
+      unsubscribed: "Te has dado de baja. Ya no recibirás más correos nuestros.",
+      invalid: "Este enlace ya no es válido. Puedes suscribirte de nuevo aquí abajo.",
     },
   },
   events: {

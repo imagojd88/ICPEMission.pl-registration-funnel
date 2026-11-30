@@ -79,6 +79,12 @@ services:
         sync: false
       - key: MAIL_REPLY_TO      # opcjonalnie: adres na odpowiedzi, np. warszawa@icpemission.pl
         sync: false
+      # Lista mailowa icpebook.org (book-newsletter): klucz tajny Cloudflare Turnstile
+      # (Cloudflare ▸ Turnstile ▸ widget icpebook.org ▸ Secret key). Pusty = zapis bez captcha.
+      - key: TURNSTILE_SECRET
+        sync: false
+      - key: BOOK_SITE_URL      # dokąd wracają linki z maili listy (potwierdzenie / wypisanie)
+        value: https://www.icpebook.org
       - key: SMTP_HOST          # np. smtp.poczta-domeny.pl
         sync: false
       - key: SMTP_PORT          # 587 (STARTTLS) lub 465 (SSL)

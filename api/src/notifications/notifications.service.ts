@@ -402,6 +402,10 @@ export interface MailPayload {
   locale: string;
   data: Record<string, unknown>;
   registrationId?: string;
+  /** Nadawca inny niż MAIL_FROM (np. lista icpebook.org). */
+  from?: string;
+  /** Adres do odpowiedzi inny niż MAIL_REPLY_TO. */
+  replyTo?: string;
 }
 
 @Injectable()
@@ -449,17 +453,17 @@ export class NotificationsService {
    * Wysyłka przez Resend (HTTP API, bez SDK — Node 20 ma wbudowany fetch).
    * Zwraca id wiadomości albo rzuca błąd z komunikatem Resenda (np. niezweryfikowana domena).
    */
-  private async sendViaResend(msg: { to: string; subject: string; text: string; html: string }): Promise<string> {
+  private async sendViaResend(msg: { to: string; subject: string; text: string; html: string; from?: string; replyTo?: string }): Promise<string> {
     const key = (this.config.get<string>('RESEND_API_KEY') ?? '').trim();
     if (!key) throw new Error('Brak RESEND_API_KEY w konfiguracji API');
     const body: Record<string, unknown> = {
-      from: this.fromAddress(),
+      from: msg.from || this.fromAddress(),
       to: [msg.to],
       subject: msg.subject,
       html: msg.html,
       text: msg.text,
     };
-    const reply = this.replyTo();
+    const reply = msg.replyTo || this.replyTo();
     if (reply) body.reply_to = reply;
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 15000);
@@ -860,6 +864,56 @@ export class NotificationsService {
       return { subject, text, html };
     }
 
+    if (payload.type === 'BOOK_NEWSLETTER_CONFIRM') {
+      // Lista mailowa icpebook.org (EN/PL/IT/ES): prośba o potwierdzenie zapisu (double opt-in).
+      const bl = (['en', 'pl', 'it', 'es'] as const).find((x) => x === payload.locale) ?? 'en';
+      const T = <V,>(v: Record<'en' | 'pl' | 'it' | 'es', V>): V => v[bl];
+      const name = String(d.firstName ?? '').trim();
+      const subject = T({
+        en: 'Please confirm your subscription — A Cast of Light',
+        pl: 'Potwierdź zapis na listę — Promyk Światła',
+        it: 'Conferma la tua iscrizione — A Cast of Light',
+        es: 'Confirma tu suscripción — A Cast of Light',
+      });
+      const intro = [
+        T({ en: name ? `Dear ${name},` : 'Hello,', pl: name ? `${name},` : 'Dzień dobry,', it: name ? `Caro/a ${name},` : 'Ciao,', es: name ? `Hola, ${name}:` : 'Hola:' }),
+        '',
+        T({
+          en: 'Thank you for joining the email community of A Cast of Light: The Story of the ICPE Mission. Please confirm your email address by clicking the button below.',
+          pl: 'Dziękujemy za zapis na listę mailową książki „Promyk Światła. Historia ICPE Mission”. Potwierdź swój adres e-mail, klikając przycisk poniżej.',
+          it: 'Grazie per esserti iscritto/a alla newsletter di A Cast of Light: The Story of the ICPE Mission. Conferma il tuo indirizzo email cliccando il pulsante qui sotto.',
+          es: 'Gracias por suscribirte al boletín de A Cast of Light: The Story of the ICPE Mission. Confirma tu dirección de correo haciendo clic en el botón de abajo.',
+        }),
+        T({
+          en: 'We will write occasionally with news about the book, new editions, events and free resources.',
+          pl: 'Będziemy pisać od czasu do czasu: o książce, nowych wydaniach, spotkaniach i darmowych materiałach.',
+          it: 'Ti scriveremo di tanto in tanto con notizie sul libro, nuove edizioni, eventi e materiali gratuiti.',
+          es: 'Te escribiremos de vez en cuando con novedades sobre el libro, nuevas ediciones, eventos y materiales gratuitos.',
+        }),
+        '',
+      ];
+      const outro = [
+        T({
+          en: 'If you did not sign up, simply ignore this message — you will not be added to the list.',
+          pl: 'Jeśli to nie Ty się zapisałeś(-aś), po prostu zignoruj tę wiadomość — nie dodamy Cię do listy.',
+          it: 'Se non ti sei iscritto/a, ignora semplicemente questo messaggio: non verrai aggiunto/a alla lista.',
+          es: 'Si no te has suscrito, simplemente ignora este mensaje: no te añadiremos a la lista.',
+        }),
+        '',
+        T({ en: 'God bless,', pl: 'Szczęść Boże,', it: 'Dio ti benedica,', es: 'Dios te bendiga,' }),
+        T({ en: 'ICPE Mission', pl: 'ICPE Mission', it: 'ICPE Mission', es: 'Misión ICPE' }),
+        '',
+        `${T({ en: 'Unsubscribe', pl: 'Wypisz się', it: 'Annulla l’iscrizione', es: 'Darse de baja' })}: ${String(d.unsubscribeLink ?? '')}`,
+      ];
+      const { text, html } = buttonMail(
+        intro,
+        { label: T({ en: 'Confirm my subscription', pl: 'Potwierdzam zapis', it: 'Confermo l’iscrizione', es: 'Confirmo mi suscripción' }), href: String(d.confirmLink ?? '') },
+        outro,
+        bl === 'pl' ? 'pl' : 'en',
+      );
+      return { subject, text, html };
+    }
+
     if (payload.type === 'WAITLIST_OPEN') {
       // Lista oczekujących: zapisy właśnie ruszyły.
       const lang = mailLangOf(payload.locale);
@@ -1208,13 +1262,13 @@ export class NotificationsService {
       const { subject, text, html } = this.buildEmail(payload);
       let providerId: string | null = null;
       if (this.mailMode === 'resend') {
-        providerId = await this.sendViaResend({ to: payload.to, subject, text, html });
+        providerId = await this.sendViaResend({ to: payload.to, subject, text, html, from: payload.from, replyTo: payload.replyTo });
       } else {
         const transporter = await this.getTransporter();
         const info = await transporter.sendMail({
-          from: this.fromAddress(),
+          from: payload.from || this.fromAddress(),
           to: payload.to,
-          replyTo: this.replyTo(),
+          replyTo: payload.replyTo || this.replyTo(),
           subject,
           text,
           html,
