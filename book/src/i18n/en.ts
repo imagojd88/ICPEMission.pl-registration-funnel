@@ -5,9 +5,10 @@ const en: Dict = {
   nativeName: 'English',
   title: 'A Cast of Light',
   subtitle: 'The Story of the ICPE Mission',
+  titleSep: ': ',
   coauthor: 'with A.G. Harmon',
   meta: {
-    title: 'A Cast of Light. The Story of the ICPE Mission — Anna Cappello Fava',
+    title: 'A Cast of Light: The Story of the ICPE Mission — Anna Cappello Fava',
     description: 'How a Catholic couple on a small Mediterranean island set out to live like the first Christians, and to share it with the whole world. The story of the ICPE Mission by its co-founder, Anna Cappello Fava.',
   },
   nav: { book: 'The book', editions: 'Editions', author: 'The author', endorsements: 'Endorsements', gallery: 'Gallery', events: 'Events', resources: 'Free resources', order: 'Order the book', language: 'Language', menu: 'Menu' },
@@ -99,7 +100,7 @@ const en: Dict = {
   },
   events: {
     h2: "Book events", lead: "A glimpse into the launches, talks, and encounters inspired by the book.",
-    cta: "Order your copy", ctaAlt: "Polish edition", more: "Also read",
+    cta: "Order your copy", ctaAlt: "Polish edition", more: "Related article",
     posts: {
       'krakow-2026': {
         tab: "Kraków, Poland", kind: "Polish edition launch",

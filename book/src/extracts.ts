@@ -55,4 +55,4 @@ export const EXTRACTS: string[][] = [
   ],
 ];
 
-export const EXTRACT_SOURCE = 'Anna Cappello Fava, A Cast of Light. The Story of the ICPE Mission';
+export const EXTRACT_SOURCE = 'Anna Cappello Fava, A Cast of Light: The Story of the ICPE Mission';

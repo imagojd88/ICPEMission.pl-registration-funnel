@@ -632,6 +632,7 @@ cd "/Users/jacekdudzic/Documents/Claude/Projects/ICPEMission.pl registration fun
 
 ### Poprawki tekstów od Jacka (2026-12-01)
 - Book events lead: „A glimpse into the launches, talks, and encounters inspired by the book.”; Author lead: „Co-founder of the ICPE Mission. Alongside her husband Mario, she helped guide its growth, and fostered the development of HopeXchange, its humanitarian arm.”; oś czasu 2025: nagłówek „Legacy in Print”, tekst „ICPE Mission celebrates its 40th anniversary, and A Cast of Light is published in English.” EN verbatim, PL/IT/ES przetłumaczone analogicznie.
+- Tytuł EN z dwukropkiem: „A Cast of Light: The Story of the ICPE Mission” (`titleSep: ': '` w en.ts, EDITIONS, EXTRACT_SOURCE, meta title) — m.in. w CTA „Read the whole story” na /extracts/. Etykieta karty pod relacją: „Related article” (Jacek nie chce „Also read”).
 
 ### Book events: zakładki z relacjami + premiera na Malcie (2026-11-30)
 - Sekcja `#events` na icpebook.org ma teraz zakładki (karty: data, miejsce, rodzaj wydarzenia), od najnowszej: Kraków 16.10.2026 (premiera PL) i Valletta 24.10.2025 (premiera książki, 40-lecie ICPE). Przełączanie bez opuszczania strony, strzałki na klawiaturze, adres `#ev-<id>` (np. icpebook.org/#ev-malta-2025) otwiera daną relację; pod artykułem karta „Also read” do następnej relacji. GA: zdarzenie `event_tab`.
