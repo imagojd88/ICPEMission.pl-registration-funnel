@@ -205,3 +205,32 @@ export function minDepositPctFor(rooms: Array<{ id: string; depositPct?: number 
   }
   return max;
 }
+
+
+/**
+ * Nazwa raty dla gościa w jego języku. Nazwy rat wpisuje admin po polsku („Zadatek”, „II rata”, „Dopłata”);
+ * typowe nazwy tłumaczymy, nietypowe zostają bez zmian. Dla `pl` (i nieznanego języka) zwraca nazwę jak wpisano.
+ */
+const PLAN_LABELS: Record<string, Record<string, string>> = {
+  deposit: { en: 'Deposit', it: 'Acconto', ko: '계약금', zh: '定金' },
+  first: { en: 'First instalment', it: 'Prima rata', ko: '1차 납부', zh: '第一期' },
+  second: { en: 'Second instalment', it: 'Seconda rata', ko: '2차 납부', zh: '第二期' },
+  third: { en: 'Third instalment', it: 'Terza rata', ko: '3차 납부', zh: '第三期' },
+  fourth: { en: 'Fourth instalment', it: 'Quarta rata', ko: '4차 납부', zh: '第四期' },
+  balance: { en: 'Balance', it: 'Saldo', ko: '잔금', zh: '尾款' },
+};
+const PLAN_LABEL_KEYS: Record<string, string> = {
+  'zadatek': 'deposit', 'zaliczka': 'deposit',
+  'i rata': 'first', '1 rata': 'first', 'rata 1': 'first', 'rata i': 'first', 'pierwsza rata': 'first',
+  'ii rata': 'second', '2 rata': 'second', 'rata 2': 'second', 'rata ii': 'second', 'druga rata': 'second',
+  'iii rata': 'third', '3 rata': 'third', 'rata 3': 'third', 'rata iii': 'third', 'trzecia rata': 'third',
+  'iv rata': 'fourth', '4 rata': 'fourth', 'rata 4': 'fourth', 'rata iv': 'fourth', 'czwarta rata': 'fourth',
+  'dopłata': 'balance', 'doplata': 'balance', 'reszta': 'balance', 'pozostała kwota': 'balance', 'pozostala kwota': 'balance', 'reszta kwoty': 'balance',
+};
+export function planLabel(label: string | null | undefined, lang: string | null | undefined): string {
+  const raw = String(label ?? '').trim();
+  const lng = String(lang ?? 'pl').slice(0, 2).toLowerCase();
+  if (!raw || lng === 'pl') return raw;
+  const key = PLAN_LABEL_KEYS[raw.toLowerCase().replace(/\.$/, '').replace(/\s+/g, ' ')];
+  return (key && PLAN_LABELS[key]?.[lng]) || raw;
+}

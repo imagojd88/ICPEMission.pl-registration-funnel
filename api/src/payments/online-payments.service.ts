@@ -394,7 +394,8 @@ export class OnlinePaymentsService {
 
     const back = manageRegistrationLink(reg.editToken);
     const eventTitle = titleFor(reg.instance?.title, 'pl') || 'ICPE Mission';
-    if (provider === 'stripe') return this.payStripe(reg, attempt.id, crc, amount, currency, email, back, eventTitle);
+    // Strona płatności Stripe jest w języku zgłoszenia — tytuł eventu i słowo „zgłoszenie” też.
+    if (provider === 'stripe') return this.payStripe(reg, attempt.id, crc, amount, currency, email, back, titleFor(reg.instance?.title, reg.locale) || eventTitle);
     try {
       const tx = await this.tpay.createTransaction({
         amount,
@@ -432,7 +433,7 @@ export class OnlinePaymentsService {
         registrationId: reg.id,
         amountMinor: toGrosze(amount),
         currency,
-        productName: `${eventTitle.slice(0, 120)} — zgłoszenie ${reg.id}`,
+        productName: `${eventTitle.slice(0, 120)} — ${({ en: 'registration', it: 'iscrizione', ko: '등록', zh: '报名' } as Record<string, string>)[String(reg.locale || 'pl').slice(0, 2).toLowerCase()] ?? 'zgłoszenie'} ${reg.id}`,
         description: `ICPE Mission — ${eventTitle.slice(0, 120)} — ${reg.id}`,
         successUrl: `${back}?pay=return`,
         cancelUrl: `${back}?pay=cancel`,

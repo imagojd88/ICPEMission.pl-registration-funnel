@@ -53,6 +53,15 @@ cd "/Users/jacekdudzic/Documents/Claude/Projects/ICPEMission.pl registration fun
 
 ## Dziennik prac — panel admina (kreator eventów)
 
+### 12.12.2026 — polskie słowa u gości zagranicznych: nazwy rat i opis na stronie Stripe
+- Problem 1: nazwa raty („Zadatek”, „II rata”, „Dopłata”) to tekst wpisany przez admina po polsku i tak szedł do gości EN / IT / KO / ZH (podsumowanie lejka, strona gościa, mail potwierdzający).
+- Zmiana 1: `planLabel(label, lang)` w `shared/src/paymentPlan.ts` (+ lustro) tłumaczy typowe nazwy (zadatek / zaliczka, I–IV rata, dopłata / reszta); nietypowe zostają jak wpisano; dla `pl` bez zmian. Użyte w `SummaryScreen.tsx`, `ManagePayments.tsx`, `scheduleLines` w mailach.
+- Problem 2: na stronie Stripe Checkout opis był zawsze po polsku („TEST płatności Tpay — zgłoszenie …”).
+- Zmiana 2: `online-payments.service.ts` — dla Stripe tytuł eventu w języku zgłoszenia (`titleFor(title, reg.locale)`) i słowo „zgłoszenie” przetłumaczone (registration / iscrizione / 등록 / 报名). Opis w panelu Stripe (`description`) i Tpay bez zmian.
+- Weryfikacja: testy shared 160/160, `planLabel` sprawdzone ręcznie, prawdziwe typy Prisma (tylko `courses.public.controller.ts(135)`), `tsc` w `app` czysto. Nie sprawdzano w przeglądarce. **Wymaga Manual Deploy `icpe-api`** (opis Stripe i maile).
+- Stripe sandbox: wielowalutowość potwierdzona — zgłoszenie z cennikiem EUR dało stronę Stripe z kwotą €35,00; Apple Pay, Google Pay i Link widoczne na stronie płatności.
+
+
 ### 12.12.2026 — „Płatności”: kolumna „Metoda” pokazuje „Stripe (zwrócono)”
 - Problem: zgłoszenie z wpłatą online zwróconą w całości miało w kolumnie „Metoda” napis „Online (bez wpłaty)” (wpłaty REFUNDED nie wchodzą do `paidProviders`).
 - Zmiana: API `decorate` (`payment-plan.service.ts`) zwraca addytywne `refundedProviders` (dostawcy wpłat REFUNDED); typ w `shared/src/types.ts` + lustro; `methodCell` w `PaymentsScreen.tsx` pokazuje „Stripe (zwrócono)” / „Tpay (zwrócono)” (+ inne źródła aktywnych wpłat), gdy nie ma aktywnej wpłaty online. Stary front / stare API działają jak dotąd (pole opcjonalne).

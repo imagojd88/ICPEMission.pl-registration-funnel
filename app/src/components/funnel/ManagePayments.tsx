@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CreditCard } from 'lucide-react'
-import { onlinePayAmount, parsePayAmount } from '@icpe/shared'
+import { onlinePayAmount, parsePayAmount, planLabel } from '@icpe/shared'
 import { getManagedPayments, refreshManagedPayment, startManagedPayment, type ManagedPayments as Overview, type OnlineOperator } from '../../lib/api'
 import { bcp47 } from '../../lib/utils'
 import { track } from '../../lib/analytics'
@@ -303,7 +303,7 @@ export default function ManagePayments({ token, onChanged, refreshKey }: {
             return (
               <div key={it.id} className="flex justify-between gap-3 text-sm" style={{ color: 'var(--ink)', opacity: covered ? 0.55 : 1 }}>
                 <span>
-                  {it.label || t('pay.installment')} · {it.atRegistration ? t('pay.at_registration') : t('pay.due_by', { date: day(it.dueDate, lng) })}
+                  {planLabel(it.label, lng) || t('pay.installment')} · {it.atRegistration ? t('pay.at_registration') : t('pay.due_by', { date: day(it.dueDate, lng) })}
                 </span>
                 <span className="font-medium" style={{ textDecoration: covered ? 'line-through' : 'none' }}>{f(it.amount)}</span>
               </div>

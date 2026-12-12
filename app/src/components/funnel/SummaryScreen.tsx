@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { computePrice, formatMoney, roomLabel, buildIcs, googleCalendarUrl, hasAccommodation, leaderDepositSplit, buildSchedule, minDepositPctFor, warsawDate, eventAddons, visibleAddonSelection, addonLines } from '@icpe/shared'
+import { computePrice, formatMoney, roomLabel, buildIcs, googleCalendarUrl, hasAccommodation, leaderDepositSplit, buildSchedule, planLabel, minDepositPctFor, warsawDate, eventAddons, visibleAddonSelection, addonLines } from '@icpe/shared'
 import type { EventInstanceDto, PricingConfig, PriceLine } from '@icpe/shared'
 import type { StepperState } from '../../pages/PublicFunnel'
 import { bcp47 } from '../../lib/utils'
@@ -425,7 +425,7 @@ export default function SummaryScreen({ state, event, pricingConfig, onSubmit, o
             {schedule.map((it, i) => (
               <div key={it.id} className="flex justify-between items-baseline gap-3">
                 <span className="text-sm" style={{ color: 'var(--muted)' }}>
-                  {it.label ? `${it.label} · ` : ''}{it.atRegistration ? t('summary.schedule_now') : t('summary.schedule_by', { date: scheduleDate(it.dueDate) })}
+                  {it.label ? `${planLabel(it.label, i18n.language)} · ` : ''}{it.atRegistration ? t('summary.schedule_now') : t('summary.schedule_by', { date: scheduleDate(it.dueDate) })}
                 </span>
                 <span className="text-sm font-semibold whitespace-nowrap" style={{ color: i === 0 ? 'var(--brand)' : 'var(--ink)' }}>{money(it.amount)}</span>
               </div>

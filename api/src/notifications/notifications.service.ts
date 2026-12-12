@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
-import { formatMoney, leaderDepositSplit } from '../shared';
+import { formatMoney, leaderDepositSplit, planLabel } from '../shared';
 
 /** Podsumowanie noclegu w mailach (dane przekazywane przez RegistrationsService). */
 export interface MailAccommodation {
@@ -164,7 +164,7 @@ function scheduleLines(schedule: unknown, currency: string, lang: MailLang): str
     '',
     L(lang, { pl: 'Harmonogram wpłat:', en: 'Payment schedule:', ko: '납부 일정:', zh: '付款时间表：' }),
     ...items.map((it) => {
-      const name = it.label ? `${it.label}: ` : '';
+      const name = it.label ? `${planLabel(it.label, lang)}: ` : '';
       return it.atRegistration
         ? L(lang, {
             pl: `• ${name}${f(it.amount)} — przy rejestracji`,
