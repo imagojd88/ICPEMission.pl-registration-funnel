@@ -53,6 +53,13 @@ cd "/Users/jacekdudzic/Documents/Claude/Projects/ICPEMission.pl registration fun
 
 ## Dziennik prac — panel admina (kreator eventów)
 
+### 12.12.2026 — „Płatności”: kolumna „Metoda” pokazuje „Stripe (zwrócono)”
+- Problem: zgłoszenie z wpłatą online zwróconą w całości miało w kolumnie „Metoda” napis „Online (bez wpłaty)” (wpłaty REFUNDED nie wchodzą do `paidProviders`).
+- Zmiana: API `decorate` (`payment-plan.service.ts`) zwraca addytywne `refundedProviders` (dostawcy wpłat REFUNDED); typ w `shared/src/types.ts` + lustro; `methodCell` w `PaymentsScreen.tsx` pokazuje „Stripe (zwrócono)” / „Tpay (zwrócono)” (+ inne źródła aktywnych wpłat), gdy nie ma aktywnej wpłaty online. Stary front / stare API działają jak dotąd (pole opcjonalne).
+- Weryfikacja: testy shared 160/160, prawdziwe typy Prisma (tylko `courses.public.controller.ts(135)`), `tsc` w `app` czysto. Nie sprawdzano w przeglądarce. **Wymaga Manual Deploy `icpe-api`.**
+- Stripe sandbox: zwrot pełny (30 + 60 zł) z panelu przeszedł, prowizja 3,93 zł doczytana, netto po zwrotach −3,93 zł.
+
+
 ### 12.12.2026 — panel pamięta wybrany event między zakładkami
 - Problem: każda zakładka (Zgłoszenia, Płatności, Obecność, Zakwaterowanie, Dashboard, Aktywność recepcji) po wejściu ustawiała domyślny event (pierwszy niezarchiwizowany = ostatnio utworzony), gubiąc wybór admina.
 - Zmiana (tylko front): `app/src/lib/selectedEvent.ts` (`rememberEvent`, `pickRememberedEvent`, localStorage `icpe.admin.selectedEvent`, try/catch); sześć ekranów zapisuje wybór przy zmianie listy i przy wejściu bierze zapamiętany event, jeśli nadal jest na liście (inaczej dotychczasowy domyślny).

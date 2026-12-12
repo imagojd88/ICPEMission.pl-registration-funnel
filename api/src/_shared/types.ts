@@ -110,6 +110,8 @@ export interface RegistrationDto {
   paidAmount?: number;
   /** Dostawcy zaksięgowanych wpłat zgłoszenia, np. ['tpay', 'panel'] (panel admina; kolumna „Metoda”). */
   paidProviders?: string[];
+  /** Dostawcy wpłat zwróconych w całości, np. ['stripe'] (panel admina; „Stripe (zwrócono)”). */
+  refundedProviders?: string[];
   /** Stan względem harmonogramu wpłat eventu (panel admina). */
   payment?: {
     total: number; paid: number; remaining: number; dueNow: number; overdue: number;

@@ -126,10 +126,21 @@ export class PaymentPlanService implements OnModuleInit, OnModuleDestroy {
   async decorate<T extends { id: string; totalPrice: number; createdAt: string; rooms?: Array<{ roomId: string }>; paymentStatus?: string }>(
     instanceId: string,
     list: T[],
-  ): Promise<Array<T & { paidAmount: number; paidProviders: string[]; payment: PaymentSummary }>> {
+  ): Promise<Array<T & { paidAmount: number; paidProviders: string[]; refundedProviders: string[]; payment: PaymentSummary }>> {
     const inst = await this.db.eventInstance.findUnique({ where: { id: instanceId }, select: { pricingConfig: true } });
     const cfg = (inst?.pricingConfig ?? null) as PricingConfig | null;
     const paid = await this.paidMap({ instanceId });
+    // Wpłaty zwrócone w całości (REFUNDED) nie wchodzą do `paidMap`; panel pokazuje wtedy „Stripe (zwrócono)”.
+    const refundedRows = (await this.db.payment.findMany({
+      where: { status: 'REFUNDED', registration: { instanceId } },
+      select: { registrationId: true, provider: true },
+    })) as Array<{ registrationId: string; provider: string }>;
+    const refunded = new Map<string, string[]>();
+    for (const row of refundedRows) {
+      const arr = refunded.get(row.registrationId) ?? [];
+      if (!arr.includes(row.provider)) arr.push(row.provider);
+      refunded.set(row.registrationId, arr);
+    }
     const today = warsawDate();
     return list.map((r) => {
       const p = paid.get(r.id) ?? { paid: 0, partial: false, providers: [] as string[] };
@@ -139,7 +150,8 @@ export class PaymentPlanService implements OnModuleInit, OnModuleDestroy {
         ? r.paymentStatus
         : payment.fullyPaid ? 'PAID' : p.paid > 0 || r.paymentStatus === 'PENDING' ? 'PENDING' : r.paymentStatus;
       // `paidProviders`: dostawcy zaksięgowanych wpłat (np. ['tpay', 'panel']) — kolumna „Metoda” w panelu.
-      return { ...r, paymentStatus, paidAmount: p.paid, paidProviders: p.providers, payment };
+      // `refundedProviders`: dostawcy wpłat zwróconych w całości (np. ['stripe']).
+      return { ...r, paymentStatus, paidAmount: p.paid, paidProviders: p.providers, refundedProviders: refunded.get(r.id) ?? [], payment };
     });
   }
 

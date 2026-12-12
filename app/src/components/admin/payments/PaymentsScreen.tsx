@@ -65,6 +65,12 @@ function methodCell(r: RegistrationDto): string {
     const rest = [...new Set(provs.filter((p) => !ONLINE_OPERATORS[p]).map((p) => OTHER_SOURCES[p] ?? p))]
     return [...operators, ...rest].join(' + ')
   }
+  // Brak aktywnej wpłaty online, ale była wpłata online zwrócona w całości → „Stripe (zwrócono)”.
+  const refundedOps = (r.refundedProviders ?? []).filter((p) => ONLINE_OPERATORS[p]).map((p) => ONLINE_OPERATORS[p])
+  if (refundedOps.length > 0) {
+    const rest = [...new Set(provs.map((p) => OTHER_SOURCES[p] ?? p))]
+    return [`${refundedOps.join(' + ')} (zwrócono)`, ...rest].join(' + ')
+  }
   const chosen = normMethod(r.paymentMethod)
   if (chosen === 'ONLINE') return provs.length > 0 ? 'Online (wpłata poza operatorem)' : 'Online (bez wpłaty)'
   return methodLabel(chosen)
