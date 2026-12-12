@@ -386,7 +386,8 @@
     "online_cta": "Paga online",
     "online_error": "Non è stato possibile avviare il pagamento online. Riprova — la tua iscrizione è già salvata, non è necessario inviarla di nuovo.",
     "status_online": "In attesa di pagamento",
-    "payments_link": "Vedi iscrizione e pagamenti"
+    "payments_link": "Vedi iscrizione e pagamenti",
+    "online_redirecting_to": "Reindirizzamento a {{operator}}…"
   },
   "admin": {
     "dashboard": "Dashboard",
@@ -744,6 +745,23 @@
     "return_error": "Il pagamento non è stato completato. Puoi riprovare.",
     "start_error": "Non è stato possibile avviare il pagamento.",
     "load_error": "Non è stato possibile caricare i pagamenti. Aggiorna la pagina.",
-    "refresh": "Aggiorna"
+    "refresh": "Aggiorna",
+    "method": {
+      "card": "Carta (Stripe)",
+      "card_hint": "Visa, Mastercard, Apple Pay, Google Pay",
+      "tpay": "BLIK · bonifico rapido (Tpay)",
+      "transfer": "Bonifico bancario"
+    },
+    "card": {
+      "cta": "Paga con carta {{amount}}",
+      "operator": "I pagamenti con carta sono gestiti da Stripe. Inserisci i dati della carta sulla pagina di Stripe: noi non li vediamo.",
+      "currency_note": "L’importo sarà addebitato in {{currency}}. Se la tua carta è in un’altra valuta, la banca potrebbe applicare una commissione di cambio."
+    },
+    "return": {
+      "checking": "Stiamo verificando il pagamento…",
+      "cancelled": "Il pagamento non è stato completato. Puoi riprovare o scegliere un altro metodo.",
+      "slow": "Non abbiamo ancora ricevuto la conferma. Se l’importo è stato addebitato, il pagamento apparirà qui entro pochi minuti: non pagare di nuovo."
+    },
+    "min_provider": "Per un importo così piccolo usa il bonifico."
   }
 }

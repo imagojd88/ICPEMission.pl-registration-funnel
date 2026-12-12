@@ -382,7 +382,8 @@
     "online_cta": "Pay online",
     "online_error": "We could not start the online payment. Please try again — your registration is already saved, there is no need to submit it again.",
     "status_online": "Awaiting payment",
-    "payments_link": "View registration and payments"
+    "payments_link": "View registration and payments",
+    "online_redirecting_to": "Redirecting to {{operator}}…"
   },
   "admin": {
     "dashboard": "Dashboard",
@@ -740,6 +741,23 @@
     "return_error": "The payment was not completed. You can try again.",
     "start_error": "We could not start the payment.",
     "load_error": "We could not load your payments. Please refresh the page.",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "method": {
+      "card": "Card (Stripe)",
+      "card_hint": "Visa, Mastercard, Apple Pay, Google Pay",
+      "tpay": "BLIK · fast bank transfer (Tpay)",
+      "transfer": "Bank transfer"
+    },
+    "card": {
+      "cta": "Pay by card {{amount}}",
+      "operator": "Card payments are handled by Stripe. You enter your card details on Stripe’s page — we never see them.",
+      "currency_note": "You will be charged in {{currency}}. If your card uses another currency, your bank may add a conversion fee."
+    },
+    "return": {
+      "checking": "Checking your payment…",
+      "cancelled": "The payment was not completed. You can try again or choose another method.",
+      "slow": "We have not received the confirmation yet. If you were charged, the payment will appear here within a few minutes — please do not pay again."
+    },
+    "min_provider": "Please pay such a small amount by bank transfer."
   }
 }

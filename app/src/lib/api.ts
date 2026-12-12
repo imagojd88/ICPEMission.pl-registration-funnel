@@ -1289,7 +1289,7 @@ export interface RegistrationPaymentRow {
   by: string | null
   sender: string | null
   title: string | null
-  /** wpłata online (Tpay): transakcja testowa (sandbox) */
+  /** wpłata online (Tpay / Stripe): transakcja testowa (sandbox) */
   testMode?: boolean
   /** wpłata online (Tpay): wpłacono inną kwotę niż ta, na którą utworzono płatność */
   mismatch?: boolean
@@ -1306,7 +1306,31 @@ export interface RegistrationPaymentRow {
   refundable?: number
   /** zwrot w toku albo do wyjaśnienia — kolejne zwroty zablokowane */
   refundInFlight?: boolean
+  /** wpłata w walucie innej niż zgłoszenia — NIE liczy się do „Wpłacono” (nowe API) */
+  currencyMismatch?: boolean
+  /** spór (chargeback) Stripe; null = brak (nowe API) */
+  dispute?: { id?: string; status?: string; amount?: number | null; currency?: string; reason?: string | null; openedAt?: string; closedAt?: string } | null
+  /** spór otwarty — zwrot z panelu zablokowany */
+  disputeOpen?: boolean
+  /** prowizja i netto (tylko Stripe); null / brak dla pozostałych kanałów i starszego API */
+  fee?: PaymentFeeInfo | null
   createdAt: string
+}
+
+/** Prowizja i netto wpłaty Stripe — w walucie ROZLICZENIA (salda Stripe), która może być inna niż waluta wpłaty. */
+export interface PaymentFeeInfo {
+  /** prowizja jeszcze nie spłynęła ze Stripe */
+  pending: boolean
+  settlementCurrency: string | null
+  /** kwota wpłaty po przeliczeniu na walutę rozliczenia */
+  settled: number | null
+  exchangeRate: number | null
+  /** suma prowizji wszystkich ruchów wpłaty (wpłata + zwroty + spory) */
+  fee: number | null
+  /** suma netto wszystkich ruchów wpłaty */
+  net: number | null
+  movements: number
+  details: Array<{ type: string; amount: number; currency: string }>
 }
 
 export interface PaymentRefundRow {
@@ -1315,15 +1339,24 @@ export interface PaymentRefundRow {
   reason: string | null
   /** PENDING (w toku) | DONE (wykonany) | UNCERTAIN (do wyjaśnienia) | FAILED (odrzucony) */
   status: 'PENDING' | 'DONE' | 'UNCERTAIN' | 'FAILED'
-  source: 'panel' | 'tpay-notification'
+  /** 'stripe-webhook' = zwrot zlecony w panelu Stripe */
+  source: 'panel' | 'tpay-notification' | 'stripe-webhook'
   by: string | null
+  /** Stripe: `pending` = zwrot przyjęty, czeka na środki na saldzie Stripe */
+  operatorStatus?: string | null
   createdAt: string
 }
 
 export interface RefundResult extends RegistrationPayments {
   ok: boolean
-  /** Tpay nie potwierdził zwrotu (np. przekroczony czas) — zwrot czeka na wyjaśnienie */
+  /** operator nie potwierdził zwrotu (np. przekroczony czas) — zwrot czeka na wyjaśnienie */
   uncertain?: boolean
+  /** „Sprawdź w Stripe”: czy sprawdzono, czy zwrot znaleziono, czy oznaczono jako wykonany, komunikat dla admina */
+  checked?: boolean
+  found?: boolean
+  done?: boolean
+  canMarkFailed?: boolean
+  message?: string
   refundId?: string
   amount?: number
   guestMail?: 'sent' | 'skipped' | 'failed'
@@ -1369,8 +1402,11 @@ export async function refundPayment(
   return apiFetch<RefundResult>(`/admin/payments/${paymentId}/refund`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(dto) })
 }
 
-/** Rozstrzyga zwrot „do wyjaśnienia” po sprawdzeniu w panelu Tpay (nic nie wysyła do Tpay). */
-export async function resolveRefund(refundId: string, outcome: 'done' | 'failed', token?: string): Promise<RefundResult> {
+/**
+ * Rozstrzyga zwrot „do wyjaśnienia”: `done` / `failed` po sprawdzeniu w panelu operatora (nic nie wysyła);
+ * `check` (tylko Stripe) — serwer sam czyta listę zwrotów płatności i szuka tego zwrotu.
+ */
+export async function resolveRefund(refundId: string, outcome: 'done' | 'failed' | 'check', token?: string): Promise<RefundResult> {
   return apiFetch<RefundResult>(`/admin/payments/refunds/${refundId}/resolve`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ outcome }) })
 }
 
@@ -1698,17 +1734,27 @@ export function updateManagedAccommodation(
 // Płatności online (Tpay) — docs/20-plan-wdrozenie-tpay.md
 // ---------------------------------------------------------------------------
 
-/** Dostawcy płatności online skonfigurowani na serwerze (w trybie `mock` pusta lista). Błąd = brak płatności online. */
-export async function getPaymentsConfig(): Promise<{ providers: string[] }> {
+/**
+ * Dostawcy płatności online skonfigurowani na serwerze (w trybie `mock` pusta lista). Błąd = brak płatności online.
+ * `minAmount` (nowe API; starsze go nie zwraca): minimum techniczne dostawcy per waluta.
+ */
+export async function getPaymentsConfig(): Promise<{ providers: string[]; minAmount?: Record<string, Record<string, number>> }> {
   try {
-    const r = await apiFetch<{ providers?: unknown }>('/payments/config')
-    return { providers: Array.isArray(r?.providers) ? r.providers.filter((x): x is string => typeof x === 'string') : [] }
+    const r = await apiFetch<{ providers?: unknown; minAmount?: unknown }>('/payments/config')
+    return {
+      providers: Array.isArray(r?.providers) ? r.providers.filter((x): x is string => typeof x === 'string') : [],
+      minAmount: r?.minAmount && typeof r.minAmount === 'object' ? (r.minAmount as Record<string, Record<string, number>>) : undefined,
+    }
   } catch {
     return { providers: [] }
   }
 }
 
-export type OnlineUnavailableReason = 'NOT_CONFIGURED' | 'EVENT_DISABLED' | 'CURRENCY' | 'NOT_ELIGIBLE' | 'CANCELLED' | 'NOTHING_TO_PAY'
+export type OnlineUnavailableReason =
+  | 'NOT_CONFIGURED' | 'EVENT_DISABLED' | 'CURRENCY' | 'NOT_ELIGIBLE' | 'CANCELLED' | 'NOTHING_TO_PAY' | 'BELOW_PROVIDER_MIN' | 'PROVIDER_NOT_AVAILABLE'
+
+/** Operator płatności online. */
+export type OnlineOperator = 'tpay' | 'stripe'
 
 export interface ManagedPayments {
   registrationId: string
@@ -1719,13 +1765,24 @@ export interface ManagedPayments {
   bounds: { due: number; min: number; max: number }
   payments: Array<{
     id: string; amount: number; currency: string; status: 'PAID' | 'REFUNDED'; source: 'online' | 'transfer' | 'cash'; paidAt: string
+    /** operator wpłaty online (nowe API); brak / null = nieznany albo wpłata nie-online */
+    operator?: OnlineOperator | null
     /** łączna zwrócona kwota tej wpłaty */
     refunded?: number
     /** zwroty tej wpłaty: dzień `YYYY-MM-DD` i kwota */
     refunds?: Array<{ amount: number; date: string }>
   }>
-  lastAttempt: { status: 'CREATED' | 'PENDING' | 'PAID' | 'REFUNDED' | 'FAILED' | 'EXPIRED'; amount: number; paidAmount: number | null; createdAt: string } | null
-  online: { available: boolean; provider: 'tpay' | null; reason: OnlineUnavailableReason | null }
+  lastAttempt: { status: 'CREATED' | 'PENDING' | 'PAID' | 'REFUNDED' | 'FAILED' | 'EXPIRED'; amount: number; paidAmount: number | null; createdAt: string; provider?: OnlineOperator } | null
+  online: {
+    available: boolean
+    /** pierwszy dostępny dostawca (starsze API zwraca tylko to pole) */
+    provider: OnlineOperator | null
+    /** wszyscy dostawcy dla tego zgłoszenia, w kolejności wyświetlania (nowe API) */
+    providers?: OnlineOperator[]
+    reason: OnlineUnavailableReason | null
+    /** najmniejsza kwota „Inna kwota” per dostawca (nowe API) */
+    min?: Partial<Record<OnlineOperator, number>>
+  }
 }
 
 /** Strona gościa: rozliczenie zgłoszenia, wpłaty i dostępność płatności online. */
@@ -1733,12 +1790,27 @@ export function getManagedPayments(token: string): Promise<ManagedPayments> {
   return apiFetch<ManagedPayments>(`/registrations/manage/${encodeURIComponent(token)}/payments`)
 }
 
-/** Tworzy płatność online; kwotę liczy i sprawdza serwer. Zwraca adres strony płatności Tpay. */
+/**
+ * Tworzy płatność online; kwotę i walutę liczy i sprawdza serwer. Zwraca adres strony płatności operatora.
+ * `provider` jest opcjonalny: brak → pierwszy dostępny (starsze API ignoruje to pole i tworzy płatność Tpay).
+ */
 export function startManagedPayment(
   token: string,
-  dto: { mode: 'due' | 'remaining' | 'custom'; amount?: number },
-): Promise<{ redirectUrl: string; amount: number; currency: string }> {
+  dto: { mode: 'due' | 'remaining' | 'custom'; amount?: number; provider?: OnlineOperator },
+): Promise<{ redirectUrl: string; amount: number; currency: string; provider?: OnlineOperator }> {
   return apiFetch(`/registrations/manage/${encodeURIComponent(token)}/pay`, { method: 'POST', body: JSON.stringify(dto) })
+}
+
+/**
+ * „Sprawdź teraz” po powrocie ze strony płatności kartą: serwer sam czyta sesję Stripe i księguje wpłatę.
+ * Starsze API nie ma tej trasy (404) — błąd jest połykany, stan i tak pochodzi z `getManagedPayments`.
+ */
+export async function refreshManagedPayment(token: string): Promise<{ checked: boolean; outcome: string } | null> {
+  try {
+    return await apiFetch<{ checked: boolean; outcome: string }>(`/registrations/manage/${encodeURIComponent(token)}/pay/refresh`, { method: 'POST', body: '{}' })
+  } catch {
+    return null
+  }
 }
 
 /** Panel ▸ Ustawienia ▸ Płatności online: tryb, środowisko, czy klucze ustawione (tylko tak / nie). */
@@ -1755,6 +1827,27 @@ export interface OnlinePaymentsStatus {
   testModeOnProduction: boolean
   notificationUrl: string | null
   providers: string[]
+  /** tryby z listy PAYMENTS_MODE (nowe API) */
+  modes?: { mock: boolean; tpay: boolean; stripe: boolean }
+  /** blok Stripe (nowe API): wyłącznie tak / nie i rodzaj klucza z prefiksu — żadnych wartości */
+  stripe?: StripeStatus
+}
+
+export interface StripeStatus {
+  enabled: boolean
+  env: 'test' | 'live'
+  ready: boolean
+  missing: string[]
+  keys: { secretKey: boolean; webhookSecret: boolean; apiPublicUrl: boolean }
+  keyKind: 'restricted' | 'full' | null
+  /** null = klucza brak albo ma nieznany prefiks */
+  keyModeMatches: boolean | null
+  webhookUrl: string | null
+  apiVersion: string
+  /** zdarzenia do zaznaczenia przy tworzeniu punktu końcowego w Stripe */
+  events: string[]
+  /** STRIPE_ENV=test przy włączonym Stripe: testowe wpłaty potwierdzają zgłoszenia */
+  testEnvWarning: boolean
 }
 
 export async function getOnlinePaymentsStatus(token?: string): Promise<OnlinePaymentsStatus> {
@@ -1856,7 +1949,72 @@ export async function deleteRegistrationPermanently(id: string, confirm: string,
   })
 }
 
-/** TRWALE usuwa wpłatę testową Tpay (serwer odmawia dla każdej innej wpłaty). Zwraca odświeżone wpłaty zgłoszenia. */
+/** Ponownie doczytuje prowizję wpłaty Stripe (i jej zwrotów). Zwraca odświeżone wpłaty zgłoszenia. */
+export async function refreshPaymentFee(paymentId: string, token?: string): Promise<RegistrationPayments & { ok: boolean; fee: { charge: string; refunds: number } }> {
+  return apiFetch(`/admin/payments/${encodeURIComponent(paymentId)}/refresh-fee`, { method: 'POST', headers: authHeaders(token), body: '{}' })
+}
+
+/** Jeden ruch w księdze eventu (wpłata, zwrot, spór, korekta) — do kafli „Online — prowizje i netto” i CSV. */
+export interface LedgerRow {
+  at: string
+  kind: 'payment' | 'refund' | 'dispute' | 'dispute_reversal' | 'adjustment'
+  /** 'stripe' | 'tpay' | 'transfer' | 'bank-import' | 'cash' | 'panel' | 'manual' | … */
+  channel: string
+  provider: string
+  event: string
+  registrationId: string
+  guest: string
+  country: string
+  currency: string
+  /** w walucie wpłaty; zwroty i spory ujemne */
+  amount: number
+  settlementCurrency: string | null
+  settled: number | null
+  exchangeRate: number | null
+  fee: number | null
+  net: number | null
+  feeDetails: Array<{ type: string; amount: number; currency: string }>
+  availableOn: string | null
+  operatorPaymentId: string | null
+  operatorRefundId: string | null
+  balanceTransactionId: string | null
+  paymentId: string
+  reason: string | null
+  by: string | null
+  test: boolean
+  feeMissing: boolean
+  notes: string[]
+}
+
+export interface LedgerTotal {
+  currency: string
+  provider: string
+  gross: number
+  grossCount: number
+  refunds: number
+  refundsCount: number
+  /** prowizje i netto per waluta ROZLICZENIA (bez przeliczeń) */
+  settlement: Array<{ currency: string; fee: number; net: number }>
+  /** wpłaty, dla których prowizja jeszcze nie spłynęła */
+  missing: number
+  /** wpłaty testowe (poza sumami) */
+  testCount: number
+}
+
+export interface PaymentsLedger {
+  instanceId: string
+  event: string
+  generatedAt: string
+  totals: LedgerTotal[]
+  rows: LedgerRow[]
+}
+
+/** Księga eventu (nowe API; starsze odpowie 404 — wołający pokazuje wtedy, że wymaga wdrożenia API). */
+export async function getPaymentsLedger(instanceId: string, token?: string): Promise<PaymentsLedger> {
+  return apiFetch<PaymentsLedger>(`/admin/instances/${encodeURIComponent(instanceId)}/payments-ledger`, { headers: authHeaders(token) })
+}
+
+/** TRWALE usuwa wpłatę testową online — Tpay albo Stripe (serwer odmawia dla każdej innej wpłaty). Zwraca odświeżone wpłaty zgłoszenia. */
 export async function deleteTestPayment(paymentId: string, token?: string): Promise<RegistrationPayments & { ok: boolean; internalStatus: string | null }> {
   return apiFetch(`/admin/payments/${encodeURIComponent(paymentId)}/test`, { method: 'DELETE', headers: authHeaders(token) })
 }

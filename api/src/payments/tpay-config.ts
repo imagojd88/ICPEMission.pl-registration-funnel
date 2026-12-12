@@ -4,9 +4,11 @@
  * bez zależności między modułami. Nic tu nie jest logowane; sekrety nie wychodzą poza `tpayConfig()`.
  */
 import type { TpayEnv } from './tpay-verify';
+import { paymentsModes } from './payments-config';
+import { stripeConfig } from './stripe-config';
 
 export interface TpayConfig {
-  /** PAYMENTS_MODE: `mock` (domyślnie) albo `tpay` */
+  /** `tpay`, gdy lista `PAYMENTS_MODE` zawiera `tpay` (np. `tpay` albo `tpay,stripe`); inaczej `mock` */
   mode: 'mock' | 'tpay';
   env: TpayEnv;
   clientId: string;
@@ -38,7 +40,8 @@ const TPAY_API: Record<TpayEnv, string> = {
 const val = (env: NodeJS.ProcessEnv, key: string) => String(env[key] ?? '').trim();
 
 export function tpayConfig(env: NodeJS.ProcessEnv = process.env): TpayConfig {
-  const mode = val(env, 'PAYMENTS_MODE').toLowerCase() === 'tpay' ? 'tpay' : 'mock';
+  // PAYMENTS_MODE to lista po przecinku (`payments-config.ts`); samo `tpay` działa jak dotąd.
+  const mode = paymentsModes(env).tpay ? 'tpay' : 'mock';
   // Domyślnie sandbox: literówka w TPAY_ENV nie może przełączyć na produkcję.
   const tpayEnv: TpayEnv = val(env, 'TPAY_ENV').toLowerCase() === 'production' ? 'production' : 'sandbox';
   let apiPublicUrl = val(env, 'API_PUBLIC_URL').replace(/\/+$/, '');
@@ -67,7 +70,14 @@ export function tpayConfig(env: NodeJS.ProcessEnv = process.env): TpayConfig {
   return { ...cfg, missing, ready: mode === 'tpay' && missing.length === 0 };
 }
 
-/** Dostawcy płatności online gotowi do użycia (lista dla `GET /payments/config`). W trybie `mock` pusta. */
+/**
+ * Dostawcy płatności online gotowi do użycia (lista dla `GET /payments/config`). W trybie `mock` pusta.
+ * Kolejność = kolejność pierwszeństwa (Tpay, potem Stripe). Stripe pojawia się dopiero, gdy `stripe` jest
+ * w `PAYMENTS_MODE`, zmienne są kompletne, a prefiks klucza pasuje do `STRIPE_ENV`.
+ */
 export function configuredOnlineProviders(env: NodeJS.ProcessEnv = process.env): string[] {
-  return tpayConfig(env).ready ? ['tpay'] : [];
+  const out: string[] = [];
+  if (tpayConfig(env).ready) out.push('tpay');
+  if (stripeConfig(env).ready) out.push('stripe');
+  return out;
 }

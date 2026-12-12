@@ -382,7 +382,8 @@
     "online_cta": "온라인 결제",
     "online_error": "온라인 결제를 시작하지 못했습니다. 다시 시도해 주세요. 신청은 이미 저장되어 있으므로 다시 제출하실 필요가 없습니다.",
     "status_online": "결제 대기 중",
-    "payments_link": "신청 및 납부 내역 보기"
+    "payments_link": "신청 및 납부 내역 보기",
+    "online_redirecting_to": "{{operator}}(으)로 이동 중…"
   },
   "admin": {
     "dashboard": "대시보드",
@@ -740,6 +741,23 @@
     "return_error": "결제가 완료되지 않았습니다. 다시 시도하실 수 있습니다.",
     "start_error": "결제를 시작하지 못했습니다.",
     "load_error": "납부 내역을 불러오지 못했습니다. 페이지를 새로 고쳐 주세요.",
-    "refresh": "새로 고침"
+    "refresh": "새로 고침",
+    "method": {
+      "card": "카드 (Stripe)",
+      "card_hint": "Visa, Mastercard, Apple Pay, Google Pay",
+      "tpay": "BLIK · 빠른 계좌이체 (Tpay)",
+      "transfer": "계좌이체"
+    },
+    "card": {
+      "cta": "카드로 결제 {{amount}}",
+      "operator": "카드 결제는 Stripe에서 처리합니다. 카드 정보는 Stripe 페이지에 입력하며, 저희는 볼 수 없습니다.",
+      "currency_note": "결제는 {{currency}}로 청구됩니다. 카드 통화가 다르면 은행에서 환전 수수료를 부과할 수 있습니다."
+    },
+    "return": {
+      "checking": "결제를 확인하고 있습니다…",
+      "cancelled": "결제가 완료되지 않았습니다. 다시 시도하거나 다른 방법을 선택할 수 있습니다.",
+      "slow": "아직 확인이 도착하지 않았습니다. 결제가 청구되었다면 몇 분 안에 여기에 표시됩니다. 다시 결제하지 마세요."
+    },
+    "min_provider": "이처럼 적은 금액은 계좌이체로 납부해 주세요."
   }
 }

@@ -44,7 +44,9 @@ services:
       # Wszystkie wartości ustawiasz w panelu Render (sync:false — Blueprint ich nie nadpisuje;
       # dotąd PAYMENTS_MODE miało tu wpisane `mock`, co przy każdym pushu cofałoby przełączenie na `tpay`).
       # Brak wartości = `mock` (płatności online wyłączone, GET /payments/config zwraca pustą listę).
-      - key: PAYMENTS_MODE             # 'mock' (domyślnie) | 'tpay'
+      # PAYMENTS_MODE to lista po przecinku: 'mock' (albo puste) | 'tpay' | 'stripe' | 'tpay,stripe'.
+      # 'mock' razem z innymi = tylko mock (awaryjne wyłączenie jednym słowem); nieznane słowa są pomijane.
+      - key: PAYMENTS_MODE             # 'mock' (domyślnie) | 'tpay' | 'stripe' | 'tpay,stripe'
         sync: false
       - key: TPAY_ENV                  # 'sandbox' (domyślnie) | 'production'
         sync: false
@@ -61,6 +63,18 @@ services:
       - key: TPAY_ALLOW_TEST_MODE      # 'true' | 'false' (domyślnie false): na PRODUKCJI przyjmuj powiadomienia z test_mode=1 (tryb testowy konta); po testach ustaw false
         sync: false
       - key: TPAY_ROOT_CA_PEM          # opcjonalnie: treść root CA Tpay (PEM); bez niej root CA pobierany z oficjalnego adresu
+        sync: false
+      # ── Płatności kartą (Stripe) — docs/21-plan-wdrozenie-stripe.md ──
+      # Klucze wpisuje WYŁĄCZNIE właściciel w panelu Render. Adres webhooka: <API_PUBLIC_URL>/payments/webhook/stripe.
+      - key: STRIPE_ENV                # 'test' (domyślnie) | 'live'
+        sync: false
+      - key: STRIPE_SECRET_KEY         # klucz OGRANICZONY rk_test_… / rk_live_… (uprawnienia: docs/21, sekcja 4)
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET     # whsec_… punktu końcowego <API>/payments/webhook/stripe (inny w sandboxie, inny na produkcji)
+        sync: false
+      - key: STRIPE_API_VERSION        # opcjonalnie; domyślnie wersja przypięta w kodzie
+        sync: false
+      - key: STRIPE_DESCRIPTOR_SUFFIX  # opcjonalnie; sufiks opisu na wyciągu karty (2–10 znaków łacińskich)
         sync: false
       # Dashboard eventu w panelu (sekcje z PostHoga): klucz osobisty PostHog z zakresem „Endpoint: Read”
       # (PostHog ▸ Settings ▸ Personal API keys). Bez klucza dashboard działa, tylko bez lejka i źródeł.

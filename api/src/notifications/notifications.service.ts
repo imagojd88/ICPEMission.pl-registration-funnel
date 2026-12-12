@@ -50,6 +50,17 @@ function greetingLine(lang: MailLang, name = ''): string {
 /** Wybór tekstu wg języka maila. */
 const L = <T,>(lang: MailLang, v: Record<MailLang, T>): T => v[lang];
 
+/**
+ * Czym można zapłacić online — dopisek w polskich mailach. Brak listy albo sam Tpay → dotychczasowe
+ * „BLIK · szybki przelew”; Tpay i Stripe → „BLIK · szybki przelew albo karta”; sam Stripe → „karta”.
+ */
+function onlineKinds(providers: unknown, _lang: 'pl'): string {
+  const list = Array.isArray(providers) ? providers.map(String) : [];
+  const tpay = list.length === 0 || list.includes('tpay');
+  const card = list.includes('stripe');
+  return tpay && card ? 'BLIK · szybki przelew albo karta' : card ? 'karta' : 'BLIK · szybki przelew';
+}
+
 /** Wiersz „Dodatki” w potwierdzeniu (zamówione dodatki z limitem, np. dostawka); pusty, gdy ich nie ma. */
 function addonMailLines(addons: unknown, lang: MailLang): string[] {
   const list = (Array.isArray(addons) ? addons : []) as Array<{ name?: unknown; qty?: unknown }>;
@@ -562,7 +573,7 @@ export class NotificationsService {
         ...(statusLink
           ? ['', d.payOnline && total > 0
               ? L(lang, {
-                  pl: `Zapłać online (BLIK · szybki przelew) i sprawdź stan wpłat na stronie zgłoszenia: ${statusLink}`,
+                  pl: `Zapłać online (${onlineKinds(d.onlineProviders, 'pl')}) i sprawdź stan wpłat na stronie zgłoszenia: ${statusLink}`,
                   en: `Pay online and check your payments on your registration page: ${statusLink}`,
                   ko: `신청 페이지에서 온라인으로 결제하고 납부 내역을 확인하실 수 있습니다: ${statusLink}`,
                   zh: `您可以在报名页面在线付款并查看付款情况：${statusLink}`,
@@ -1037,7 +1048,7 @@ export class NotificationsService {
       const { text, html } = buttonMail(
         payOnline
           ? [...intro.slice(0, -1), '', L(lang, {
-              pl: 'Możesz też zapłacić online (BLIK · szybki przelew) — wpłata zaksięguje się automatycznie:',
+              pl: `Możesz też zapłacić online (${onlineKinds(d.onlineProviders, 'pl')}) — wpłata zaksięguje się automatycznie:`,
               en: 'You can also pay online — the payment will be recorded automatically:',
               ko: '온라인으로도 결제하실 수 있으며, 결제는 자동으로 확인됩니다:',
               zh: '您也可以在线付款——付款将自动入账：',
@@ -1177,21 +1188,41 @@ export class NotificationsService {
 
     if (payload.type === 'ONLINE_PAYMENT_ALERT') {
       // Do organizatora: zdarzenie płatności online wymagające uwagi (rozbieżność kwoty, zwrot, nieznana transakcja…).
+      // `provider` wskazuje operatora; brak pola = Tpay (alerty sprzed Stripe i ścieżka Tpay bez zmian).
+      const op = String(d.provider ?? 'tpay') === 'stripe' ? 'Stripe' : 'Tpay';
       const reasons: Record<string, string> = {
         AMOUNT_MISMATCH: 'Wpłacona kwota różni się od kwoty, na którą utworzono płatność. Zaksięgowaliśmy faktyczny wpływ.',
         CANCELLED_REGISTRATION: 'Wpłata przyszła do zgłoszenia, które jest anulowane. Wpłata została zaksięgowana — zdecyduj o zwrocie albo przywróceniu zgłoszenia.',
         UNKNOWN_CRC: 'Przyszło poprawnie podpisane powiadomienie o transakcji, której nie ma w systemie. NIE została zaksięgowana.',
-        CURRENCY: 'Powiadomienie w walucie innej niż PLN. Wpłata NIE została zaksięgowana automatycznie.',
+        CURRENCY: op === 'Stripe'
+          ? 'Płatność przyszła w walucie innej niż ta, w której ją utworzyliśmy. Wpłata NIE została zaksięgowana automatycznie.'
+          : 'Powiadomienie w walucie innej niż PLN. Wpłata NIE została zaksięgowana automatycznie.',
         BAD_AMOUNT: 'Powiadomienie bez poprawnej kwoty wpłaty. Wpłata NIE została zaksięgowana automatycznie.',
-        REFUND: 'Tpay zgłosił pełny zwrot transakcji. Wpłata została oznaczona jako zwrócona; status zgłoszenia NIE został zmieniony.',
-        REFUND_UNMATCHED: 'Tpay zgłosił zwrot transakcji, dla której nie mamy zaksięgowanej wpłaty. Sprawdź w panelu Tpay.',
-        REFUND_UNCERTAIN: 'Zwrot zlecony w panelu NIE został potwierdzony przez Tpay (przekroczony czas albo błąd połączenia). Nie wiadomo, czy się wykonał. System NIE ponowił zlecenia i NIE pomniejszył wpłat. Sprawdź transakcję w panelu Tpay, a potem w panelu ▸ Płatności oznacz zwrot jako wykonany albo niewykonany — do tego czasu kolejne zwroty tej wpłaty są zablokowane.',
-        REFUND_BOOKING_FAILED: 'Tpay PRZYJĄŁ zwrot zlecony w panelu, ale nie udało się go zapisać w systemie. NIE zlecaj go ponownie. W panelu ▸ Płatności oznacz zwrot jako wykonany.',
-        OVERPAID: 'Po tej wpłacie suma wpłat przekracza kwotę zgłoszenia (np. dwie opłacone próby). Rozważ zwrot nadpłaty z panelu Tpay.',
+        REFUND: `${op} zgłosił pełny zwrot transakcji. Wpłata została oznaczona jako zwrócona; status zgłoszenia NIE został zmieniony.`,
+        REFUND_UNMATCHED: op === 'Stripe'
+          ? 'Stripe zgłosił zwrot, którego nie da się dopasować do zwrotów w systemie (inna suma zwrotów, zwrot oznaczony wcześniej jako niewykonany albo brak zaksięgowanej wpłaty). Niczego nie zmieniliśmy — porównaj zwroty w panelu ▸ Płatności i w panelu Stripe.'
+          : 'Tpay zgłosił zwrot transakcji, dla której nie mamy zaksięgowanej wpłaty. Sprawdź w panelu Tpay.',
+        REFUND_UNCERTAIN: op === 'Stripe'
+          ? 'Zwrot zlecony w panelu NIE został potwierdzony przez Stripe (przekroczony czas albo błąd połączenia). Nie wiadomo, czy się wykonał. System NIE ponowił zlecenia i NIE pomniejszył wpłat. Zwykle rozstrzygnie to samo zdarzenie Stripe w ciągu kilku minut; można też w panelu ▸ Płatności kliknąć „Sprawdź w Stripe”. Do tego czasu kolejne zwroty tej wpłaty są zablokowane.'
+          : 'Zwrot zlecony w panelu NIE został potwierdzony przez Tpay (przekroczony czas albo błąd połączenia). Nie wiadomo, czy się wykonał. System NIE ponowił zlecenia i NIE pomniejszył wpłat. Sprawdź transakcję w panelu Tpay, a potem w panelu ▸ Płatności oznacz zwrot jako wykonany albo niewykonany — do tego czasu kolejne zwroty tej wpłaty są zablokowane.',
+        REFUND_BOOKING_FAILED: `${op} PRZYJĄŁ zwrot zlecony w panelu, ale nie udało się go zapisać w systemie. NIE zlecaj go ponownie. W panelu ▸ Płatności oznacz zwrot jako wykonany.`,
+        OVERPAID: `Po tej wpłacie suma wpłat przekracza kwotę zgłoszenia (np. dwie opłacone próby). Rozważ zwrot nadpłaty z panelu ${op === 'Stripe' ? '▸ Płatności (przycisk „Zwróć”)' : 'Tpay'}.`,
+        // ── Stripe ──
+        UNKNOWN_ATTEMPT: 'Przyszło poprawnie podpisane zdarzenie Stripe o płatności z naszym identyfikatorem, której nie ma w systemie. NIE została zaksięgowana.',
+        SESSION_MISMATCH: 'Zdarzenie Stripe wskazuje naszą próbę płatności, ale inną sesję niż ta, którą dla niej utworzyliśmy. Wpłata NIE została zaksięgowana automatycznie — sprawdź płatność w panelu Stripe.',
+        CURRENCY_CHANGED: 'Wpłata kartą przyszła w walucie innej niż OBECNA waluta zgłoszenia (waluta zgłoszenia została zmieniona po utworzeniu płatności). Wpłata jest zaksięgowana, ale NIE liczy się do „Wpłacono”. Zalecenie: zwróć ją w panelu ▸ Płatności i poproś gościa o wpłatę w walucie zgłoszenia.',
+        REFUND_IN_STRIPE: 'W panelu Stripe zlecono zwrot tej wpłaty. Zwrot został zaksięgowany w systemie („Wpłacono” pomniejszone); status zgłoszenia NIE został zmieniony. Gość NIE dostał od nas maila o zwrocie — zdecyduj, czy go powiadomić.',
+        REFUND_FAILED: 'Stripe zgłosił, że zwrot tej wpłaty się NIE wykonał (albo został anulowany). Pieniądze NIE wróciły do gościa. Księgowanie zwrotu zostało cofnięte — wpłata znów liczy się do „Wpłacono”. Trzeba zwrócić pieniądze inaczej (ponowny zwrot z panelu albo przelew).',
+        DISPUTE_OPENED: 'Bank gościa otworzył SPÓR (chargeback) dla tej wpłaty. Stripe pobrał sporną kwotę z salda. Odpowiedz w panelu Stripe ▸ Disputes w terminie podanym przez Stripe (zwykle 7–21 dni). W trakcie sporu nie można zlecić zwrotu. „Wpłacono” i status zgłoszenia NIE zostały zmienione.',
+        DISPUTE_WON: 'Spór (chargeback) dla tej wpłaty został WYGRANY — środki wracają na saldo Stripe. Nic więcej nie trzeba robić.',
+        DISPUTE_LOST: 'Spór (chargeback) dla tej wpłaty został PRZEGRANY — pieniądze wróciły do gościa. System NIE zmienił „Wpłacono” ani statusu zgłoszenia: rozlicz to ręcznie (np. anuluj zgłoszenie albo poproś o ponowną wpłatę).',
+        DISPUTE_CLOSED: 'Spór (chargeback) dla tej wpłaty został zamknięty. Sprawdź wynik w panelu Stripe ▸ Disputes.',
+        LIVEMODE_MISMATCH: 'Stripe: tryb (testowy / produkcyjny) klucza albo zdarzenia nie zgadza się ze zmienną STRIPE_ENV. Niczego nie zaksięgowano, a płatność kartą może być niedostępna dla gości. Sprawdź STRIPE_ENV, STRIPE_SECRET_KEY i STRIPE_WEBHOOK_SECRET na Renderze (Ustawienia ▸ Płatności online pokazują stan).',
+        FEE_MISSING: 'Dla tej wpłaty kartą od ponad 48 godzin nie udało się pobrać prowizji i kwoty netto ze Stripe. Wpłata jest zaksięgowana poprawnie; brakuje tylko danych do raportu. Sprawdź uprawnienia klucza (Balance transactions: Read) i kliknij „Odśwież prowizję” w panelu ▸ Płatności.',
       };
       const reason = String(d.reason ?? '');
       const regNo = String(payload.registrationId ?? '');
-      const subject = `Płatność online wymaga uwagi${d.transactionTitle ? ` — ${String(d.transactionTitle)}` : ''}`;
+      const subject = `Płatność online wymaga uwagi${op === 'Stripe' ? ' (Stripe)' : ''}${d.transactionTitle ? ` — ${String(d.transactionTitle)}` : ''}`;
       const amountLine = (label: string, v: unknown) => (v === undefined || v === null || v === '' ? '' : `${label}: ${money(v, d.currency)}`);
       const intro = [
         'Dzień dobry,',
@@ -1200,13 +1231,14 @@ export class NotificationsService {
         '',
         d.eventTitle ? `Wydarzenie: ${String(d.eventTitle)}` : '',
         regNo ? `Zgłoszenie: ${regNo}${d.guestName ? ` (${String(d.guestName)})` : ''}` : '',
-        d.transactionTitle ? `Transakcja Tpay: ${String(d.transactionTitle)}` : '',
+        d.transactionTitle ? `${op === 'Stripe' ? 'Płatność Stripe' : 'Transakcja Tpay'}: ${String(d.transactionTitle)}` : '',
         amountLine('Kwota wpłacona', d.paidAmount),
         amountLine('Kwota oczekiwana', d.expectedAmount),
         amountLine('Kwota zwrotu', d.refundAmount),
+        amountLine('Kwota sporna', d.disputeAmount),
         d.testMode ? 'Uwaga: transakcja w trybie testowym (sandbox).' : '',
         '',
-        'Szczegóły: panel ▸ Płatności oraz panel Tpay.',
+        `Szczegóły: panel ▸ Płatności oraz panel ${op}.`,
       ].filter((l, i, a) => l !== '' || (i > 0 && a[i - 1] !== ''));
       const { text, html } = buttonMail(intro, null, []);
       return { subject, text, html };
@@ -1352,6 +1384,8 @@ export class NotificationsService {
     statusLink?: string;
     /** Zgłoszenie może zapłacić online (reguła kraj / język daje Tpay, event ma ONLINE, PLN). */
     payOnline?: boolean;
+    /** dostawcy płatności online dla tego zgłoszenia (['tpay'], ['tpay','stripe'], ['stripe']) — treść zdania o płatności */
+    onlineProviders?: string[];
   }) {
     await this.sendMail({
       to: opts.to,
@@ -1395,6 +1429,8 @@ export class NotificationsService {
     foreignTransfer?: boolean;
     /** przycisk „Zapłać online” (reguła kraj / język daje Tpay i tryb `tpay`) */
     payOnline?: boolean;
+    /** dostawcy płatności online dla tego zgłoszenia (['tpay'], ['tpay','stripe'], ['stripe']) — treść zdania o płatności */
+    onlineProviders?: string[];
   }) {
     const { kind, eventTitle, ...data } = opts;
     const lang = mailLangOf(opts.locale);
@@ -1430,6 +1466,10 @@ export class NotificationsService {
   async sendOnlinePaymentAlert(opts: {
     reason: string; registrationId?: string; eventTitle?: string; guestName?: string;
     transactionTitle?: string; paidAmount?: number; expectedAmount?: number; refundAmount?: number; currency?: string; testMode?: boolean;
+    /** operator: 'tpay' (domyślnie, gdy brak) | 'stripe' — nazwa w temacie i treści */
+    provider?: string;
+    /** kwota sporu (chargeback) */
+    disputeAmount?: number;
   }): Promise<void> {
     const admin = this.replyTo();
     if (!admin) {

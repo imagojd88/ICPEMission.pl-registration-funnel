@@ -1004,7 +1004,7 @@ function Step1Details({ state, update }: { state: WizardState; update: (p: Parti
         <div className="flex gap-3 flex-wrap">
           {(
             [
-              { key: 'payOnline', label: 'Płatność online — BLIK · szybki przelew (Tpay)' },
+              { key: 'payOnline', label: 'Płatność online — BLIK · szybki przelew (Tpay) i karta (Stripe)' },
               { key: 'payTransfer', label: 'Przelew bankowy' },
               { key: 'payCash', label: 'Gotówka (na miejscu)' },
             ] as const

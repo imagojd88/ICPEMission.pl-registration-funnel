@@ -877,14 +877,14 @@ export default function EventEditForm({
             {[
               { v: payCash, set: setPayCash, label: 'Gotówka (na miejscu)' },
               { v: payTransfer, set: setPayTransfer, label: 'Przelew bankowy' },
-              { v: payOnline, set: setPayOnline, label: 'Płatność online' },
+              { v: payOnline, set: setPayOnline, label: 'Płatność online — BLIK · szybki przelew (Tpay) i karta (Stripe)' },
             ].map((p) => (
               <label key={p.label} className="flex items-center gap-2 text-sm" style={{ color: 'var(--ink)' }}>
                 <input type="checkbox" checked={p.v} onChange={(e) => p.set(e.target.checked)} className="accent-[var(--brand)] w-4 h-4" />
                 {p.label}
               </label>
             ))}
-            <OnlinePaymentWarning enabled={payOnline} currency={currency} />
+            <OnlinePaymentWarning enabled={payOnline} currency={currency} currencies={Object.keys(curForms ?? {})} />
             <LeaderDepositFields
               enabled={payLeader}
               onEnabled={setPayLeader}

@@ -7,8 +7,10 @@ import { buildIcs, googleCalendarUrl } from '../shared';
 import { CreateRegistrationDto } from './dto/create-registration.dto';
 import { v4 as uuid } from 'uuid';
 import { guestInviteConfig, guestInvitePageLink, publicAppUrl } from '../invitations/guest-invite-config';
-import { pricingFor, registrationCurrency, availableCurrencies, normalizeCurrency, baseCurrency, transferDetailsFor, eventAddons, touchesRoomStock, cleanAddonSelection, validateAddonSelection, addonProblemMessage, addonLines, nextAddonTimes, buildPriceInput, normalizeCountryCode, hasAccommodation, roomLabel, leaderDepositSplit, cleanDonation, buildSchedule, hasPaymentPlan, minDepositPctFor, normalizePaymentPlan, warsawDate, pricingAt, contactCountry, onlineProviderFor, PricingConfig, PriceAdjustment } from '../shared';
+import { pricingFor, registrationCurrency, availableCurrencies, normalizeCurrency, baseCurrency, transferDetailsFor, eventAddons, touchesRoomStock, cleanAddonSelection, validateAddonSelection, addonProblemMessage, addonLines, nextAddonTimes, buildPriceInput, normalizeCountryCode, hasAccommodation, roomLabel, leaderDepositSplit, cleanDonation, buildSchedule, hasPaymentPlan, minDepositPctFor, normalizePaymentPlan, warsawDate, pricingAt, contactCountry, onlineProviderFor, onlineProvidersFor, PricingConfig, PriceAdjustment } from '../shared';
 import { configuredOnlineProviders } from '../payments/tpay-config';
+// Czysty helper (bez importu PaymentsModule): wygaszanie otwartych prób płatności online.
+import { expireOpenOnlineAttempts } from '../payments/online-attempts';
 import { netPaidByPayment } from '../payments/refund-ledger';
 import type { MailAccommodation } from '../notifications/notifications.service';
 import { assertRoomStock, instanceRoomAvailability } from './room-stock';
@@ -370,6 +372,11 @@ export class RegistrationsService {
         priceResult.total > 0 &&
         ((instance as { paymentMethods?: string[] }).paymentMethods ?? []).includes('ONLINE') &&
         onlineProviderFor(contactCountry(dto.contact), dto.locale, configuredOnlineProviders(), priceResult.currency || 'PLN') !== null,
+      // Którzy dostawcy (Tpay / Stripe) — treść zdania w mailu: „BLIK · szybki przelew” i / albo „kartą”.
+      onlineProviders:
+        priceResult.total > 0 && ((instance as { paymentMethods?: string[] }).paymentMethods ?? []).includes('ONLINE')
+          ? onlineProvidersFor(contactCountry(dto.contact), dto.locale, configuredOnlineProviders(), priceResult.currency || 'PLN')
+          : [],
     }).catch(console.error);
 
     // Formacja online: kurs z `grantOn = ANY_ACTIVE` daje dostęp już od zapisu.
@@ -454,6 +461,15 @@ export class RegistrationsService {
           `Nie można zmienić waluty: to zgłoszenie ma już zaksięgowane wpłaty w ${oldCurrency}. ` +
           `Zwróć albo cofnij te wpłaty w zakładce „Płatności” i spróbuj ponownie, albo anuluj to zgłoszenie i utwórz nowe w walucie ${wanted}.`,
         );
+      }
+      // PUNKT ZACZEPIENIA „wygaś próby online”: otwarte strony płatności (Stripe) są w STAREJ walucie i nie da się
+      // ich zmienić — wygaszamy je PRZED zapisem nowej waluty. Błąd wygaszenia nie blokuje zmiany (ostrzeżenie w logu;
+      // gdyby wpłata mimo to przyszła, zostanie zaksięgowana poza sumą, z alertem do organizatora).
+      try {
+        const exp = await expireOpenOnlineAttempts(this.prisma, id);
+        for (const w of exp.warnings) console.warn(`[zmiana waluty ${id}] ${w}`);
+      } catch (e) {
+        console.warn(`[zmiana waluty ${id}] wygaszanie prób online nieudane: ${(e as Error).message}`);
       }
     }
     const regCurrency = wanted;

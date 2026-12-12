@@ -4,7 +4,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { CourseAccessService } from '../courses/course-access.service';
 import {
   addDays, buildSchedule, hasPaymentPlan, minDepositPctFor, normalizePaymentPlan, paymentState, warsawDate,
-  PaymentPlan, PaymentState, PricingConfig, ScheduleItem, contactCountry, onlineProviderFor,
+  PaymentPlan, PaymentState, PricingConfig, ScheduleItem, contactCountry, onlineProvidersFor, isOnlineProvider,
   netPaidAmount, refundableAmount, refundedOfPayment, refundInFlight, refundState,
   baseCurrency, normalizeCurrency, CURRENCY_CODES, transferDetailsFor,
 } from '../shared';
@@ -21,10 +21,12 @@ type FinanceReg = { id: string; totalPrice: unknown; currency?: string | null; c
 export const PARTIAL_PROVIDERS = ['panel', 'bank-import'];
 /**
  * Źródła wpłat, które mogą być częściowe (zadatek, rata) — przy nich stan płatności liczymy z sumy
- * wpłat. Wpłaty online z Tpay do nich należą, ale NIE można ich cofnąć w panelu (`voidPayment`
- * dopuszcza tylko PARTIAL_PROVIDERS) — wpłatę Tpay się ZWRACA (`RefundsService`, tabela `PaymentRefund`).
+ * wpłat. Wpłaty online (Tpay, Stripe) do nich należą, ale NIE można ich cofnąć w panelu (`voidPayment`
+ * dopuszcza tylko PARTIAL_PROVIDERS) — wpłatę online się ZWRACA (`RefundsService`, tabela `PaymentRefund`).
  */
-export const SUM_PROVIDERS = [...PARTIAL_PROVIDERS, 'tpay'];
+export const SUM_PROVIDERS = [...PARTIAL_PROVIDERS, 'tpay', 'stripe'];
+/** Statusy sporu (chargeback), po których spór jest zamknięty — wtedy zwrot z panelu znów jest możliwy. */
+const DISPUTE_CLOSED = ['won', 'lost', 'warning_closed'];
 const ACTIVE_STATUSES = ['PENDING_PAYMENT', 'AWAITING_TRANSFER', 'CONFIRMED'];
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const num = (v: unknown) => {
@@ -93,12 +95,16 @@ export class PaymentPlanService implements OnModuleInit, OnModuleDestroy {
    * Suma zaksięgowanych wpłat (PAID) per zgłoszenie, POMNIEJSZONA o zwroty (`PaymentRefund` DONE),
    * + czy są wśród nich wpłaty częściowe z panelu / importu + dostawcy tych wpłat (`providers`).
    * Wpłata zwrócona w całości ma status REFUNDED i nie jest tu w ogóle brana.
+   * Wielowalutowość: do „Wpłacono” liczą się WYŁĄCZNIE wpłaty w walucie zgłoszenia. Wpłata w innej walucie
+   * (np. sesja Stripe opłacona po zmianie waluty zgłoszenia) zostaje w historii ze znacznikiem, poza sumą.
    */
   async paidMap(where: Record<string, unknown>): Promise<Map<string, { paid: number; partial: boolean; providers: string[] }>> {
-    const rows = (await this.db.payment.findMany({
+    const all = (await this.db.payment.findMany({
       where: { status: 'PAID', registration: where },
-      select: { id: true, registrationId: true, amount: true, provider: true },
-    })) as Array<{ id: string; registrationId: string; amount: unknown; provider: string }>;
+      select: { id: true, registrationId: true, amount: true, provider: true, currency: true, registration: { select: { currency: true } } },
+    })) as Array<{ id: string; registrationId: string; amount: unknown; provider: string; currency?: string | null; registration?: { currency?: string | null } | null }>;
+    const cur = (v: unknown) => String(v || 'PLN').toUpperCase();
+    const rows = all.filter((r) => !r.registration || cur(r.currency) === cur(r.registration.currency));
     const net = await netPaidByPayment(this.db, rows);
     const map = new Map<string, { paid: number; partial: boolean; providers: string[] }>();
     for (const r of rows) {
@@ -246,23 +252,65 @@ export class PaymentPlanService implements OnModuleInit, OnModuleDestroy {
     const refundRows = (await this.db.paymentRefund.findMany({
       where: { registrationId },
       orderBy: { createdAt: 'asc' },
-      select: { id: true, paymentId: true, amount: true, reason: true, status: true, source: true, createdBy: true, createdAt: true },
-    })) as Array<{ id: string; paymentId: string; amount: unknown; reason: string | null; status: string; source: string; createdBy: string | null; createdAt: Date }>;
-    const tpayReady = configuredOnlineProviders().includes('tpay');
-    const payments = (reg.payments as Array<{ id: string; amount: unknown; currency: string; status: string; provider: string; method: string; externalId: string | null; raw: unknown; createdAt: Date }>).map((p) => {
-      const raw = (p.raw ?? {}) as { paidAt?: string; note?: string; by?: string; sender?: string; title?: string; testMode?: boolean; mismatch?: boolean; expected?: number };
+      select: { id: true, paymentId: true, amount: true, reason: true, status: true, source: true, createdBy: true, createdAt: true, raw: true },
+    })) as Array<{ id: string; paymentId: string; amount: unknown; reason: string | null; status: string; source: string; createdBy: string | null; createdAt: Date; raw?: unknown }>;
+    const readyProviders = configuredOnlineProviders();
+    const regCurrency = String(reg.currency || 'PLN').toUpperCase();
+    const payRows = reg.payments as Array<{ id: string; amount: unknown; currency: string; status: string; provider: string; method: string; externalId: string | null; raw: unknown; createdAt: Date }>;
+    // Prowizje i netto (tylko wpłaty Stripe): wiersze `PaymentFee` — jeden na ruch salda (wpłata, zwrot, spór).
+    const stripeIds = payRows.filter((p) => p.provider === 'stripe').map((p) => p.id);
+    const feeRows = stripeIds.length
+      ? ((await this.db.paymentFee.findMany({
+          where: { paymentId: { in: stripeIds } },
+          orderBy: { occurredAt: 'asc' },
+          select: { paymentId: true, kind: true, settlementCurrency: true, gross: true, fee: true, net: true, exchangeRate: true, feeDetails: true },
+        })) as Array<{ paymentId: string; kind: string; settlementCurrency: string; gross: unknown; fee: unknown; net: unknown; exchangeRate: unknown; feeDetails: unknown }>)
+      : [];
+    const payments = payRows.map((p) => {
+      const raw = (p.raw ?? {}) as {
+        paidAt?: string; note?: string; by?: string; sender?: string; title?: string; testMode?: boolean; mismatch?: boolean; expected?: number;
+        currencyMismatch?: boolean; dispute?: { id?: string; status?: string; amount?: number | null; currency?: string; reason?: string | null; openedAt?: string; closedAt?: string } | null;
+      };
       const refunds = refundRows.filter((r) => r.paymentId === p.id).map((r) => ({
         id: r.id,
         amount: num(r.amount),
         reason: r.reason,
         /** PENDING | DONE | UNCERTAIN | FAILED — „Wpłacono” pomniejszają tylko DONE */
         status: r.status,
-        /** 'panel' | 'tpay-notification' */
+        /** 'panel' | 'tpay-notification' | 'stripe-webhook' (zwrot zlecony w panelu Stripe) */
         source: r.source,
         by: r.createdBy,
+        /** Stripe: `pending` = zwrot przyjęty, czeka na środki na saldzie Stripe */
+        operatorStatus: typeof (r.raw as { stripeStatus?: unknown } | null)?.stripeStatus === 'string' ? String((r.raw as { stripeStatus: string }).stripeStatus) : null,
         createdAt: r.createdAt.toISOString(),
       }));
       const self = { amount: num(p.amount), status: p.status };
+      const online = isOnlineProvider(p.provider);
+      const payCurrency = String(p.currency || 'PLN').toUpperCase();
+      const dispute = p.provider === 'stripe' && raw.dispute && typeof raw.dispute === 'object' ? raw.dispute : null;
+      const disputeOpen = !!dispute && !DISPUTE_CLOSED.includes(String(dispute.status ?? ''));
+      // Zwrot z panelu: wpłata online, jej operator skonfigurowany, brak zwrotu w toku i otwartego sporu.
+      // Warunek „tylko PLN” dotyczy wyłącznie Tpay; Stripe zwraca w walucie wpłaty.
+      const canRefund = online && readyProviders.includes(p.provider) && (p.provider !== 'tpay' || payCurrency === 'PLN') && !disputeOpen && !refundInFlight(refunds);
+      const mine = feeRows.filter((f) => f.paymentId === p.id);
+      const chargeFee = mine.find((f) => f.kind === 'charge');
+      const fee = p.provider !== 'stripe'
+        ? null
+        : {
+            /** prowizja wpłaty jeszcze nie spłynęła ze Stripe („czeka na dane Stripe”) */
+            pending: !chargeFee,
+            settlementCurrency: chargeFee?.settlementCurrency ?? null,
+            /** kwota wpłaty po przeliczeniu na walutę rozliczenia */
+            settled: chargeFee ? num(chargeFee.gross) : null,
+            exchangeRate: chargeFee?.exchangeRate == null ? null : num(chargeFee.exchangeRate),
+            /** suma prowizji i netto WSZYSTKICH ruchów wpłaty (wpłata + zwroty + spory), w walucie rozliczenia */
+            fee: chargeFee ? round2(mine.reduce((s, f) => s + num(f.fee), 0)) : null,
+            net: chargeFee ? round2(mine.reduce((s, f) => s + num(f.net), 0)) : null,
+            movements: mine.length,
+            details: chargeFee && Array.isArray(chargeFee.feeDetails)
+              ? (chargeFee.feeDetails as Array<{ type?: unknown; amount?: unknown; currency?: unknown }>).map((d) => ({ type: String(d?.type ?? ''), amount: num(d?.amount), currency: String(d?.currency ?? '') }))
+              : [],
+          };
       return {
         id: p.id,
         amount: num(p.amount),
@@ -284,12 +332,19 @@ export class PaymentPlanService implements OnModuleInit, OnModuleDestroy {
         refundedAmount: refundedOfPayment(self, refunds),
         netAmount: netPaidAmount(self, refunds),
         refundState: refundState(self, refunds),
-        refundable: p.provider === 'tpay' && tpayReady && String(p.currency).toUpperCase() === 'PLN' && !refundInFlight(refunds) ? refundableAmount(self, refunds) : 0,
+        refundable: canRefund ? refundableAmount(self, refunds) : 0,
         refundInFlight: refundInFlight(refunds),
+        // Wielowalutowość / Stripe: wpłata w walucie innej niż zgłoszenia NIE liczy się do „Wpłacono”.
+        currencyMismatch: payCurrency !== regCurrency,
+        /** spór (chargeback) Stripe: { id, status, amount, currency, reason, openedAt, closedAt? } albo null */
+        dispute,
+        disputeOpen,
+        /** prowizja i netto (tylko Stripe); null dla pozostałych kanałów */
+        fee,
         createdAt: p.createdAt.toISOString(),
       };
     });
-    const paid = round2(payments.reduce((s, p) => s + p.netAmount, 0));
+    const paid = round2(payments.filter((p) => !p.currencyMismatch).reduce((s, p) => s + p.netAmount, 0));
     const cfg = (reg.instance?.pricingConfig ?? null) as PricingConfig | null;
     return {
       registrationId,
@@ -400,7 +455,7 @@ export class PaymentPlanService implements OnModuleInit, OnModuleDestroy {
       where: { status: 'OPEN' },
       select: { id: true, title: true, startsAt: true, pricingConfig: true, paymentMethods: true, series: { select: { page: { select: { paymentInfo: true } } } } },
     })) as Array<{ id: string; title: unknown; startsAt: Date; pricingConfig: unknown; paymentMethods?: string[]; series?: { page?: { paymentInfo?: unknown } | null } | null }>;
-    // Płatność online w przypomnieniach: tylko tryb `tpay` z kompletem kluczy (w trybie mock lista jest pusta).
+    // Płatność online w przypomnieniach: dostawcy z kompletem kluczy (Tpay / Stripe; w trybie mock lista jest pusta).
     const onlineProviders = configuredOnlineProviders();
     for (const inst of instances) {
       const cfg = (inst.pricingConfig ?? null) as PricingConfig | null;
@@ -456,10 +511,14 @@ export class PaymentPlanService implements OnModuleInit, OnModuleDestroy {
             bankAddress: pay?.bankAddress,
             operator: pay?.operator,
             foreignTransfer: foreign,
-            // Przycisk „Zapłać online”: event ma ONLINE, kwota w PLN i reguła kraj / język daje Tpay.
-            payOnline:
-              (inst.paymentMethods ?? []).includes('ONLINE') &&
-              onlineProviderFor(contactCountry(r.contact), r.locale, onlineProviders, r.currency || 'PLN') !== null,
+            // Przycisk „Zapłać online”: event ma ONLINE i reguła daje dostawcę w walucie zgłoszenia
+            // (Tpay: Polska + PLN; Stripe: każdy gość w PLN / EUR / USD). Wybór sposobu jest na stronie zgłoszenia.
+            ...(() => {
+              const list = (inst.paymentMethods ?? []).includes('ONLINE')
+                ? onlineProvidersFor(contactCountry(r.contact), r.locale, onlineProviders, r.currency || 'PLN')
+                : [];
+              return { payOnline: list.length > 0, onlineProviders: list };
+            })(),
           });
           if (type === 'PAYMENT_OVERDUE') result.overdue += 1;
           else result.dueSoon += 1;

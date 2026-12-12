@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   contactCountry, isPolandCountry, isPolishLanguage, normalizeCountryCode, onlinePayAmount, onlinePayBounds, onlineProviderFor, parsePayAmount,
+  isOnlineProvider, onlineMinAmount, onlineProvidersFor, providerBelowMin, providerSupportsCurrency, ONLINE_PROVIDERS,
 } from './onlinePayments.ts';
 
 test('normalizeCountryCode: tylko 2 litery, wielkie', () => {
@@ -135,4 +136,70 @@ test('parsePayAmount', () => {
   assert.ok(Number.isNaN(parsePayAmount('12.345')));
   assert.ok(Number.isNaN(parsePayAmount('')));
   assert.ok(Number.isNaN(parsePayAmount(null)));
+});
+
+// ── Stripe (karta dla wszystkich gości, PLN / EUR / USD) ─────────────────────
+
+const BOTH = ['tpay', 'stripe'];
+
+test('Stripe: Polak w PLN widzi obu dostawców, Tpay pierwszy', () => {
+  assert.deepEqual(onlineProvidersFor('PL', 'pl', BOTH, 'PLN'), ['tpay', 'stripe']);
+  assert.deepEqual(onlineProvidersFor(undefined, 'pl', BOTH, 'PLN'), ['tpay', 'stripe']);
+  assert.equal(onlineProviderFor('PL', 'en', BOTH, 'PLN'), 'tpay');
+});
+
+test('Stripe: goście spoza Polski i waluty obce → tylko karta', () => {
+  assert.deepEqual(onlineProvidersFor('IT', 'it', BOTH, 'EUR'), ['stripe']);
+  assert.deepEqual(onlineProvidersFor('US', 'en', BOTH, 'USD'), ['stripe']);
+  assert.deepEqual(onlineProvidersFor('DE', 'pl', BOTH, 'PLN'), ['stripe']); // event tylko w PLN, gość z Niemiec
+  assert.deepEqual(onlineProvidersFor('PL', 'pl', BOTH, 'EUR'), ['stripe']); // Polak, ale zgłoszenie w EUR → Tpay odpada
+  assert.deepEqual(onlineProvidersFor('KR', 'ko', BOTH, 'usd'), ['stripe']);
+});
+
+test('Stripe: waluta spoza trójki albo brak waluty → bez karty', () => {
+  assert.deepEqual(onlineProvidersFor('CH', 'en', BOTH, 'CHF'), []);
+  assert.deepEqual(onlineProvidersFor('PL', 'pl', BOTH, 'GBP'), []);
+  // Wywołanie bez waluty nie dostaje Stripe „przez przypadek” (Tpay — jak dotąd, bez sprawdzania waluty).
+  assert.deepEqual(onlineProvidersFor('IT', 'it', BOTH), []);
+  assert.deepEqual(onlineProvidersFor('PL', 'pl', BOTH), ['tpay']);
+  assert.deepEqual(onlineProvidersFor('PL', 'pl', BOTH, null), ['tpay']);
+});
+
+test('Stripe: tylko skonfigurowani dostawcy', () => {
+  assert.deepEqual(onlineProvidersFor('PL', 'pl', ['stripe'], 'PLN'), ['stripe']);
+  assert.deepEqual(onlineProvidersFor('IT', 'it', ['tpay'], 'EUR'), []);
+  assert.deepEqual(onlineProvidersFor('PL', 'pl', ['tpay'], 'PLN'), ['tpay']);
+  assert.deepEqual(onlineProvidersFor('PL', 'pl', [], 'PLN'), []);
+});
+
+test('Stripe: waluty i lista dostawców online', () => {
+  assert.equal(providerSupportsCurrency('stripe', 'eur'), true);
+  assert.equal(providerSupportsCurrency('stripe', 'CHF'), false);
+  assert.equal(providerSupportsCurrency('tpay', 'EUR'), false);
+  assert.deepEqual([...ONLINE_PROVIDERS], ['tpay', 'stripe']);
+  assert.equal(isOnlineProvider('stripe'), true);
+  assert.equal(isOnlineProvider('tpay'), true);
+  for (const p of ['panel', 'bank-import', 'manual', '', null, undefined, 5]) assert.equal(isOnlineProvider(p), false, String(p));
+});
+
+test('minimum techniczne dostawcy', () => {
+  assert.equal(onlineMinAmount('tpay', 'PLN'), 1);
+  assert.equal(onlineMinAmount('stripe', 'PLN'), 2);
+  assert.equal(onlineMinAmount('stripe', 'eur'), 1);
+  assert.equal(onlineMinAmount('stripe', 'USD'), 1);
+  // Nic nie jest wymagalne → minimum techniczne dostawcy; domyślnie dotychczasowe 1.
+  assert.deepEqual(onlinePayBounds({ remaining: 800, dueNow: 0, nextDue: { amount: 300 } }, 2), { due: 300, min: 2, max: 800 });
+  assert.deepEqual(onlinePayBounds({ remaining: 800, dueNow: 0, nextDue: { amount: 300 } }), { due: 300, min: 1, max: 800 });
+  // Wymagalna kwota zawsze wygrywa z minimum technicznym.
+  assert.deepEqual(onlinePayBounds({ remaining: 1000, dueNow: 200 }, 2), { due: 200, min: 200, max: 1000 });
+  assert.deepEqual(onlinePayBounds({ remaining: 800, dueNow: 0 }, NaN), { due: 800, min: 1, max: 800 });
+});
+
+test('pozostała kwota poniżej minimum Stripe → karta niedostępna dla tej wpłaty', () => {
+  assert.equal(providerBelowMin('stripe', 'PLN', 1.5), true);
+  assert.equal(providerBelowMin('stripe', 'PLN', 2), false);
+  assert.equal(providerBelowMin('stripe', 'EUR', 0.99), true);
+  assert.equal(providerBelowMin('stripe', 'EUR', 1), false);
+  assert.equal(providerBelowMin('stripe', 'PLN', 0), false); // nic do zapłaty — inny powód
+  assert.equal(providerBelowMin('tpay', 'PLN', 0.5), false); // Tpay: bez zmian
 });

@@ -54,6 +54,10 @@ test('statusAfterPaymentRemoval: cofa potwierdzenie tylko, gdy wpłat już nie w
 test('isDeletableTestPayment: wyłącznie Tpay ze znacznikiem testu (i zgodną próbą)', () => {
   assert.equal(isDeletableTestPayment({ provider: 'tpay', rawTestMode: true, attemptTestMode: true }), true);
   assert.equal(isDeletableTestPayment({ provider: 'tpay', rawTestMode: true }), true);
+  // Stripe (sandbox): te same warunki — znacznik testu na wpłacie ORAZ na próbie.
+  assert.equal(isDeletableTestPayment({ provider: 'stripe', rawTestMode: true, attemptTestMode: true }), true);
+  assert.equal(isDeletableTestPayment({ provider: 'stripe', rawTestMode: true, attemptTestMode: false }), false);
+  assert.equal(isDeletableTestPayment({ provider: 'stripe' }), false);
   assert.equal(isDeletableTestPayment({ provider: 'tpay', rawTestMode: true, attemptTestMode: false }), false);
   assert.equal(isDeletableTestPayment({ provider: 'tpay', rawTestMode: false, attemptTestMode: true }), false);
   assert.equal(isDeletableTestPayment({ provider: 'tpay' }), false);

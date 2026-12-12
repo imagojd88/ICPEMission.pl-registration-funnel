@@ -14,6 +14,8 @@ import {
   iso,
 } from './personal-os.mapper';
 import { netPaidByPayment } from '../payments/refund-ledger';
+// Czysty helper (bez importu PaymentsModule): wygaszanie otwartych prób płatności online przy anulowaniu.
+import { expireOpenOnlineAttempts } from '../payments/online-attempts';
 
 interface RegRow { totalPrice: { toString(): string }; currency?: string | null }
 interface CapRow { capacity: number | null; _count: { registrations: number } }
@@ -98,6 +100,17 @@ export class AdminService {
       where: { id },
       data: { status: next, ...(remember as object) } as never,
     });
+    // PUNKT ZACZEPIENIA „wygaś próby online”: anulowane zgłoszenie nie powinno mieć otwartej strony płatności
+    // (sesja Stripe jest wygaszana u operatora; Tpay — tylko status próby). Błąd nie blokuje anulowania;
+    // gdyby wpłata mimo to przyszła, zostanie zaksięgowana z alertem CANCELLED_REGISTRATION.
+    if (next === 'CANCELLED' && current.status !== 'CANCELLED') {
+      try {
+        const exp = await expireOpenOnlineAttempts(this.prisma, id);
+        for (const w of exp.warnings) console.warn(`[anulowanie ${id}] ${w}`);
+      } catch (e) {
+        console.warn(`[anulowanie ${id}] wygaszanie prób online nieudane: ${(e as Error).message}`);
+      }
+    }
     this.courseAccess.syncRegistrationSafe(id);
     return this.loadContractRegistration(id);
   }

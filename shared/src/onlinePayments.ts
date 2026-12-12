@@ -1,5 +1,5 @@
 /**
- * Płatności online (Tpay; później Stripe) — czyste funkcje wspólne dla API, lejka,
+ * Płatności online (Tpay i Stripe) — czyste funkcje wspólne dla API, lejka,
  * strony gościa i maili. JEDNO miejsce z regułą „kto widzi płatność online” oraz
  * z granicami kwot. Bez importów w czasie wykonania (testy: node --experimental-strip-types).
  *
@@ -7,9 +7,19 @@
  *  - Tpay jest tylko dla Polaków,
  *  - „Polak” = NAJPIERW kraj zamieszkania zgłaszającego (Polska → Tpay; inny kraj → brak Tpay,
  *    niezależnie od języka), dopiero gdy kraju brak — język interfejsu / zgłoszenia (polski → Tpay).
+ * Reguła Stripe (decyzja właściciela, 12.12.2026): karta dla WSZYSTKICH gości, w walucie zgłoszenia
+ * (PLN / EUR / USD), bez warunku kraju. Polak w PLN widzi więc obu dostawców: Tpay pierwszy, karta obok.
  */
 
-export type OnlineProvider = 'tpay';
+export type OnlineProvider = 'tpay' | 'stripe';
+
+/** Wszyscy dostawcy płatności online — wpłaty od nich się ZWRACA (nie „cofa”) i mają księgę zwrotów. */
+export const ONLINE_PROVIDERS: readonly OnlineProvider[] = ['tpay', 'stripe'];
+
+/** Czy `provider` wpłaty to dostawca płatności online (Tpay / Stripe). */
+export function isOnlineProvider(provider: unknown): provider is OnlineProvider {
+  return typeof provider === 'string' && (ONLINE_PROVIDERS as readonly string[]).includes(provider);
+}
 
 /** Minimalna kwota techniczna płatności online, gdy nic nie jest jeszcze wymagalne (w walucie zgłoszenia). */
 export const ONLINE_MIN_AMOUNT = 1;
@@ -66,13 +76,39 @@ export function onlineProviderFor(
 }
 
 /**
- * Waluty, w których dostawca przyjmuje płatności. Tpay — tylko PLN (decyzja właściciela).
- * PUNKT ZACZEPIENIA dla Stripe: dopisać `'stripe'` do `OnlineProvider`, tutaj
- * `stripe: ['PLN', 'EUR', 'USD']`, a w `onlineProvidersFor` regułę „kto widzi Stripe”.
+ * Waluty, w których dostawca przyjmuje płatności. Tpay — tylko PLN (decyzja właściciela);
+ * Stripe — trzy waluty cenników (PLN / EUR / USD).
  */
 export const ONLINE_PROVIDER_CURRENCIES: Record<OnlineProvider, readonly string[]> = {
   tpay: ['PLN'],
+  stripe: ['PLN', 'EUR', 'USD'],
 };
+
+/**
+ * Najmniejsza kwota techniczna dostawcy w danej walucie (gdy nic nie jest jeszcze wymagalne).
+ * Tpay: 1 PLN (jak dotąd). Stripe: 2 PLN / 1 EUR / 1 USD — powyżej minimów Stripe (2,00 PLN / 0,50 EUR / 0,50 USD)
+ * i powyżej równowartości 2 PLN przy rozliczeniu konta w PLN. Nieznana waluta → 1.
+ */
+const ONLINE_MIN_BY_PROVIDER: Record<OnlineProvider, Record<string, number>> = {
+  tpay: { PLN: 1 },
+  stripe: { PLN: 2, EUR: 1, USD: 1 },
+};
+
+export function onlineMinAmount(provider: OnlineProvider, currency: unknown): number {
+  const cur = typeof currency === 'string' && currency.trim() ? currency.trim().toUpperCase() : 'PLN';
+  return ONLINE_MIN_BY_PROVIDER[provider]?.[cur] ?? ONLINE_MIN_AMOUNT;
+}
+
+/**
+ * Czy pozostała kwota jest mniejsza niż minimum dostawcy — wtedy ten dostawca jest niedostępny
+ * dla tej wpłaty („tak małą kwotę prosimy wpłacić przelewem”). Tpay: nigdy (zachowanie bez zmian —
+ * resztę poniżej 1 zł można dopłacić), Stripe: gdy pozostało mniej niż jego minimum w walucie.
+ */
+export function providerBelowMin(provider: OnlineProvider, currency: unknown, remaining: number): boolean {
+  if (provider !== 'stripe') return false;
+  const max = round2(Math.max(0, Number(remaining) || 0));
+  return max > 0 && max < onlineMinAmount(provider, currency) - 0.005;
+}
 
 /** Czy dostawca obsługuje walutę zgłoszenia (brak waluty = PLN, jak stare zgłoszenia). */
 export function providerSupportsCurrency(provider: OnlineProvider, currency: unknown): boolean {
@@ -98,6 +134,11 @@ export function onlineProvidersFor(
     const pl = isPolandCountry(country);
     const polish = pl === null ? isPolishLanguage(language) : pl;
     if (polish) out.push('tpay');
+  }
+  // Stripe: bez warunku kraju, ale WYŁĄCZNIE gdy wołający podał walutę zgłoszenia (wywołanie bez waluty
+  // nie może dostać karty „przez przypadek”) i jest to jedna z trzech walut cenników.
+  if (configured.includes('stripe') && currency !== undefined && currency !== null && providerSupportsCurrency('stripe', currency)) {
+    out.push('stripe');
   }
   return out;
 }
@@ -134,18 +175,23 @@ export interface OnlinePayBounds {
  * Granice kwoty płatności online dla stanu rozliczenia zgłoszenia.
  * Kwota dowolna, ale nie mniejsza niż wymagana teraz i nie większa niż pozostała do zapłaty.
  */
-export function onlinePayBounds(state: {
-  remaining: number;
-  dueNow: number;
-  nextDue?: { amount: number } | null;
-}): OnlinePayBounds {
+export function onlinePayBounds(
+  state: {
+    remaining: number;
+    dueNow: number;
+    nextDue?: { amount: number } | null;
+  },
+  /** minimum techniczne dostawcy (`onlineMinAmount`); domyślnie dotychczasowe 1 */
+  minTechnical: number = ONLINE_MIN_AMOUNT,
+): OnlinePayBounds {
   const max = round2(Math.max(0, Number(state.remaining) || 0));
   if (!(max > 0)) return { due: 0, min: 0, max: 0 };
   const dueNow = round2(Math.min(max, Math.max(0, Number(state.dueNow) || 0)));
   if (dueNow > 0) return { due: dueNow, min: dueNow, max };
   // Nic nie jest jeszcze wymagalne (np. zadatek wpłacony, rata przed terminem): „teraz” = najbliższa rata.
   const next = round2(Math.min(max, Math.max(0, Number(state.nextDue?.amount) || 0)));
-  return { due: next > 0 ? next : max, min: Math.min(ONLINE_MIN_AMOUNT, max), max };
+  const tech = Number.isFinite(minTechnical) && minTechnical > 0 ? minTechnical : ONLINE_MIN_AMOUNT;
+  return { due: next > 0 ? next : max, min: Math.min(tech, max), max };
 }
 
 export type OnlinePayMode = 'due' | 'remaining' | 'custom';

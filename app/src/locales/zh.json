@@ -382,7 +382,8 @@
     "online_cta": "在线付款",
     "online_error": "无法发起在线付款。请重试——您的报名已保存，无需再次提交。",
     "status_online": "等待付款",
-    "payments_link": "查看报名和付款情况"
+    "payments_link": "查看报名和付款情况",
+    "online_redirecting_to": "正在跳转至 {{operator}}…"
   },
   "admin": {
     "dashboard": "概览",
@@ -740,6 +741,23 @@
     "return_error": "付款未完成。您可以重试。",
     "start_error": "无法发起付款。",
     "load_error": "无法加载付款记录。请刷新页面。",
-    "refresh": "刷新"
+    "refresh": "刷新",
+    "method": {
+      "card": "银行卡 (Stripe)",
+      "card_hint": "Visa、Mastercard、Apple Pay、Google Pay",
+      "tpay": "BLIK · 快速银行转账 (Tpay)",
+      "transfer": "银行转账"
+    },
+    "card": {
+      "cta": "银行卡支付 {{amount}}",
+      "operator": "银行卡支付由 Stripe 处理。卡片信息在 Stripe 页面填写，我们无法看到。",
+      "currency_note": "将以{{currency}}扣款。如果您的银行卡使用其他货币，银行可能收取货币转换费。"
+    },
+    "return": {
+      "checking": "正在确认付款…",
+      "cancelled": "付款未完成。您可以重试或选择其他方式。",
+      "slow": "我们尚未收到确认。如果已扣款，付款将在几分钟内显示在此处，请勿重复付款。"
+    },
+    "min_provider": "金额过小，请通过银行转账支付。"
   }
 }

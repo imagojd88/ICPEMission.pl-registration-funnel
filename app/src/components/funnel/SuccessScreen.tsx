@@ -32,9 +32,11 @@ interface Props {
   onlinePay?: { state: 'redirecting' | 'failed' | 'idle'; onPay: () => void; busy: boolean }
   /** Strona zgłoszenia z wpłatami (`/z/:token`). */
   paymentsHref?: string
+  /** dostawca płatności online wybrany przez gościa (nazwa operatora przy przekierowaniu) */
+  onlineProvider?: 'tpay' | 'stripe' | null
 }
 
-export default function SuccessScreen({ paymentMethod, email, total, currency, regNumber, status, onBack, onCreateAccount, guestInviteHref, manageHref, leaderDepositPct, payNow, onlinePay, paymentsHref }: Props) {
+export default function SuccessScreen({ paymentMethod, email, total, currency, regNumber, status, onBack, onCreateAccount, guestInviteHref, manageHref, leaderDepositPct, payNow, onlinePay, paymentsHref, onlineProvider }: Props) {
   const { t, i18n } = useTranslation()
   const [acct, setAcct] = useState<'idle' | 'loading' | 'done' | 'error'>('idle')
 
@@ -108,9 +110,11 @@ export default function SuccessScreen({ paymentMethod, email, total, currency, r
             style={{ background: 'var(--accent)', border: 'none', cursor: 'pointer' }}
           >
             <CreditCard size={16} />
-            {onlinePay.busy || onlinePay.state === 'redirecting' ? t('success.online_redirecting') : t('success.online_cta')}
+            {onlinePay.busy || onlinePay.state === 'redirecting'
+              ? onlineProvider === 'stripe' ? t('success.online_redirecting_to', { operator: 'Stripe' }) : t('success.online_redirecting')
+              : onlineProvider === 'stripe' ? t('pay.method.card') : t('success.online_cta')}
           </button>
-          <p className="text-xs text-center" style={{ color: 'var(--muted)' }}>{t('payment_method.online_tags')}</p>
+          <p className="text-xs text-center" style={{ color: 'var(--muted)' }}>{onlineProvider === 'stripe' ? t('pay.method.card_hint') : t('payment_method.online_tags')}</p>
         </div>
       )}
 

@@ -3,7 +3,7 @@
  * Bez importów Nest (używane też przez serwisy spoza modułu płatności, bez zależności między modułami).
  * Reguła: „Wpłacono” = wpłaty PAID pomniejszone o zwroty DONE (`netPaidAmount` w shared).
  */
-import { netPaidAmount } from '../shared';
+import { isOnlineProvider, netPaidAmount } from '../shared';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
@@ -26,14 +26,14 @@ export async function doneRefundsByPayment(db: Db, paymentIds: string[]): Promis
 }
 
 /**
- * Kwoty netto wpłat PAID (po zwrotach częściowych). Zwroty mają tylko wpłaty online (`tpay`),
+ * Kwoty netto wpłat PAID (po zwrotach częściowych). Zwroty mają tylko wpłaty online (Tpay, Stripe),
  * więc zapytanie o zwroty dotyczy wyłącznie ich.
  */
 export async function netPaidByPayment(
   db: Db,
   payments: Array<{ id: string; amount: unknown; provider?: string | null; status?: string }>,
 ): Promise<Map<string, number>> {
-  const refunded = await doneRefundsByPayment(db, payments.filter((p) => p.provider === 'tpay').map((p) => p.id));
+  const refunded = await doneRefundsByPayment(db, payments.filter((p) => isOnlineProvider(p.provider)).map((p) => p.id));
   const out = new Map<string, number>();
   for (const p of payments) {
     const r = refunded.get(p.id) ?? 0;

@@ -5,6 +5,9 @@ import type { Request, Response } from 'express';
 import { PaymentsService } from './payments.service';
 import { OnlinePaymentsService } from './online-payments.service';
 import { RefundActor, RefundsService } from './refunds.service';
+import { StripeWebhookService } from './stripe-webhook.service';
+import { PaymentFeesService } from './payment-fees.service';
+import { PaymentPlanService } from '../registrations/payment-plan.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 @ApiTags('payments')
@@ -14,6 +17,9 @@ export class PaymentsController {
     private readonly payments: PaymentsService,
     private readonly online: OnlinePaymentsService,
     private readonly refunds: RefundsService,
+    private readonly stripeWebhook: StripeWebhookService,
+    private readonly fees: PaymentFeesService,
+    private readonly paymentPlan: PaymentPlanService,
   ) {}
 
   /**
@@ -26,16 +32,16 @@ export class PaymentsController {
     return { id: u.sub ? String(u.sub) : null, email: String(u.email) };
   }
 
-  // ── Zwroty wpłat Tpay (panel admina) ───────────────────────────────────────
+  // ── Zwroty wpłat online: Tpay i Stripe (panel admina) ───────────────────────
 
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @Post('admin/payments/refunds/:refundId/resolve')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Rozstrzygnij zwrot „do wyjaśnienia” po sprawdzeniu w panelu Tpay: outcome = done | failed (nic nie wysyła do Tpay)' })
+  @ApiOperation({ summary: 'Rozstrzygnij zwrot „do wyjaśnienia”: outcome = done | failed (po sprawdzeniu w panelu operatora; nic nie wysyła) | check (Stripe: serwer sam czyta listę zwrotów płatności)' })
   resolveRefund(
     @Param('refundId') refundId: string,
-    @Body() dto: { outcome?: 'done' | 'failed'; notifyGuest?: boolean },
+    @Body() dto: { outcome?: 'done' | 'failed' | 'check'; notifyGuest?: boolean },
     @Req() req: { user?: { sub?: string; email?: string; realm?: string } },
   ) {
     return this.refunds.resolve(refundId, dto ?? {}, this.refundActor(req));
@@ -45,7 +51,7 @@ export class PaymentsController {
   @ApiBearerAuth()
   @Post('admin/payments/:paymentId/refund')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Zleć zwrot wpłaty Tpay (bez amount = cała pozostała kwota); kwotę sprawdza serwer; tylko pełny admin' })
+  @ApiOperation({ summary: 'Zleć zwrot wpłaty online — Tpay albo Stripe (bez amount = cała pozostała kwota); kwotę sprawdza serwer; tylko pełny admin' })
   refundPayment(
     @Param('paymentId') paymentId: string,
     @Body() dto: { amount?: number | string; reason?: string; notifyGuest?: boolean },
@@ -54,7 +60,29 @@ export class PaymentsController {
     return this.refunds.refund(paymentId, dto ?? {}, this.refundActor(req));
   }
 
-  // ── Płatności online (Tpay) ────────────────────────────────────────────────
+  // ── Prowizje i księga dla księgowości (Stripe) ──────────────────────────────
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Get('admin/instances/:id/payments-ledger')
+  @ApiOperation({ summary: 'Księga eventu: każdy ruch (wpłata, zwrot, spór) z prowizją i netto + sumy per waluta i kanał — kafle „Płatności” i CSV dla księgowości' })
+  paymentsLedger(@Param('id') id: string, @Req() req: { user?: { sub?: string; email?: string; realm?: string } }) {
+    this.refundActor(req);
+    return this.fees.ledger(id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Post('admin/payments/:paymentId/refresh-fee')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Ponownie doczytaj prowizję wpłaty Stripe (i jej zwrotów) z transakcji salda' })
+  async refreshFee(@Param('paymentId') paymentId: string, @Req() req: { user?: { sub?: string; email?: string; realm?: string } }) {
+    this.refundActor(req);
+    const res = await this.fees.refreshFee(paymentId);
+    return { ok: true, fee: { charge: res.charge, refunds: res.refunds }, ...(await this.paymentPlan.paymentsOf(res.registrationId)) };
+  }
+
+  // ── Płatności online (Tpay, Stripe) ─────────────────────────────────────────
 
   @Get('payments/config')
   @ApiOperation({ summary: 'Skonfigurowani dostawcy płatności online (bez sekretów); w trybie mock pusta lista' })
@@ -80,8 +108,37 @@ export class PaymentsController {
   @Post('registrations/manage/:token/pay')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Guest: utwórz płatność online (kwotę liczy i sprawdza serwer) → adres przekierowania' })
-  managePay(@Param('token') token: string, @Body() dto: { mode?: 'due' | 'remaining' | 'custom'; amount?: number | string }) {
+  managePay(@Param('token') token: string, @Body() dto: { mode?: 'due' | 'remaining' | 'custom'; amount?: number | string; provider?: 'tpay' | 'stripe' }) {
     return this.online.pay(token, dto ?? {});
+  }
+
+  @Post('registrations/manage/:token/pay/refresh')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Guest: „sprawdź teraz” — serwer sam czyta ostatnią sesję Stripe zgłoszenia i księguje ją tą samą funkcją co webhook (nic poza tokenem nie przychodzi z przeglądarki)' })
+  managePayRefresh(@Param('token') token: string) {
+    return this.online.refresh(token);
+  }
+
+  /**
+   * Zdarzenie Stripe: surowe ciało (`req.rawBody`, JSON) + nagłówek `Stripe-Signature`.
+   * 200 `{"received":true}` — zaksięgowane / już zaksięgowane / pominięte świadomie; 400 — zły podpis;
+   * 503 — Stripe nieskonfigurowany; 500 — błąd po naszej stronie (Stripe ponowi; księgowanie jest idempotentne).
+   * Nigdy 3xx. Trasa musi być PRZED `payments/webhook/:provider`.
+   */
+  @Post('payments/webhook/stripe')
+  @ApiOperation({ summary: 'Stripe webhook (Stripe-Signature, HMAC-SHA256); responds 200 {"received":true}' })
+  async stripeWebhookRoute(@Req() req: RawBodyRequest<Request>, @Res() res: Response) {
+    let status = 500;
+    try {
+      const sig = req.headers['stripe-signature'];
+      status = await this.stripeWebhook.handle(req.rawBody, Array.isArray(sig) ? sig[0] : sig);
+    } catch {
+      // Szczegóły loguje serwis (bez danych zdarzenia); tu tylko odpowiedź dla operatora.
+      status = 500;
+    }
+    res.status(status);
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.send(JSON.stringify(status === 200 ? { received: true } : { received: false }));
   }
 
   /**

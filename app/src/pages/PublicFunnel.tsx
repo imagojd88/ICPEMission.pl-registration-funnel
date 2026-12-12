@@ -3,8 +3,8 @@ import { notYetOpen } from '../lib/registrationOpens'
 import { useTranslation } from 'react-i18next'
 import { useParams, useSearchParams } from 'react-router-dom'
 import type { EventInstanceDto, CreateRegistrationDto, RegistrationStatus, PaymentMethod } from '@icpe/shared'
-import { computePrice, DEFAULT_PRICING, validateRoomCapacity, roomLabel, hasAccommodation, roomStockShortages, buildSchedule, minDepositPctFor, warsawDate, pricingAt, onlineProviderFor, isPolishLanguage, normalizeCountryCode, hasDiscountCodes, eventAddons, visibleAddonSelection, validateAddonSelection, addonProblemMessage, pricingFor, registrationCurrency, availableCurrencies, baseCurrency, transferDetailsFor } from '@icpe/shared'
-import type { PricingConfig } from '@icpe/shared'
+import { computePrice, DEFAULT_PRICING, validateRoomCapacity, roomLabel, hasAccommodation, roomStockShortages, buildSchedule, minDepositPctFor, warsawDate, pricingAt, onlineProvidersFor, isPolishLanguage, normalizeCountryCode, hasDiscountCodes, eventAddons, visibleAddonSelection, validateAddonSelection, addonProblemMessage, pricingFor, registrationCurrency, availableCurrencies, baseCurrency, transferDetailsFor } from '@icpe/shared'
+import type { PricingConfig, OnlineProvider } from '@icpe/shared'
 import { getEventBySlug, getEventConfig, createRegistration, registerGuest, getInvitation, getRegistrationLead, saveRegistrationLead, pickLang, getPaymentsConfig, startManagedPayment, type EventConfig } from '../lib/api'
 import { funnelPriceInput, isAccommodationOptional, funnelSteps, effectiveStep, showsRoomStep, ROOM_STEP } from '../lib/funnelPrice'
 import { setAnalyticsContext, track } from '../lib/analytics'
@@ -115,6 +115,8 @@ export interface StepperState {
   discountApplied: boolean
   consents: { rodo: boolean; regulamin: boolean }
   paymentMethod: 'online' | 'transfer' | 'cash' | 'leader' | null
+  /** wybrany dostawca płatności online (Tpay / karta przez Stripe); `paymentMethod` zgłoszenia zostaje `online` */
+  onlineProvider?: OnlineProvider | null
 }
 
 // ─── Initial state ──────────────────────────────────────────────────────────
@@ -959,12 +961,13 @@ export default function PublicFunnel() {
     setScreen('payment_method')
   }
 
-  /** Tworzy płatność online dla zapisanego zgłoszenia i przekierowuje na stronę Tpay. Zwraca false, gdy się nie udało. */
+  /** Tworzy płatność online dla zapisanego zgłoszenia i przekierowuje na stronę operatora (Tpay / Stripe). Zwraca false, gdy się nie udało. */
   const startOnlinePayment = async (editToken: string): Promise<boolean> => {
     setOnlinePayBusy(true)
     try {
-      const p = await startManagedPayment(editToken, { mode: 'due' })
-      track('online_payment_started', { mode: 'due', amount: p.amount, source: 'funnel' })
+      // `provider` tylko, gdy gość ma kartę do wyboru — starsze API (sam Tpay) pola nie zna i tworzy płatność Tpay.
+      const p = await startManagedPayment(editToken, { mode: 'due', ...(guestOnlineProviders.includes('stripe') && onlineProvider ? { provider: onlineProvider } : {}) })
+      track('online_payment_started', { mode: 'due', amount: p.amount, source: 'funnel', provider: p.provider ?? onlineProvider ?? 'tpay' })
       setOnlinePayState('redirecting')
       window.location.assign(p.redirectUrl)
       return true
@@ -1168,12 +1171,15 @@ export default function PublicFunnel() {
     !!stepper.applicant.community &&
     stepper.applicant.community !== COMMUNITY_OTHER
 
-  // Płatność online: tylko gdy API zgłasza dostawcę, kwota jest w PLN i reguła kraj / język daje Tpay.
-  // NAJPIERW kraj zamieszkania z kroku „Dane” (Polska → Tpay; inny kraj → brak, niezależnie od języka),
-  // dopiero gdy kraju brak — język interfejsu. Ta sama funkcja co w API, mailach i na stronie zgłoszenia.
-  // Waluta: dostawca musi obsługiwać walutę gościa (Tpay tylko PLN; Stripe dojdzie w `onlineProvidersFor`).
-  const onlineAvailable =
-    onlineProviderFor(normalizeCountryCode(stepper.applicant.countryCode), lng, onlineProviders, pricingConfig.currency ?? 'PLN') !== null
+  // Płatność online: dostawcy, których API zgłasza jako skonfigurowanych i których reguła daje temu gościowi.
+  // Tpay: NAJPIERW kraj zamieszkania z kroku „Dane” (Polska → Tpay; inny kraj → brak, niezależnie od języka),
+  // dopiero gdy kraju brak — język interfejsu; tylko PLN. Karta (Stripe): każdy gość, w walucie zgłoszenia
+  // (PLN / EUR / USD). Ta sama funkcja co w API, mailach i na stronie zgłoszenia; zmiana kraju przelicza listę.
+  const guestOnlineProviders = onlineProvidersFor(normalizeCountryCode(stepper.applicant.countryCode), lng, onlineProviders, pricingConfig.currency ?? 'PLN')
+  const onlineAvailable = guestOnlineProviders.length > 0
+  // Wybrany dostawca; gdy zniknął z listy (np. zmiana kraju) — pierwszy dostępny.
+  const onlineProvider: OnlineProvider | null =
+    stepper.onlineProvider && guestOnlineProviders.includes(stepper.onlineProvider) ? stepper.onlineProvider : guestOnlineProviders[0] ?? null
 
   // Dane do przelewu właściwe dla waluty gościa. Waluta obca bez własnego rachunku → przelew niedostępny
   // (nigdy nie pokazujemy rachunku z innej waluty); gdyby nie została żadna metoda — przelew zostaje,
@@ -1191,8 +1197,9 @@ export default function PublicFunnel() {
   ).filter((m) => (m !== 'LEADER_DEPOSIT' || leaderEligible) && (m !== 'ONLINE' || onlineAvailable) && (m !== 'BANK_TRANSFER' || !foreignCurrency || !!guestTransfer))
   // Event tylko z płatnością online, a ten gość jej nie dostaje → zostaje przelew (żeby dało się zapisać).
   const guestPaymentMethods = guestPaymentMethodsRaw.length > 0 ? guestPaymentMethodsRaw : (['BANK_TRANSFER'] as PaymentMethod[])
+  // Jedyna metoda to „online”, ale z dwoma dostawcami (BLIK / karta) → gość nadal ma z czego wybierać.
   const onlyPaymentMethod: StepperState['paymentMethod'] =
-    guestPaymentMethods.length === 1
+    guestPaymentMethods.length === 1 && !(guestPaymentMethods[0] === 'ONLINE' && guestOnlineProviders.length > 1)
       ? ({ CASH: 'cash', BANK_TRANSFER: 'transfer', ONLINE: 'online', LEADER_DEPOSIT: 'leader' } as const)[guestPaymentMethods[0] as 'CASH']
       : null
   // Ostatni krok: „Wybierz sposób płatności” tylko, gdy jest z czego wybierać; inaczej „Przejdź do podsumowania”.
@@ -1325,6 +1332,9 @@ export default function PublicFunnel() {
           onContinue={handlePaymentMethodContinue}
           onBack={handlePaymentMethodBack}
           availableMethods={guestPaymentMethods}
+          onlineProviders={guestOnlineProviders}
+          onlineProvider={stepper.paymentMethod === 'online' ? onlineProvider : null}
+          onSelectOnline={(p) => patchStepper({ onlineProvider: p })}
           leaderEligible={leaderEligible}
           leaderDepositPct={pricingConfig.leaderDepositPct}
           total={finalPrice?.total ?? 0}
@@ -1343,6 +1353,7 @@ export default function PublicFunnel() {
           submitting={submitting}
           submitError={submitError}
           bankInfo={guestBankInfo}
+          onlineProvider={onlineProvider}
         />
       )}
 
@@ -1366,6 +1377,7 @@ export default function PublicFunnel() {
           guestInviteHref={result?.guestInviteHref}
           manageHref={result?.manageHref}
           paymentsHref={result?.paymentsHref}
+          onlineProvider={onlineProvider}
           onlinePay={
             !preview && stepper.paymentMethod === 'online' && result?.editToken
               ? { state: onlinePayState, busy: onlinePayBusy, onPay: () => { void startOnlinePayment(result.editToken as string) } }

@@ -376,19 +376,20 @@ model Payment {
   updatedAt      DateTime      @updatedAt
 }
 
-/// Próba płatności online (Tpay; później Stripe). Osobna tabela, bo wiersze PENDING w `Payment`
+/// Próba płatności online (Tpay / Stripe). Osobna tabela, bo wiersze PENDING w `Payment`
 /// są nadpisywane przy edycji zgłoszenia. Po opłaceniu powstaje zwykły wiersz `Payment`
 /// (provider 'tpay') i jego id trafia do `paymentId`. Bez relacji — tabela w pełni addytywna.
 model OnlinePayment {
   id             String    @id @default(cuid())
   registrationId String
-  /// 'tpay' (później 'stripe')
+  /// 'tpay' | 'stripe'
   provider       String    @default("tpay")
-  /// nasz identyfikator próby — wysyłany do Tpay jako hiddenDescription, wraca jako tr_crc
+  /// nasz identyfikator próby — wysyłany do Tpay jako hiddenDescription (wraca jako tr_crc),
+  /// do Stripe jako client_reference_id i metadata.icpe_attempt
   crc            String    @unique
-  /// identyfikator transakcji u dostawcy (Tpay: transactionId)
+  /// identyfikator transakcji u dostawcy (Tpay: transactionId; Stripe: id sesji Checkout cs_…)
   externalId     String?   @unique
-  /// tytuł transakcji u dostawcy (Tpay: TR-…, w powiadomieniu tr_id)
+  /// tytuł transakcji u dostawcy (Tpay: TR-…, w powiadomieniu tr_id; Stripe: pi_… po opłaceniu)
   title          String?
   /// kwota, na którą utworzono płatność
   amount         Decimal   @db.Decimal(10, 2)
@@ -406,6 +407,8 @@ model OnlinePayment {
   /// pola powiadomienia bez e-maila płatnika i bez md5sum
   raw            Json?
   paidAt         DateTime?
+  /// koniec ważności strony płatności (Stripe: expires_at sesji) — do ponownego użycia linku; Tpay: null
+  expiresAt      DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -413,7 +416,59 @@ model OnlinePayment {
   @@index([status, createdAt])
 }
 
-/// Zwrot wpłaty online (Tpay). Osobny wiersz na każdy zwrot — kwota wpłaty (`Payment.amount`) nie jest
+/// Ruch na saldzie operatora powiązany z wpłatą: prowizja i netto wpłaty, zwrotu, sporu.
+/// Jeden wiersz = jedna transakcja salda Stripe (txn_…). Bez relacji — tabela w pełni addytywna.
+/// Kwoty `gross` / `fee` / `net` są w walucie ROZLICZENIA (salda), `chargeAmount` w walucie wpłaty.
+model PaymentFee {
+  id                   String    @id @default(cuid())
+  paymentId            String
+  registrationId       String
+  /// PaymentRefund.id dla kind = 'refund'
+  refundId             String?
+  /// 'stripe'
+  provider             String
+  /// 'charge' | 'refund' | 'dispute' | 'dispute_reversal' | 'adjustment'
+  kind                 String
+  /// txn_… — idempotencja zapisu
+  balanceTransactionId String    @unique
+  chargeCurrency       String
+  /// kwota w walucie obciążenia; zwrot / spór ujemne
+  chargeAmount         Decimal   @db.Decimal(12, 2)
+  settlementCurrency   String
+  gross                Decimal   @db.Decimal(12, 2)
+  fee                  Decimal   @db.Decimal(12, 2)
+  net                  Decimal   @db.Decimal(12, 2)
+  /// null, gdy waluta wpłaty = waluta rozliczenia
+  exchangeRate         Decimal?  @db.Decimal(18, 8)
+  /// [{ amount, currency, type, description }]
+  feeDetails           Json?
+  reportingCategory    String?
+  availableOn          DateTime?
+  testMode             Boolean   @default(false)
+  occurredAt           DateTime
+  createdAt            DateTime  @default(now())
+
+  @@index([paymentId])
+  @@index([registrationId])
+  @@index([provider, occurredAt])
+}
+
+/// Dziennik zdarzeń webhooka Stripe: deduplikacja (to samo zdarzenie dostarczone ponownie) i ślad
+/// diagnostyczny. BEZ treści zdarzenia. Wiersze starsze niż 90 dni można kasować.
+model StripeEvent {
+  /// identyfikator zdarzenia evt_…
+  id        String   @id
+  type      String
+  objectId  String?
+  livemode  Boolean
+  /// 'booked' | 'duplicate' | 'ignored' | 'alert'
+  outcome   String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/// Zwrot wpłaty online (Tpay / Stripe). Osobny wiersz na każdy zwrot — kwota wpłaty (`Payment.amount`) nie jest
 /// nadpisywana, historia zostaje czytelna. „Wpłacono” = wpłaty PAID minus zwroty DONE; wpłata zwrócona
 /// w całości ma `Payment.status = REFUNDED`. Bez relacji — tabela w pełni addytywna.
 model PaymentRefund {
@@ -427,14 +482,14 @@ model PaymentRefund {
   reason         String?
   /// PENDING (zlecenie w toku) | DONE (przyjęty przez operatora) | UNCERTAIN (do wyjaśnienia) | FAILED (odrzucony)
   status         String   @default("PENDING")
-  /// 'panel' (zlecony w panelu admina) | 'tpay-notification' (powiadomienie chargeback)
+  /// 'panel' (zlecony w panelu admina) | 'tpay-notification' (powiadomienie chargeback) | 'stripe-webhook' (zwrot zlecony w panelu Stripe)
   source         String   @default("panel")
   /// blokada: id wpłaty, dopóki zwrot jest PENDING / UNCERTAIN; null po rozstrzygnięciu.
   /// Unikalność gwarantuje, że operator nie dostanie dwóch równoległych zleceń zwrotu tej samej wpłaty.
   lockKey        String?  @unique
   /// identyfikator zwrotu u operatora (jeśli go zwrócił)
   externalId     String?
-  /// kto zlecił (e-mail admina z JWT; 'tpay' dla powiadomień)
+  /// kto zlecił (e-mail admina z JWT; 'tpay' / 'stripe' dla zwrotów zgłoszonych przez operatora)
   createdBy      String?
   createdById    String?
   testMode       Boolean  @default(false)

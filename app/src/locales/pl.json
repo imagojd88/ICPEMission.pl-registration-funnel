@@ -392,7 +392,8 @@
     "online_cta": "Zapłać online",
     "online_error": "Nie udało się rozpocząć płatności online. Spróbuj ponownie — zgłoszenie jest już zapisane, nie trzeba wysyłać go drugi raz.",
     "status_online": "Oczekuje na płatność",
-    "payments_link": "Zobacz zgłoszenie i wpłaty"
+    "payments_link": "Zobacz zgłoszenie i wpłaty",
+    "online_redirecting_to": "Przekierowujemy do {{operator}}…"
   },
   "admin": {
     "dashboard": "Dashboard",
@@ -750,6 +751,23 @@
     "return_error": "Płatność nie została zrealizowana. Możesz spróbować ponownie.",
     "start_error": "Nie udało się rozpocząć płatności.",
     "load_error": "Nie udało się wczytać wpłat. Odśwież stronę.",
-    "refresh": "Odśwież"
+    "refresh": "Odśwież",
+    "method": {
+      "card": "Karta (Stripe)",
+      "card_hint": "Visa, Mastercard, Apple Pay, Google Pay",
+      "tpay": "BLIK · szybki przelew (Tpay)",
+      "transfer": "Przelew na konto"
+    },
+    "card": {
+      "cta": "Zapłać kartą {{amount}}",
+      "operator": "Płatność kartą obsługuje Stripe. Dane karty podajesz na stronie Stripe — my ich nie widzimy.",
+      "currency_note": "Kwota zostanie pobrana w {{currency}}. Jeśli Twoja karta jest w innej walucie, bank może doliczyć opłatę za przewalutowanie."
+    },
+    "return": {
+      "checking": "Sprawdzamy płatność…",
+      "cancelled": "Płatność nie została dokończona. Możesz spróbować ponownie albo wybrać inny sposób.",
+      "slow": "Potwierdzenie jeszcze do nas nie dotarło. Jeśli pieniądze zostały pobrane, wpłata pojawi się tu w ciągu kilku minut — nie płać drugi raz."
+    },
+    "min_provider": "Tak małą kwotę prosimy wpłacić przelewem."
   }
 }

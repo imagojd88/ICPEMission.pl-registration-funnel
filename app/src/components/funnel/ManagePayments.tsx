@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CreditCard } from 'lucide-react'
 import { onlinePayAmount, parsePayAmount } from '@icpe/shared'
-import { getManagedPayments, startManagedPayment, type ManagedPayments as Overview } from '../../lib/api'
+import { getManagedPayments, refreshManagedPayment, startManagedPayment, type ManagedPayments as Overview, type OnlineOperator } from '../../lib/api'
 import { bcp47 } from '../../lib/utils'
 import { track } from '../../lib/analytics'
 import Spinner from '../ui/Spinner'
@@ -23,13 +23,26 @@ function day(date: string, lng: string): string {
   return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString(bcp47(lng), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 }
 
-type ReturnState = 'none' | 'checking' | 'confirmed' | 'pending' | 'error'
+type ReturnState = 'none' | 'checking' | 'confirmed' | 'pending' | 'slow' | 'error' | 'cancelled'
 
-/** Parametr powrotu z Tpay (`?pay=return` / `?pay=error`) — służy TYLKO do banera; stan pochodzi z API. */
-function readReturnParam(): 'return' | 'error' | null {
+/**
+ * Parametr powrotu ze strony płatności — służy TYLKO do banera; stan pochodzi z API.
+ * `?pay=return` (Tpay i Stripe: po zapłacie), `?pay=error` (Tpay: nieudana), `?pay=cancel` (Stripe: „wstecz”).
+ */
+function readReturnParam(): 'return' | 'error' | 'cancel' | null {
   if (typeof window === 'undefined') return null
   const v = new URLSearchParams(window.location.search).get('pay')
-  return v === 'return' || v === 'error' ? v : null
+  return v === 'return' || v === 'error' || v === 'cancel' ? v : null
+}
+
+const PROVIDER_KEY = 'icpe-pay-provider'
+function savedProvider(): OnlineOperator | null {
+  try {
+    const v = window.sessionStorage.getItem(PROVIDER_KEY)
+    return v === 'tpay' || v === 'stripe' ? v : null
+  } catch {
+    return null
+  }
 }
 
 function clearReturnParam() {
@@ -44,6 +57,9 @@ function clearReturnParam() {
 
 const POLL_MS = 3000
 const POLL_MAX = 20
+// Karta (Stripe): co 5 s do 60 s — na przemian „sprawdź teraz” (`pay/refresh`, serwer ogranicza do 1 na 10 s) i odczyt stanu.
+const STRIPE_POLL_MS = 5000
+const STRIPE_POLL_MAX = 12
 
 /**
  * Sekcja „Płatności” na stronie zgłoszenia gościa (`/z/:token`): harmonogram, wpłacono, pozostało,
@@ -66,7 +82,9 @@ export default function ManagePayments({ token, onChanged, refreshKey }: {
   const [err, setErr] = useState<string | null>(null)
   const [customOpen, setCustomOpen] = useState(false)
   const [custom, setCustom] = useState('')
-  const [ret, setRet] = useState<ReturnState>(() => (readReturnParam() === 'return' ? 'checking' : readReturnParam() === 'error' ? 'error' : 'none'))
+  const [ret, setRet] = useState<ReturnState>(() => (readReturnParam() === 'return' ? 'checking' : readReturnParam() === 'error' ? 'error' : readReturnParam() === 'cancel' ? 'cancelled' : 'none'))
+  // Wybrany sposób płatności online (gdy zgłoszenie ma dwa: BLIK / szybki przelew i kartę) — pamiętany w sesji przeglądarki.
+  const [picked, setPicked] = useState<OnlineOperator | null>(() => (typeof window === 'undefined' ? null : savedProvider()))
   const sectionRef = useRef<HTMLDivElement | null>(null)
   const onChangedRef = useRef(onChanged)
   onChangedRef.current = onChanged
@@ -87,9 +105,17 @@ export default function ManagePayments({ token, onChanged, refreshKey }: {
     let tries = 0
     const tick = async () => {
       try {
-        const d = await load()
+        let d = await load()
         if (!alive) return
         if (param !== 'return') return
+        // Karta (Stripe): prosimy serwer, żeby SAM sprawdził płatność u operatora (webhook bywa opóźniony), i czytamy stan ponownie.
+        const stripe = d.lastAttempt?.provider === 'stripe'
+        if (stripe && (d.lastAttempt?.status === 'PENDING' || d.lastAttempt?.status === 'CREATED')) {
+          const r = await refreshManagedPayment(token)
+          if (!alive) return
+          if (r?.checked) d = await load()
+          if (!alive) return
+        }
         const st = d.lastAttempt?.status
         if (st === 'PAID' || d.summary.fullyPaid) {
           setRet('confirmed')
@@ -102,11 +128,12 @@ export default function ManagePayments({ token, onChanged, refreshKey }: {
           return
         }
         tries += 1
-        if (tries >= POLL_MAX) {
-          setRet('pending')
+        if (tries >= (stripe ? STRIPE_POLL_MAX : POLL_MAX)) {
+          // Karta: „nie płać drugi raz” — potwierdzenie mogło jeszcze nie dotrzeć, a pieniądze mogły zostać pobrane.
+          setRet(stripe ? 'slow' : 'pending')
           return
         }
-        timer = setTimeout(() => void tick(), POLL_MS)
+        timer = setTimeout(() => void tick(), stripe ? STRIPE_POLL_MS : POLL_MS)
       } catch {
         if (!alive) return
         setLoadError(true)
@@ -118,7 +145,7 @@ export default function ManagePayments({ token, onChanged, refreshKey }: {
       alive = false
       if (timer) clearTimeout(timer)
     }
-  }, [load])
+  }, [load, token])
 
   // Zmieniła się kwota zgłoszenia (np. gość zmienił nocleg) → rozliczenie i granice kwot od nowa.
   const firstKey = useRef(refreshKey)
@@ -139,18 +166,22 @@ export default function ManagePayments({ token, onChanged, refreshKey }: {
     if (busy || !data) return
     setErr(null)
     let amount: number | undefined
+    // Dostawcy z nowego API (`online.providers`); starsze API zna tylko jednego (`online.provider`) i pola `provider` nie przyjmuje.
+    const list = data.online.providers ?? (data.online.provider ? [data.online.provider] : [])
+    const chosen = picked && list.includes(picked) ? picked : list[0] ?? null
+    const bounds = { ...data.bounds, min: (chosen && data.online.min?.[chosen]) ?? data.bounds.min }
     if (mode === 'custom') {
-      const picked = onlinePayAmount('custom', custom, data.bounds)
-      if (!picked.ok) {
-        setErr(t('pay.custom_invalid', { min: money(data.bounds.min, data.currency, lng), max: money(data.bounds.max, data.currency, lng) }))
+      const pickedAmount = onlinePayAmount('custom', custom, bounds)
+      if (!pickedAmount.ok) {
+        setErr(t('pay.custom_invalid', { min: money(bounds.min, data.currency, lng), max: money(bounds.max, data.currency, lng) }))
         return
       }
-      amount = picked.amount
+      amount = pickedAmount.amount
     }
     setBusy(mode)
     try {
-      const res = await startManagedPayment(token, { mode, ...(amount !== undefined ? { amount } : {}) })
-      track('online_payment_started', { mode, amount: res.amount })
+      const res = await startManagedPayment(token, { mode, ...(amount !== undefined ? { amount } : {}), ...(data.online.providers && chosen ? { provider: chosen } : {}) })
+      track('online_payment_started', { mode, amount: res.amount, provider: res.provider ?? chosen ?? 'tpay' })
       window.location.assign(res.redirectUrl)
       // Zostawiamy „Przekierowujemy…” do czasu opuszczenia strony.
     } catch (e) {
@@ -180,7 +211,17 @@ export default function ManagePayments({ token, onChanged, refreshKey }: {
   const s = data.summary
   const cur = data.currency
   const f = (n: number) => money(n, cur, lng)
-  const b = data.bounds
+  // Sposoby płatności online dla tego zgłoszenia (nowe API: lista; starsze: jeden dostawca).
+  const providers: OnlineOperator[] = data.online.providers ?? (data.online.provider ? [data.online.provider] : [])
+  const provider: OnlineOperator | null = picked && providers.includes(picked) ? picked : providers[0] ?? null
+  // „Inna kwota”: minimum = większa z (wymagana teraz, minimum techniczne wybranego dostawcy) — liczy je serwer.
+  const b = { ...data.bounds, min: (provider && data.online.min?.[provider]) ?? data.bounds.min }
+  const pickProvider = (p: OnlineOperator) => {
+    setPicked(p)
+    setErr(null)
+    try { window.sessionStorage.setItem(PROVIDER_KEY, p) } catch { /* brak sessionStorage */ }
+  }
+  const operatorLabel = (op?: OnlineOperator | null) => (op === 'stripe' ? t('pay.method.card') : op === 'tpay' ? 'Tpay' : '')
   const canPay = data.online.available && b.max > 0
   const showAll = canPay && b.max > b.due + 0.005
   const showCustom = canPay && b.max > b.min + 0.005
@@ -215,8 +256,27 @@ export default function ManagePayments({ token, onChanged, refreshKey }: {
           </button>
         </div>
       )}
+      {ret === 'slow' && (
+        <div className="flex flex-col gap-2 text-sm px-3 py-2.5 rounded-[10px]" role="status" style={{ background: 'var(--warn-soft)', color: 'var(--ink)' }}>
+          <span>{t('pay.return.slow')}</span>
+          <button
+            onClick={() => { void refreshManagedPayment(token).then(() => load()).then((d) => { if (d.lastAttempt?.status === 'PAID' || d.summary.fullyPaid) { setRet('confirmed'); onChanged?.() } }).catch(() => undefined) }}
+            className="self-start text-xs font-semibold px-3 py-1.5 rounded-[9px]"
+            style={{ border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--ink)', cursor: 'pointer' }}
+          >
+            {t('pay.refresh')}
+          </button>
+        </div>
+      )}
       {ret === 'error' && (
         <p className="text-sm font-medium px-3 py-2.5 rounded-[10px]" role="alert" style={{ background: 'var(--err-soft)', color: 'var(--err)' }}>{t('pay.return_error')}</p>
+      )}
+      {ret === 'cancelled' && (
+        <p className="text-sm font-medium px-3 py-2.5 rounded-[10px]" role="status" style={{ background: 'var(--warn-soft)', color: 'var(--ink)' }}>{t('pay.return.cancelled')}</p>
+      )}
+      {/* Pozostała kwota mniejsza niż minimum płatności kartą → prosimy o przelew */}
+      {data.online.reason === 'BELOW_PROVIDER_MIN' && s.remaining > 0 && (
+        <p className="text-sm px-3 py-2.5 rounded-[10px]" style={{ background: 'var(--surface-2)', color: 'var(--ink)', border: '1px solid var(--border)' }}>{t('pay.min_provider')}</p>
       )}
 
       {/* Rozliczenie */}
@@ -266,7 +326,7 @@ export default function ManagePayments({ token, onChanged, refreshKey }: {
               <div key={p.id} className="flex flex-col gap-1">
                 <div className="flex justify-between gap-3 text-sm" style={{ color: 'var(--ink)' }}>
                   <span>
-                    {day(p.paidAt, lng)} · {t(`pay.src_${p.source}`)}
+                    {day(p.paidAt, lng)} · {t(`pay.src_${p.source}`)}{p.source === 'online' && p.operator ? ` · ${operatorLabel(p.operator)}` : ''}
                     {p.status === 'REFUNDED' ? ` · ${t('pay.refunded')}` : partly ? ` · ${t('pay.refunded_part')}` : ''}
                   </span>
                   <span className="font-medium" style={{ textDecoration: p.status === 'REFUNDED' ? 'line-through' : 'none' }}>{money(p.amount, p.currency || cur, lng)}</span>
@@ -283,14 +343,37 @@ export default function ManagePayments({ token, onChanged, refreshKey }: {
         )}
       </div>
 
-      {/* Płatność online (Tpay) */}
+      {/* Płatność online: Tpay (BLIK · szybki przelew) i / albo karta przez Stripe */}
       {canPay && (
         <div className="rounded-[15px] px-4 py-4 flex flex-col gap-3" style={{ border: '1.5px solid var(--brand)', background: 'var(--brand-soft)' }}>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <CreditCard size={18} style={{ color: 'var(--brand)' }} />
             <span className="text-sm font-semibold" style={{ color: 'var(--ink)' }}>{t('pay.online_title')}</span>
-            <span className="text-xs" style={{ color: 'var(--muted)' }}>{t('pay.methods')}</span>
+            {providers.length < 2 && provider !== 'stripe' && <span className="text-xs" style={{ color: 'var(--muted)' }}>{t('pay.methods')}</span>}
+            {providers.length < 2 && provider === 'stripe' && <span className="text-xs" style={{ color: 'var(--muted)' }}>{t('pay.method.card')} · {t('pay.method.card_hint')}</span>}
           </div>
+          {/* Dwa sposoby (gość z Polski, PLN): przełącznik NAD przyciskami płatności */}
+          {providers.length > 1 && !busy && (
+            <div className="flex flex-col sm:flex-row gap-2" role="radiogroup" aria-label={t('pay.online_title')}>
+              {providers.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  role="radio"
+                  aria-checked={provider === p}
+                  onClick={() => pickProvider(p)}
+                  className="flex-1 text-left rounded-[12px] px-3 py-2.5 transition-all duration-150"
+                  style={{ border: provider === p ? '2px solid var(--brand)' : '1.5px solid var(--border)', background: 'var(--surface)', cursor: 'pointer' }}
+                >
+                  <span className="block text-sm font-semibold" style={{ color: provider === p ? 'var(--brand)' : 'var(--ink)' }}>{p === 'stripe' ? t('pay.method.card') : t('pay.method.tpay')}</span>
+                  {p === 'stripe' && <span className="block text-xs" style={{ color: 'var(--muted)' }}>{t('pay.method.card_hint')}</span>}
+                </button>
+              ))}
+            </div>
+          )}
+          {provider === 'stripe' && !busy && (
+            <p className="text-xs" style={{ color: 'var(--muted)' }}>{t('pay.card.operator')} {t('pay.card.currency_note', { currency: cur })}</p>
+          )}
           {busy ? (
             <div className="flex items-center gap-3 text-sm" role="status" style={{ color: 'var(--ink)' }}>
               <Spinner /> {t('pay.redirecting')}
@@ -302,7 +385,7 @@ export default function ManagePayments({ token, onChanged, refreshKey }: {
                 className="w-full text-white text-sm font-semibold rounded-[14px] py-3.5 transition-all duration-150 active:scale-[0.98]"
                 style={{ background: 'var(--accent)', border: 'none', cursor: 'pointer' }}
               >
-                {t('pay.pay_now', { amount: f(b.due) })}
+                {provider === 'stripe' ? t('pay.card.cta', { amount: f(b.due) }) : t('pay.pay_now', { amount: f(b.due) })}
               </button>
               {showAll && (
                 <button

@@ -54,9 +54,9 @@ export function statusAfterPaymentRemoval(current: string, f: PaymentFacts): Act
   return null;
 }
 
-/** Czy wpłata jest testową wpłatą Tpay, którą wolno trwale usunąć (jedyny dozwolony przypadek). */
+/** Czy wpłata jest testową wpłatą online (Tpay / Stripe), którą wolno trwale usunąć (jedyny dozwolony przypadek). */
 export function isDeletableTestPayment(p: { provider?: unknown; rawTestMode?: unknown; attemptTestMode?: unknown }): boolean {
-  if (p.provider !== 'tpay') return false;
+  if (p.provider !== 'tpay' && p.provider !== 'stripe') return false;
   if (p.rawTestMode !== true) return false;
   // Jeżeli znamy próbę płatności (OnlinePayment), ona też musi mówić „test”. Brak próby → decyduje znacznik wpłaty.
   if (p.attemptTestMode !== undefined && p.attemptTestMode !== null && p.attemptTestMode !== true) return false;

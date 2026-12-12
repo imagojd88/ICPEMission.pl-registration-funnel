@@ -36,7 +36,7 @@ interface PayRow { id: string; provider: string; status: string; amount: unknown
 /**
  * Operacje panelu na pojedynczym zgłoszeniu, których nie ma w kontrakcie Personal OS:
  * szczegóły dla admina (link strony gościa), przywracanie anulowanego zgłoszenia,
- * trwałe usuwanie danych TESTOWYCH (wpłata testowa Tpay, anulowane zgłoszenie bez prawdziwych wpłat).
+ * trwałe usuwanie danych TESTOWYCH (wpłata testowa Tpay / Stripe, anulowane zgłoszenie bez prawdziwych wpłat).
  */
 @Injectable()
 export class RegistrationAdminService {
@@ -224,10 +224,10 @@ export class RegistrationAdminService {
   }
 
   /**
-   * `DELETE /admin/payments/:paymentId/test` — TRWALE usuwa wpłatę testową Tpay razem z jej próbą
-   * płatności (`OnlinePayment`) i zwrotami (`PaymentRefund`), potem przelicza status zgłoszenia.
-   * Serwer sam sprawdza `provider === 'tpay'` i znacznik testu — prawdziwej wpłaty tym adresem usunąć się nie da.
-   * Niczego nie wysyła do Tpay.
+   * `DELETE /admin/payments/:paymentId/test` — TRWALE usuwa wpłatę testową online (Tpay albo Stripe) razem z jej
+   * próbą płatności (`OnlinePayment`), zwrotami (`PaymentRefund`) i wierszami prowizji (`PaymentFee`), potem
+   * przelicza status zgłoszenia. Serwer sam sprawdza dostawcę online i znacznik testu (na wpłacie ORAZ na próbie)
+   * — prawdziwej wpłaty tym adresem usunąć się nie da. Niczego nie wysyła do operatora.
    */
   async deleteTestPayment(paymentId: string, actor: AdminActor) {
     if (!paymentId || paymentId.length > 60) throw new NotFoundException('Payment not found');
@@ -245,8 +245,8 @@ export class RegistrationAdminService {
       isDeletableTestPayment({ provider: p.provider, rawTestMode, attemptTestMode: attempts[0]?.testMode }) &&
       attempts.every((a) => a.testMode === true);
     if (!deletable) {
-      this.logger.warn(`Odmowa usunięcia wpłaty ${paymentId} (to nie jest wpłata testowa Tpay) — ${actor.email}`);
-      throw new BadRequestException('Usunąć można wyłącznie wpłatę testową Tpay (znacznik TEST). Prawdziwą wpłatę się zwraca albo cofa.');
+      this.logger.warn(`Odmowa usunięcia wpłaty ${paymentId} (to nie jest wpłata testowa online) — ${actor.email}`);
+      throw new BadRequestException('Usunąć można wyłącznie wpłatę testową online — Tpay albo Stripe (znacznik TEST). Prawdziwą wpłatę się zwraca albo cofa.');
     }
     // Zwrot w toku / do wyjaśnienia: najpierw go rozstrzygnij — nie kasujemy śladu po zleceniu wysłanym do Tpay.
     const inFlight = (await this.db.paymentRefund.count({ where: { paymentId, status: { in: ['PENDING', 'UNCERTAIN'] } } })) as number;
@@ -255,14 +255,16 @@ export class RegistrationAdminService {
     const counts = (await this.db.$transaction(async (tx: Db) => {
       const refunds = (await tx.paymentRefund.deleteMany({ where: { paymentId } })) as { count: number };
       const online = (await tx.onlinePayment.deleteMany({ where: { paymentId, testMode: true } })) as { count: number };
-      const pay = (await tx.payment.deleteMany({ where: { id: paymentId, provider: 'tpay' } })) as { count: number };
+      // Prowizje (tylko Stripe; tabela addytywna — dla Tpay nic tu nie ma).
+      await tx.paymentFee.deleteMany({ where: { paymentId } });
+      const pay = (await tx.payment.deleteMany({ where: { id: paymentId, provider: { in: ['tpay', 'stripe'] } } })) as { count: number };
       if (pay.count !== 1) throw new ConflictException('Wpłata zmieniła się w trakcie — odśwież listę.');
       return { refunds: refunds.count, attempts: online.count };
     })) as { refunds: number; attempts: number };
 
     const status = await this.recomputeStatus(p.registrationId);
     this.logger.warn(
-      `USUNIĘTO wpłatę testową Tpay ${paymentId} (zgłoszenie ${p.registrationId}, ${round2(num(p.amount)).toFixed(2)}, prób: ${counts.attempts}, zwrotów: ${counts.refunds}; status zgłoszenia: ${status}) — ${actor.email}${actor.id ? ` [${actor.id}]` : ''}`,
+      `USUNIĘTO wpłatę testową ${p.provider === 'stripe' ? 'Stripe' : 'Tpay'} ${paymentId} (zgłoszenie ${p.registrationId}, ${round2(num(p.amount)).toFixed(2)}, prób: ${counts.attempts}, zwrotów: ${counts.refunds}; status zgłoszenia: ${status}) — ${actor.email}${actor.id ? ` [${actor.id}]` : ''}`,
     );
     return { ok: true, deleted: { payment: paymentId, attempts: counts.attempts, refunds: counts.refunds }, internalStatus: status, ...(await this.paymentPlan.paymentsOf(p.registrationId)) };
   }
@@ -310,6 +312,7 @@ export class RegistrationAdminService {
       const mails = (await tx.notification.deleteMany({ where: { registrationId: id } })) as { count: number };
       const refunds = (await tx.paymentRefund.deleteMany({ where: { registrationId: id } })) as { count: number };
       const attempts = (await tx.onlinePayment.deleteMany({ where: { registrationId: id } })) as { count: number };
+      await tx.paymentFee.deleteMany({ where: { registrationId: id } });
       const payments = (await tx.payment.deleteMany({ where: { registrationId: id } })) as { count: number };
       await tx.roomAssignment.deleteMany({ where: { registrationId: id } });
       const people = (await tx.participant.deleteMany({ where: { registrationId: id } })) as { count: number };

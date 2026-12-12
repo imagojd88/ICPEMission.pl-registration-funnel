@@ -18,6 +18,8 @@ interface Props {
   submitting?: boolean
   submitError?: string | null
   bankInfo?: BankInfo
+  /** dostawca płatności online wybrany przez gościa: 'tpay' (BLIK · szybki przelew) | 'stripe' (karta) */
+  onlineProvider?: 'tpay' | 'stripe' | null
 }
 
 function CopyButton({ text }: { text: string }) {
@@ -46,7 +48,7 @@ function CopyButton({ text }: { text: string }) {
   )
 }
 
-export default function SummaryScreen({ state, event, pricingConfig, onSubmit, onEdit, onBack, submitting, submitError, bankInfo }: Props) {
+export default function SummaryScreen({ state, event, pricingConfig, onSubmit, onEdit, onBack, submitting, submitError, bankInfo, onlineProvider }: Props) {
   const { t, i18n } = useTranslation()
   const money = (n: number) => formatMoney(n, pricingConfig.currency, i18n.language)
   // Tytuł eventu w języku strony (mapa {pl,en,it} albo zwykły tekst).
@@ -476,11 +478,19 @@ export default function SummaryScreen({ state, event, pricingConfig, onSubmit, o
                 boxShadow: '0 4px 16px rgba(197,106,58,0.30)',
               }}
             >
-              {t('summary.pay_now', { amount: money(schedule.length > 1 ? schedule[0].amount : price.total) })}
+              {onlineProvider === 'stripe'
+                ? t('pay.card.cta', { amount: money(schedule.length > 1 ? schedule[0].amount : price.total) })
+                : t('summary.pay_now', { amount: money(schedule.length > 1 ? schedule[0].amount : price.total) })}
             </button>
-            <p className="text-xs text-center" style={{ color: 'var(--muted)' }}>
-              {t('summary.payment_secure')}
-            </p>
+            {onlineProvider === 'stripe' ? (
+              <p className="text-xs text-center" style={{ color: 'var(--muted)' }}>
+                🔒 {t('pay.card.operator')} {t('pay.card.currency_note', { currency: pricingConfig.currency ?? 'PLN' })}
+              </p>
+            ) : (
+              <p className="text-xs text-center" style={{ color: 'var(--muted)' }}>
+                {t('summary.payment_secure')}
+              </p>
+            )}
           </div>
         ) : isLeader ? (
           <div className="flex flex-col gap-4">

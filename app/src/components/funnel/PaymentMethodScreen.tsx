@@ -1,7 +1,7 @@
-import { CreditCard, Landmark, Banknote, Users } from 'lucide-react'
+import { CreditCard, Landmark, Banknote, Users, Smartphone } from 'lucide-react'
 import { formatMoney, leaderDepositSplit } from '@icpe/shared'
 import { useTranslation } from 'react-i18next'
-import type { PaymentMethod } from '@icpe/shared'
+import type { OnlineProvider, PaymentMethod } from '@icpe/shared'
 
 interface Props {
   selected: 'online' | 'transfer' | 'cash' | 'leader' | null
@@ -14,6 +14,14 @@ interface Props {
   leaderDepositPct?: number
   total?: number
   currency?: 'PLN' | 'EUR' | 'USD'
+  /**
+   * Dostawcy płatności online dla tego gościa, w kolejności wyświetlania (`onlineProvidersFor`).
+   * Sam Tpay (albo brak pola) → jedna karta „Płatność online” jak dotąd; z kartą (Stripe) → osobny kafel na dostawcę.
+   */
+  onlineProviders?: OnlineProvider[]
+  /** wybrany dostawca (gdy `selected === 'online'`) */
+  onlineProvider?: OnlineProvider | null
+  onSelectOnline?: (provider: OnlineProvider) => void
 }
 
 interface CardProps {
@@ -88,7 +96,7 @@ function PaymentCard({ icon: Icon, title, tags, selected, onSelect }: CardProps)
   )
 }
 
-export default function PaymentMethodScreen({ selected, onSelect, onContinue, onBack, availableMethods, leaderEligible, leaderDepositPct, total = 0, currency }: Props) {
+export default function PaymentMethodScreen({ selected, onSelect, onContinue, onBack, availableMethods, leaderEligible, leaderDepositPct, total = 0, currency, onlineProviders, onlineProvider, onSelectOnline }: Props) {
   const { t, i18n } = useTranslation()
 
   // Default: show all methods if not specified
@@ -97,6 +105,8 @@ export default function PaymentMethodScreen({ selected, onSelect, onContinue, on
     : (['ONLINE', 'BANK_TRANSFER'] as PaymentMethod[])
 
   const showOnline = enabled.includes('ONLINE')
+  // Osobne kafle dostawców tylko, gdy w grze jest karta (Stripe); sam Tpay wygląda jak dotąd.
+  const providerCards = !!onlineProviders && onlineProviders.includes('stripe')
   const showTransfer = enabled.includes('BANK_TRANSFER')
   const showCash = enabled.includes('CASH')
   const showLeader = enabled.includes('LEADER_DEPOSIT') && !!leaderEligible
@@ -127,7 +137,7 @@ export default function PaymentMethodScreen({ selected, onSelect, onContinue, on
 
         {/* Payment cards — stacked on mobile, can go side-by-side on wider */}
         <div className="flex flex-col gap-3">
-          {showOnline && (
+          {showOnline && !providerCards && (
             <PaymentCard
               id="online"
               icon={CreditCard}
@@ -137,6 +147,18 @@ export default function PaymentMethodScreen({ selected, onSelect, onContinue, on
               onSelect={() => onSelect('online')}
             />
           )}
+          {/* Tpay i / albo karta (Stripe): osobny kafel na dostawcę, w kolejności z `onlineProvidersFor` */}
+          {showOnline && providerCards && (onlineProviders ?? []).map((p) => (
+            <PaymentCard
+              key={p}
+              id="online"
+              icon={p === 'stripe' ? CreditCard : Smartphone}
+              title={p === 'stripe' ? t('pay.method.card') : t('pay.method.tpay')}
+              tags={p === 'stripe' ? t('pay.method.card_hint') : t('payment_method.online')}
+              selected={selected === 'online' && onlineProvider === p}
+              onSelect={() => { onSelect('online'); onSelectOnline?.(p) }}
+            />
+          ))}
           {showTransfer && (
             <PaymentCard
               id="transfer"
