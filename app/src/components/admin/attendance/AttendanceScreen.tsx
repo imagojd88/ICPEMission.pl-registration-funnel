@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { pickRememberedEvent, rememberEvent } from '@/lib/selectedEvent'
 import { Search, Check, UserCheck } from 'lucide-react'
 import Button from '@/components/ui/Button'
 import Badge from '@/components/ui/Badge'
@@ -33,7 +34,7 @@ export default function AttendanceScreen() {
     getAdminInstances()
       .then((list) => {
         setInstances(list)
-        if (list.length > 0) setSelectedInstanceId(list[0].id)
+        if (list.length > 0) setSelectedInstanceId(pickRememberedEvent(list, list[0].id))
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setLoadingInstances(false))
@@ -100,7 +101,7 @@ export default function AttendanceScreen() {
         ) : (
           <select
             value={selectedInstanceId}
-            onChange={(e) => setSelectedInstanceId(e.target.value)}
+            onChange={(e) => { rememberEvent(e.target.value); setSelectedInstanceId(e.target.value) }}
             className="rounded-[12px] border px-3 py-2 text-sm"
             style={{ borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--ink)' }}
           >

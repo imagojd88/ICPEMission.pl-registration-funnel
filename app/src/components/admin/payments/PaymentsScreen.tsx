@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, Fragment } from 'react'
+import { pickRememberedEvent, rememberEvent } from '@/lib/selectedEvent'
 import { Search, Check, Wallet, RefreshCw, Plus, ChevronDown, ChevronUp, Undo2, RotateCcw, AlertTriangle, Trash2 } from 'lucide-react'
 import { useAutoRefresh } from '@/hooks/useAutoRefresh'
 import Button from '@/components/ui/Button'
@@ -152,7 +153,7 @@ export default function PaymentsScreen() {
     getAdminInstances()
       .then((list) => {
         setInstances(list)
-        if (list.length > 0) setSelectedInstanceId((list.find((i) => !i.archived) ?? list[0]).id)
+        if (list.length > 0) setSelectedInstanceId(pickRememberedEvent(list, (list.find((i) => !i.archived) ?? list[0]).id))
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setLoadingInstances(false))
@@ -422,7 +423,7 @@ export default function PaymentsScreen() {
         ) : (
           <select
             value={selectedInstanceId}
-            onChange={(e) => setSelectedInstanceId(e.target.value)}
+            onChange={(e) => { rememberEvent(e.target.value); setSelectedInstanceId(e.target.value) }}
             className="rounded-[12px] border px-3 py-2 text-sm"
             style={{ borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--ink)' }}
           >

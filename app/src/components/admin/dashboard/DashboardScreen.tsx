@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { pickRememberedEvent, rememberEvent } from '@/lib/selectedEvent'
 import { ExternalLink, RefreshCw } from 'lucide-react'
 import {
   getAdminInstances, getEventAnalytics, getEventDashboard, setEventTargetPeople,
@@ -66,7 +67,7 @@ export default function DashboardScreen({ onNavigate }: { onNavigate?: (s: NavTa
       .then((list) => {
         const visible = list.filter((i) => !i.archived)
         setInstances(visible)
-        setInstanceId(defaultInstance(visible))
+        setInstanceId(pickRememberedEvent(visible, defaultInstance(visible)))
         if (!visible.length) setLoading(false)
       })
       .catch((e: unknown) => {
@@ -112,6 +113,7 @@ export default function DashboardScreen({ onNavigate }: { onNavigate?: (s: NavTa
   const { lastUpdatedAt, refreshing, refreshNow } = useAutoRefresh(() => load(true), { intervalMs: 60000 })
 
   const pick = (id: string) => {
+    rememberEvent(id)
     setInstanceId(id)
     setAnalytics(null)
     try {

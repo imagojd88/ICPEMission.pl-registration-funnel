@@ -53,6 +53,13 @@ cd "/Users/jacekdudzic/Documents/Claude/Projects/ICPEMission.pl registration fun
 
 ## Dziennik prac — panel admina (kreator eventów)
 
+### 12.12.2026 — panel pamięta wybrany event między zakładkami
+- Problem: każda zakładka (Zgłoszenia, Płatności, Obecność, Zakwaterowanie, Dashboard, Aktywność recepcji) po wejściu ustawiała domyślny event (pierwszy niezarchiwizowany = ostatnio utworzony), gubiąc wybór admina.
+- Zmiana (tylko front): `app/src/lib/selectedEvent.ts` (`rememberEvent`, `pickRememberedEvent`, localStorage `icpe.admin.selectedEvent`, try/catch); sześć ekranów zapisuje wybór przy zmianie listy i przy wejściu bierze zapamiętany event, jeśli nadal jest na liście (inaczej dotychczasowy domyślny).
+- Weryfikacja: `npx tsc --noEmit` w `app` czysto. Nie sprawdzano w przeglądarce. API bez zmian — Manual Deploy niepotrzebny.
+- Stripe w trybie testowym (12.12.2026): punkt końcowy `icpe-rejestracja-test` w „Test mode” konta IMAGO, pierwsza płatność kartą 90 zł i zwrot częściowy 30 zł z panelu przeszły (webhook 0 % błędów). Na koncie produkcyjnym Stripe: opis na wyciągu `IMAGO JACEK DUDZIC`, skrócony `IMAGO`, Google Pay włączony, maile Stripe do klientów wyłączone.
+
+
 ### 12.12.2026 — Stripe: karta w PLN / EUR / USD obok Tpay (etapy S1–S8 planu `docs/21`; NIEAKTYWNE do czasu ustawienia zmiennych)
 - **Zlecenie (Jacek, 12.12.2026):** wdrożyć Stripe jako kanał płatności kartą dokładnie wg `docs/21-plan-wdrozenie-stripe.md` (S1–S8; S0, S9, S10 robi właściciel z asystentem). Bez nowych zależności npm (`fetch` + `node:crypto`), schemat bazy tylko addytywnie, `PAYMENTS_MODE=tpay` ma działać identycznie jak dotąd. **Żadnego wywołania Stripe / Tpay / produkcyjnego API nie wykonano; w repo nie ma żadnych kluczy** (testy używają atrap `sk_test_PRZYKLAD`, `whsec_PRZYKLAD`).
 - **S1 — konfiguracja i tryby:** `api/src/payments/payments-config.ts` (`PAYMENTS_MODE` jako lista: `mock` | `tpay` | `stripe` | `tpay,stripe`; `mock` razem z innymi = tylko mock; nieznane słowa pomijane), `stripe-config.ts` (`STRIPE_ENV` test domyślnie | live, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_API_VERSION`, `STRIPE_DESCRIPTOR_SUFFIX`; rodzaj i tryb klucza z PREFIKSU; klucz innego trybu niż `STRIPE_ENV` → `ready = false`; sekret bez `whsec_` → brak). `tpay-config.ts` czyta tryb z listy; `configuredOnlineProviders()` zwraca `['tpay']`, `['stripe']` albo oba. `render.yaml`: pięć zmiennych `STRIPE_*` (`sync: false`). `GET /admin/payments/online-status`: bloki `modes` i `stripe` (tylko tak / nie, rodzaj klucza, adres webhooka, lista zdarzeń). Ustawienia ▸ „Płatności online”: blok Stripe (stan, środowisko, rodzaj klucza, adres webhooka i lista zdarzeń do skopiowania, czerwone ostrzeżenia: klucz nie pasuje do środowiska, środowisko testowe).

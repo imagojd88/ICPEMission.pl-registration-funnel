@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { pickRememberedEvent, rememberEvent } from '@/lib/selectedEvent'
 import { Check, ChevronLeft, ChevronRight, ExternalLink, RefreshCw, RotateCcw } from 'lucide-react'
 import Button from '@/components/ui/Button'
 import Badge from '@/components/ui/Badge'
@@ -79,7 +80,7 @@ export default function DeskActivityScreen() {
     getAdminInstances()
       .then((list) => {
         setInstances(list)
-        if (list.length > 0) setInstanceId((list.find((i) => !i.archived) ?? list[0]).id)
+        if (list.length > 0) setInstanceId(pickRememberedEvent(list, (list.find((i) => !i.archived) ?? list[0]).id))
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setLoadingInstances(false))
@@ -158,7 +159,7 @@ export default function DeskActivityScreen() {
         ) : instances.length === 0 ? (
           <span className="text-sm" style={{ color: 'var(--faint)' }}>Brak eventów</span>
         ) : (
-          <select id="desk-activity-event" value={instanceId} onChange={(e) => setInstanceId(e.target.value)} className="rounded-[12px] border px-3 py-2 text-sm" style={selectStyle}>
+          <select id="desk-activity-event" value={instanceId} onChange={(e) => { rememberEvent(e.target.value); setInstanceId(e.target.value) }} className="rounded-[12px] border px-3 py-2 text-sm" style={selectStyle}>
             {instances.map((inst) => (
               <option key={inst.id} value={inst.id}>{resolveTitle(inst.title)} ({inst.archived ? 'ARCHIWUM' : inst.status})</option>
             ))}

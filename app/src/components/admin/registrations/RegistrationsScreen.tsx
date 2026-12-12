@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { pickRememberedEvent, rememberEvent } from '@/lib/selectedEvent'
 import { Search, X, ChevronRight, RefreshCw, Copy, ExternalLink, Download, Mail, RotateCcw, Trash2, Check } from 'lucide-react'
 import Button from '@/components/ui/Button'
 import Badge from '@/components/ui/Badge'
@@ -677,7 +678,7 @@ export default function RegistrationsScreen() {
       .then((list) => {
         setInstances(list)
         // Domyślnie pierwszy event spoza archiwum (zarchiwizowane zostają na liście wyboru, oznaczone „ARCHIWUM”).
-        if (list.length > 0) setSelectedInstanceId((list.find((i) => !i.archived) ?? list[0]).id)
+        if (list.length > 0) setSelectedInstanceId(pickRememberedEvent(list, (list.find((i) => !i.archived) ?? list[0]).id))
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setLoadingInstances(false))
@@ -830,7 +831,7 @@ export default function RegistrationsScreen() {
         ) : (
           <select
             value={selectedInstanceId}
-            onChange={(e) => setSelectedInstanceId(e.target.value)}
+            onChange={(e) => { rememberEvent(e.target.value); setSelectedInstanceId(e.target.value) }}
             className="rounded-[12px] border px-3 py-2 text-sm"
             style={{ borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--ink)' }}
           >
