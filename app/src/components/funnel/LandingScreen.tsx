@@ -15,6 +15,8 @@ interface Props {
   onRegister: () => void
   pricingConfig?: PricingConfig
   content?: EventContent | null
+  /** Event ma cenniki w kilku walutach — dopisek, że waluta zależy od kraju zamieszkania. */
+  currencyNote?: boolean
 }
 
 function MetaRow({
@@ -53,7 +55,7 @@ function MetaRow({
   )
 }
 
-export default function LandingScreen({ event, onRegister, pricingConfig, content }: Props) {
+export default function LandingScreen({ event, onRegister, pricingConfig, content, currencyNote }: Props) {
   const { t, i18n } = useTranslation()
   const lng = i18n.language
   const [showProgram, setShowProgram] = useState(false)
@@ -242,6 +244,7 @@ export default function LandingScreen({ event, onRegister, pricingConfig, conten
               </div>
             ))}
             <p className="text-xs" style={{ color: 'var(--muted)' }}>{t('landing.levels_note')}</p>
+            {currencyNote && <p className="text-xs" style={{ color: 'var(--muted)' }}>{t('landing.currency_note')}</p>}
           </div>
         )
       })()}

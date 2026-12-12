@@ -103,6 +103,9 @@ export function AlertsCard({ alerts, onNavigate }: { alerts: EventDashboard['ale
 export function HeadlineTiles({ d, a }: { d: EventDashboard; a: EventAnalytics | null }) {
   const target = d.event.targetPeople ?? d.event.capacity
   const f = d.finance
+  // Wielowalutowość: kwoty osobno per waluta zgłoszeń (bazowa pierwsza), nigdy sumowane.
+  const fGroups = f.byCurrency && f.byCurrency.length ? f.byCurrency : [f]
+  const overdueCountAll = fGroups.reduce((s, g) => s + g.overdueCount, 0)
   const visits = a?.funnel.find((x) => x.step === 'visit')?.people ?? 0
   const submits = a?.funnel.find((x) => x.step === 'submit')?.people ?? 0
   return (
@@ -118,17 +121,19 @@ export function HeadlineTiles({ d, a }: { d: EventDashboard; a: EventAnalytics |
       <Card>
         <Stat
           label="Wpłacone / należne łącznie"
-          value={d.event.free ? 'Bezpłatny' : fmtMoney(f.paid, f.currency)}
-          hint={d.event.free ? undefined : `z ${fmtMoney(f.expected, f.currency)} · zostało ${fmtMoney(f.remaining, f.currency)}`}
+          value={d.event.free ? 'Bezpłatny' : fGroups.map((g) => fmtMoney(g.paid, g.currency)).join(' · ')}
+          hint={d.event.free ? undefined : fGroups.length > 1
+            ? `osobno per waluta · należne ${fGroups.map((g) => fmtMoney(g.expected, g.currency)).join(' · ')}`
+            : `z ${fmtMoney(f.expected, f.currency)} · zostało ${fmtMoney(f.remaining, f.currency)}`}
         />
-        {!d.event.free && f.expected > 0 && <div className="mt-3"><HBar value={f.paid} max={f.expected} color="var(--ok)" /></div>}
+        {!d.event.free && fGroups.length === 1 && f.expected > 0 && <div className="mt-3"><HBar value={f.paid} max={f.expected} color="var(--ok)" /></div>}
       </Card>
       <Card>
         <Stat
           label="Zaległe wpłaty"
-          value={d.event.free ? '—' : fmtMoney(f.overdue, f.currency)}
-          tone={f.overdue > 0 ? 'err' : 'ok'}
-          hint={d.event.free ? undefined : f.overdueCount ? `${f.overdueCount} ${plural(f.overdueCount, 'zgłoszenie', 'zgłoszenia', 'zgłoszeń')} po terminie` : 'wszyscy płacą w terminie'}
+          value={d.event.free ? '—' : (fGroups.filter((g) => g.overdue > 0).length ? fGroups.filter((g) => g.overdue > 0) : [f]).map((g) => fmtMoney(g.overdue, g.currency)).join(' · ')}
+          tone={overdueCountAll > 0 ? 'err' : 'ok'}
+          hint={d.event.free ? undefined : overdueCountAll ? `${overdueCountAll} ${plural(overdueCountAll, 'zgłoszenie', 'zgłoszenia', 'zgłoszeń')} po terminie` : 'wszyscy płacą w terminie'}
         />
       </Card>
       <Card>
@@ -505,32 +510,46 @@ export function MoneyCard({ d }: { d: EventDashboard }) {
   if (d.event.free) {
     return <Card title="Ile mamy pieniędzy?"><Muted>Event bezpłatny — brak wpłat.</Muted></Card>
   }
-  const maxF = Math.max(1, ...f.forecast.map((x) => x.amount))
+  // Wielowalutowość: każda waluta zgłoszeń osobno (bez sumowania i bez kursów); bazowa pierwsza.
+  const groups = f.byCurrency && f.byCurrency.length ? f.byCurrency : [f]
+  const multi = groups.length > 1
   return (
-    <Card title="Ile mamy pieniędzy?" subtitle="Aktywne zgłoszenia (bez anulowanych i listy rezerwowej) · wpłaty netto po zwrotach">
-      <div className="grid gap-5 mb-6" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
-        <Stat label="Wpłacone" value={fmtMoney(f.paid, cur)} hint={`${fmtPct(f.paid, f.expected)} należnej kwoty`} tone="ok" />
-        <Stat label="Należne łącznie" value={fmtMoney(f.expected, cur)} hint={`${f.fullyPaidCount} z ${f.registrations} zgł. opłaconych w całości`} />
-        <Stat label="Wymagane do dziś" value={fmtMoney(f.dueNow, cur)} hint="raty, których termin już nadszedł" tone={f.dueNow > 0 ? 'warn' : undefined} />
-        {f.hasPlan && <Stat label="Zadatki" value={`${f.depositPaidCount} / ${f.registrations}`} hint={`${fmtMoney(f.depositPaid, cur)} z ${fmtMoney(f.depositRequired, cur)}`} />}
-        <Stat label="Darowizny (pula)" value={fmtMoney(f.donations, cur)} hint={`${f.donationsCount} ${plural(f.donationsCount, 'darczyńca', 'darczyńców', 'darczyńców')}`} />
-      </div>
+    <Card title="Ile mamy pieniędzy?" subtitle={`Aktywne zgłoszenia (bez anulowanych i listy rezerwowej) · wpłaty netto po zwrotach${multi ? ' · każda waluta liczona osobno' : ''}`}>
+      {groups.map((g) => (
+        <div key={g.currency}>
+          {multi && <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: 'var(--ink)' }}>{g.currency} <span className="font-normal" style={{ color: 'var(--faint)' }}>· {g.registrations} zgł.</span></p>}
+          <div className="grid gap-5 mb-6" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+            <Stat label="Wpłacone" value={fmtMoney(g.paid, g.currency)} hint={`${fmtPct(g.paid, g.expected)} należnej kwoty`} tone="ok" />
+            <Stat label="Należne łącznie" value={fmtMoney(g.expected, g.currency)} hint={`${g.fullyPaidCount} z ${g.registrations} zgł. opłaconych w całości`} />
+            <Stat label="Wymagane do dziś" value={fmtMoney(g.dueNow, g.currency)} hint="raty, których termin już nadszedł" tone={g.dueNow > 0 ? 'warn' : undefined} />
+            {g.hasPlan && <Stat label="Zadatki" value={`${g.depositPaidCount} / ${g.registrations}`} hint={`${fmtMoney(g.depositPaid, g.currency)} z ${fmtMoney(g.depositRequired, g.currency)}`} />}
+            <Stat label="Darowizny (pula)" value={fmtMoney(g.donations, g.currency)} hint={`${g.donationsCount} ${plural(g.donationsCount, 'darczyńca', 'darczyńców', 'darczyńców')}`} />
+          </div>
+        </div>
+      ))}
       <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
-        <div>
-          <p className="text-xs font-semibold mb-2" style={{ color: 'var(--muted)' }}>Prognoza wpływów wg terminów</p>
-          {f.forecast.length ? (
-            <div className="flex flex-col gap-2.5">
-              {f.forecast.map((x) => (
-                <div key={x.dueDate}>
-                  <div className="flex justify-between text-sm mb-1">
-                    <span style={{ color: x.overdue ? 'var(--err)' : 'var(--ink)' }}>{x.overdue ? `Zaległe (termin ${fmtDay(x.dueDate)})` : `do ${fmtDay(x.dueDate, true)}`}</span>
-                    <span style={{ color: 'var(--muted)' }}><strong style={{ color: 'var(--ink)' }}>{fmtMoney(x.amount, cur)}</strong> · {x.count} zgł.</span>
+        <div className="flex flex-col gap-4">
+          {groups.map((g) => {
+            const maxF = Math.max(1, ...g.forecast.map((x) => x.amount))
+            return (
+              <div key={g.currency}>
+                <p className="text-xs font-semibold mb-2" style={{ color: 'var(--muted)' }}>Prognoza wpływów wg terminów{multi ? ` — ${g.currency}` : ''}</p>
+                {g.forecast.length ? (
+                  <div className="flex flex-col gap-2.5">
+                    {g.forecast.map((x) => (
+                      <div key={x.dueDate}>
+                        <div className="flex justify-between text-sm mb-1">
+                          <span style={{ color: x.overdue ? 'var(--err)' : 'var(--ink)' }}>{x.overdue ? `Zaległe (termin ${fmtDay(x.dueDate)})` : `do ${fmtDay(x.dueDate, true)}`}</span>
+                          <span style={{ color: 'var(--muted)' }}><strong style={{ color: 'var(--ink)' }}>{fmtMoney(x.amount, g.currency)}</strong> · {x.count} zgł.</span>
+                        </div>
+                        <HBar value={x.amount} max={maxF} color={x.overdue ? 'var(--err)' : 'var(--brand)'} />
+                      </div>
+                    ))}
                   </div>
-                  <HBar value={x.amount} max={maxF} color={x.overdue ? 'var(--err)' : 'var(--brand)'} />
-                </div>
-              ))}
-            </div>
-          ) : <Muted>Wszystko wpłacone.</Muted>}
+                ) : <Muted>Wszystko wpłacone.</Muted>}
+              </div>
+            )
+          })}
         </div>
         <div className="flex flex-col gap-5">
           <div>
@@ -538,9 +557,9 @@ export function MoneyCard({ d }: { d: EventDashboard }) {
             {f.byProvider.length ? (
               <ul className="text-sm flex flex-col gap-1">
                 {f.byProvider.map((p) => (
-                  <li key={p.provider} className="flex justify-between" style={{ color: p.provider === 'test' ? 'var(--faint)' : 'var(--ink)' }}>
+                  <li key={`${p.provider}-${p.currency ?? cur}`} className="flex justify-between" style={{ color: p.provider === 'test' ? 'var(--faint)' : 'var(--ink)' }}>
                     <span>{PROVIDER_LABELS[p.provider] ?? p.provider} <span style={{ color: 'var(--faint)' }}>({p.count})</span></span>
-                    <strong>{fmtMoney(p.amount, cur)}</strong>
+                    <strong>{fmtMoney(p.amount, p.currency ?? cur)}</strong>
                   </li>
                 ))}
               </ul>
@@ -655,8 +674,8 @@ export function RecentCard({ d, onNavigate }: { d: EventDashboard; onNavigate?: 
                 <td className={td}>{fmtDateTime(r.createdAt)}</td>
                 <td className={td}>{r.name}</td>
                 <td className={td}>{r.people}</td>
-                <td className={td}>{d.event.free ? '—' : fmtMoney(r.total, cur)}</td>
-                <td className={td}>{d.event.free ? '—' : fmtMoney(r.paid, cur)}</td>
+                <td className={td}>{d.event.free ? '—' : fmtMoney(r.total, r.currency ?? cur)}</td>
+                <td className={td}>{d.event.free ? '—' : fmtMoney(r.paid, r.currency ?? cur)}</td>
                 <td className={td}>{STATUS_LABELS[r.status] ?? r.status}</td>
               </tr>
             ))}

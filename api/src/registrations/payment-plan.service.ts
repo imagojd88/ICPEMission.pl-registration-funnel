@@ -6,6 +6,7 @@ import {
   addDays, buildSchedule, hasPaymentPlan, minDepositPctFor, normalizePaymentPlan, paymentState, warsawDate,
   PaymentPlan, PaymentState, PricingConfig, ScheduleItem, contactCountry, onlineProviderFor,
   netPaidAmount, refundableAmount, refundedOfPayment, refundInFlight, refundState,
+  baseCurrency, normalizeCurrency, CURRENCY_CODES, transferDetailsFor,
 } from '../shared';
 import { manageRegistrationLink } from './registrations.service';
 // Czysty helper (process.env) — bez importu PaymentsModule, żeby nie tworzyć zależności cyklicznej.
@@ -14,6 +15,7 @@ import { netPaidByPayment } from '../payments/refund-ledger';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
+type FinanceReg = { id: string; totalPrice: unknown; currency?: string | null; createdAt: Date; roomsJson: unknown; optionsJson: unknown; _count: { participants: number } };
 
 /** Wpłaty wpisane ręcznie w panelu / zaimportowane z wyciągu (w odróżnieniu od „Oznacz opłacone"). */
 export const PARTIAL_PROVIDERS = ['panel', 'bank-import'];
@@ -142,13 +144,35 @@ export class PaymentPlanService implements OnModuleInit, OnModuleDestroy {
     const cfg = (inst.pricingConfig ?? null) as PricingConfig | null;
     const regs = (await this.db.registration.findMany({
       where: { instanceId, status: { in: ACTIVE_STATUSES } },
-      select: { id: true, totalPrice: true, createdAt: true, roomsJson: true, optionsJson: true, _count: { select: { participants: true } } },
-    })) as Array<{ id: string; totalPrice: unknown; createdAt: Date; roomsJson: unknown; optionsJson: unknown; _count: { participants: number } }>;
+      select: { id: true, totalPrice: true, currency: true, createdAt: true, roomsJson: true, optionsJson: true, _count: { select: { participants: true } } },
+    })) as FinanceReg[];
     const paid = await this.paidMap({ instanceId });
     const today = warsawDate();
+    // Wielowalutowość: każda waluta zgłoszeń liczona OSOBNO (bez sumowania i bez przeliczeń kursowych).
+    // Pola główne odpowiedzi = waluta bazowa eventu (jak dotąd); `byCurrency` = wszystkie waluty,
+    // w których są zgłoszenia (bazowa pierwsza, puste pominięte).
+    const base = baseCurrency(cfg);
+    const curOf = (r: FinanceReg) => normalizeCurrency(r.currency) ?? base;
+    const main = this.financeGroup(cfg, regs.filter((r) => curOf(r) === base), paid, today, base);
+    const byCurrency = CURRENCY_CODES
+      .filter((c) => c === base || regs.some((r) => curOf(r) === c))
+      .sort((a, b) => (a === base ? -1 : b === base ? 1 : 0))
+      .map((c) => (c === base ? main : this.financeGroup(cfg, regs.filter((r) => curOf(r) === c), paid, today, c)))
+      .filter((g) => g.currency === base || g.registrations > 0);
+    return { ...main, byCurrency };
+  }
+
+  /** Finanse jednej waluty (zgłoszenia już odfiltrowane). */
+  private financeGroup(
+    cfg: PricingConfig | null,
+    regs: FinanceReg[],
+    paid: Map<string, { paid: number; partial: boolean; providers: string[] }>,
+    today: string,
+    currency: string,
+  ) {
     const out = {
       hasPlan: !!planOf(cfg),
-      currency: cfg?.currency ?? 'PLN',
+      currency,
       registrations: regs.length,
       people: 0,
       expected: 0,
@@ -269,6 +293,8 @@ export class PaymentPlanService implements OnModuleInit, OnModuleDestroy {
     const cfg = (reg.instance?.pricingConfig ?? null) as PricingConfig | null;
     return {
       registrationId,
+      /** waluta zgłoszenia — wszystkie kwoty (harmonogram, wpłaty, zwroty) są w niej */
+      currency: String(reg.currency || 'PLN'),
       payments,
       summary: summarize(cfg, { totalPrice: reg.totalPrice, createdAt: reg.createdAt, roomIds: roomIdsOf(reg.roomsJson) }, paid),
     };
@@ -390,10 +416,14 @@ export class PaymentPlanService implements OnModuleInit, OnModuleDestroy {
       })) as Array<{ id: string; totalPrice: unknown; currency: string; createdAt: Date; roomsJson: unknown; contact: unknown; locale: string; editToken: string }>;
       if (regs.length === 0) continue;
       const paid = await this.paidMap({ instanceId: inst.id });
-      const pay = (inst.series?.page?.paymentInfo ?? null) as { recipient?: string; account?: string; swift?: string; bankName?: string; bankAddress?: string; operator?: string } | null;
+      const payInfo = (inst.series?.page?.paymentInfo ?? null) as { recipient?: string; account?: string; swift?: string; bankName?: string; bankAddress?: string; operator?: string } | null;
       for (const r of regs) {
         const email = String(((r.contact ?? {}) as { email?: string }).email ?? '').trim();
         if (!email) continue;
+        // Dane do przelewu właściwe dla WALUTY zgłoszenia (rachunek EUR / USD osobno; brak → bez danych przelewu).
+        const foreign = (normalizeCurrency(r.currency) ?? baseCurrency(cfg)) !== baseCurrency(cfg);
+        const tr = transferDetailsFor(payInfo, r.currency, baseCurrency(cfg));
+        const pay = foreign ? { ...(tr ?? {}), operator: payInfo?.operator } : payInfo;
         const p = paid.get(r.id)?.paid ?? 0;
         const s = summarize(cfg, { totalPrice: r.totalPrice, createdAt: r.createdAt, roomIds: roomIdsOf(r.roomsJson) }, p, today);
         // Najwcześniejszy niedopłacony próg — jeden mail na przejście.
@@ -425,11 +455,11 @@ export class PaymentPlanService implements OnModuleInit, OnModuleDestroy {
             bankName: pay?.bankName,
             bankAddress: pay?.bankAddress,
             operator: pay?.operator,
+            foreignTransfer: foreign,
             // Przycisk „Zapłać online”: event ma ONLINE, kwota w PLN i reguła kraj / język daje Tpay.
             payOnline:
               (inst.paymentMethods ?? []).includes('ONLINE') &&
-              String(r.currency || 'PLN').toUpperCase() === 'PLN' &&
-              onlineProviderFor(contactCountry(r.contact), r.locale, onlineProviders) === 'tpay',
+              onlineProviderFor(contactCountry(r.contact), r.locale, onlineProviders, r.currency || 'PLN') !== null,
           });
           if (type === 'PAYMENT_OVERDUE') result.overdue += 1;
           else result.dueSoon += 1;

@@ -11,9 +11,11 @@ interface Props {
   disabled?: boolean
   /** Napis przycisku w ostatnim kroku (ustala PublicFunnel). */
   lastStepLabel?: string
+  /** Event wielowalutowy: krótka informacja, w jakiej walucie są ceny (wg kraju zamieszkania). */
+  currencyNote?: string
 }
 
-export default function StickyPriceBar({ state, pricingConfig, onNext, disabled, lastStepLabel }: Props) {
+export default function StickyPriceBar({ state, pricingConfig, onNext, disabled, lastStepLabel, currencyNote }: Props) {
   const { t, i18n } = useTranslation()
   const money = (n: number) => formatMoney(n, pricingConfig.currency, i18n.language)
 
@@ -44,6 +46,9 @@ export default function StickyPriceBar({ state, pricingConfig, onNext, disabled,
         paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))',
       }}
     >
+      {currencyNote && !free && (
+        <p className="text-xs mb-1.5" style={{ color: 'var(--muted)' }}>{currencyNote}</p>
+      )}
       <div className="flex items-center justify-between gap-3">
         {/* Price display */}
         <div className="flex flex-col gap-0.5">

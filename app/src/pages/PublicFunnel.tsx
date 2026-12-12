@@ -1,9 +1,9 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { notYetOpen } from '../lib/registrationOpens'
 import { useTranslation } from 'react-i18next'
 import { useParams, useSearchParams } from 'react-router-dom'
 import type { EventInstanceDto, CreateRegistrationDto, RegistrationStatus, PaymentMethod } from '@icpe/shared'
-import { computePrice, DEFAULT_PRICING, validateRoomCapacity, roomLabel, hasAccommodation, roomStockShortages, buildSchedule, minDepositPctFor, warsawDate, pricingAt, onlineProviderFor, isPolishLanguage, normalizeCountryCode, hasDiscountCodes, eventAddons, visibleAddonSelection, validateAddonSelection, addonProblemMessage } from '@icpe/shared'
+import { computePrice, DEFAULT_PRICING, validateRoomCapacity, roomLabel, hasAccommodation, roomStockShortages, buildSchedule, minDepositPctFor, warsawDate, pricingAt, onlineProviderFor, isPolishLanguage, normalizeCountryCode, hasDiscountCodes, eventAddons, visibleAddonSelection, validateAddonSelection, addonProblemMessage, pricingFor, registrationCurrency, availableCurrencies, baseCurrency, transferDetailsFor } from '@icpe/shared'
 import type { PricingConfig } from '@icpe/shared'
 import { getEventBySlug, getEventConfig, createRegistration, registerGuest, getInvitation, getRegistrationLead, saveRegistrationLead, pickLang, getPaymentsConfig, startManagedPayment, type EventConfig } from '../lib/api'
 import { funnelPriceInput, isAccommodationOptional, funnelSteps, effectiveStep, showsRoomStep, ROOM_STEP } from '../lib/funnelPrice'
@@ -247,7 +247,10 @@ function StepperView({
   lastStepLabel,
   steps,
   showDiscount,
+  currencyNote,
 }: {
+  /** Event wielowalutowy: informacja o walucie cen nad paskiem ceny. */
+  currencyNote?: string
   /** Kroki tego eventu (indeksy logiczne) — event bez pokoi nie ma kroku „Wybór pokoju”. */
   steps: number[]
   /** Czy pokazać pole „Kod rabatowy” (event ma aktywny kod). */
@@ -350,7 +353,7 @@ function StepperView({
           {error}
         </div>
       )}
-      <StickyPriceBar state={state} pricingConfig={pricingConfig} onNext={onNext} lastStepLabel={lastStepLabel} />
+      <StickyPriceBar state={state} pricingConfig={pricingConfig} onNext={onNext} lastStepLabel={lastStepLabel} currencyNote={currencyNote} />
     </div>
   )
 }
@@ -461,7 +464,23 @@ export default function PublicFunnel() {
   const [eventConfig, setEventConfig] = useState<EventConfig | null>(null)
   // Pole przynależności z ustawień eventu: parafia (tekst) / wspólnota (lista) / brak.
   const affiliation: AffiliationField | null = eventConfig?.customFields?.affiliationField ?? null
-  const [pricingConfig, setPricingConfig] = useState<PricingConfig>(DEFAULT_PRICING)
+  // Cennik eventu z API (bazowy + stałe cenniki walut). Do lejka trafia ZAWSZE cennik w walucie gościa.
+  const [rawPricing, setRawPricing] = useState<PricingConfig>(DEFAULT_PRICING)
+  // Waluta gościa: kraj zamieszkania z kroku „Dane” (Polska → PLN, Europa → EUR, reszta świata → USD);
+  // dopóki kraju brak — język strony. Ta sama reguła co na serwerze (`registrationCurrency`), który
+  // i tak wyznacza walutę sam przy zapisie zgłoszenia. Zmiana kraju przelicza cały lejek na żywo.
+  const guestCurrency = registrationCurrency(rawPricing, { countryCode: normalizeCountryCode(stepper.applicant.countryCode) }, lng)
+  const multiCurrency = availableCurrencies(rawPricing).length > 1
+  // Poziom cen obowiązujący dziś (early bird / kolejne progi) — cały lejek liczy już po nim.
+  const pricingConfig = useMemo(() => pricingAt(pricingFor(rawPricing, guestCurrency)), [rawPricing, guestCurrency])
+  const setPricingConfig = setRawPricing
+  // Darowizna jest kwotą w walucie gościa: po zmianie waluty (zmiana kraju) nie przenosimy liczby 1:1.
+  const prevCurrency = useRef(guestCurrency)
+  useEffect(() => {
+    if (prevCurrency.current === guestCurrency) return
+    prevCurrency.current = guestCurrency
+    setStepper((st) => (st.options.donation > 0 ? { ...st, options: { ...st.options, donation: 0 } } : st))
+  }, [guestCurrency])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -615,8 +634,7 @@ export default function PublicFunnel() {
         }
         setEvent(e)
         setEventConfig(cfg)
-        // Poziom cen obowiązujący dziś (early bird / kolejne progi) — cały lejek liczy już po nim.
-        setPricingConfig(pricingAt(cfg.pricing))
+        setPricingConfig(cfg.pricing)
         setLoading(false)
         // Kontekst analityki: każde kolejne zdarzenie w tej wizycie ma slug i typ eventu.
         setAnalyticsContext({
@@ -656,7 +674,7 @@ export default function PublicFunnel() {
       if (d.event) setEvent((prev) => ({ ...(prev ?? ({} as EventInstanceDto)), ...d.event }) as EventInstanceDto)
       if (d.config) {
         setEventConfig((prev) => ({ ...(prev ?? ({} as EventConfig)), ...d.config }) as EventConfig)
-        if (d.config.pricing) setPricingConfig(pricingAt(d.config.pricing))
+        if (d.config.pricing) setPricingConfig(d.config.pricing)
       }
       setLoading(false)
       setError(false)
@@ -1063,7 +1081,7 @@ export default function PublicFunnel() {
         track('registration_submitted', {
           payment_method: pricingConfig.free ? 'free' : stepper.paymentMethod,
           total: res.summary?.total ?? res.registration.totalPrice ?? 0,
-          currency: pricingConfig.currency ?? 'PLN',
+          currency: res.summary?.currency ?? pricingConfig.currency ?? 'PLN',
           people: stepper.participants.length,
           adults: stepper.participants.filter((p) => p.type === 'adult').length,
           children: stepper.participants.filter((p) => p.type === 'child').length,
@@ -1153,14 +1171,24 @@ export default function PublicFunnel() {
   // Płatność online: tylko gdy API zgłasza dostawcę, kwota jest w PLN i reguła kraj / język daje Tpay.
   // NAJPIERW kraj zamieszkania z kroku „Dane” (Polska → Tpay; inny kraj → brak, niezależnie od języka),
   // dopiero gdy kraju brak — język interfejsu. Ta sama funkcja co w API, mailach i na stronie zgłoszenia.
+  // Waluta: dostawca musi obsługiwać walutę gościa (Tpay tylko PLN; Stripe dojdzie w `onlineProvidersFor`).
   const onlineAvailable =
-    (pricingConfig.currency ?? 'PLN') === 'PLN' &&
-    onlineProviderFor(normalizeCountryCode(stepper.applicant.countryCode), lng, onlineProviders) === 'tpay'
+    onlineProviderFor(normalizeCountryCode(stepper.applicant.countryCode), lng, onlineProviders, pricingConfig.currency ?? 'PLN') !== null
+
+  // Dane do przelewu właściwe dla waluty gościa. Waluta obca bez własnego rachunku → przelew niedostępny
+  // (nigdy nie pokazujemy rachunku z innej waluty); gdyby nie została żadna metoda — przelew zostaje,
+  // a w podsumowaniu jest informacja, że dane prześle organizator.
+  const eventBaseCurrency = baseCurrency(rawPricing)
+  const foreignCurrency = guestCurrency !== eventBaseCurrency
+  const guestTransfer = transferDetailsFor(eventConfig?.paymentInfo, guestCurrency, eventBaseCurrency)
+  const guestBankInfo = foreignCurrency
+    ? { ...(guestTransfer ?? {}), operator: eventConfig?.paymentInfo?.operator, foreign: true, pending: !guestTransfer, currency: guestCurrency }
+    : eventConfig?.paymentInfo
 
   // Sposoby płatności, które ten gość faktycznie zobaczy (jak w PaymentMethodScreen).
   const guestPaymentMethodsRaw = (
     event?.paymentMethods && event.paymentMethods.length > 0 ? event.paymentMethods : (['ONLINE', 'BANK_TRANSFER'] as PaymentMethod[])
-  ).filter((m) => (m !== 'LEADER_DEPOSIT' || leaderEligible) && (m !== 'ONLINE' || onlineAvailable))
+  ).filter((m) => (m !== 'LEADER_DEPOSIT' || leaderEligible) && (m !== 'ONLINE' || onlineAvailable) && (m !== 'BANK_TRANSFER' || !foreignCurrency || !!guestTransfer))
   // Event tylko z płatnością online, a ten gość jej nie dostaje → zostaje przelew (żeby dało się zapisać).
   const guestPaymentMethods = guestPaymentMethodsRaw.length > 0 ? guestPaymentMethodsRaw : (['BANK_TRANSFER'] as PaymentMethod[])
   const onlyPaymentMethod: StepperState['paymentMethod'] =
@@ -1256,7 +1284,7 @@ export default function PublicFunnel() {
               onDiscard={handleDiscardDraft}
             />
           )}
-          <LandingScreen event={event} onRegister={handleStartRegister} pricingConfig={pricingConfig} content={eventConfig?.customFields} />
+          <LandingScreen event={event} onRegister={handleStartRegister} pricingConfig={pricingConfig} content={eventConfig?.customFields} currencyNote={multiCurrency} />
         </>
       )}
 
@@ -1267,6 +1295,7 @@ export default function PublicFunnel() {
           showDiscount={showDiscount}
           event={event}
           pricingConfig={pricingConfig}
+          currencyNote={multiCurrency ? t('landing.currency_current', { currency: guestCurrency }) : undefined}
           onChange={patchStepper}
           onBack={handleStepperBack}
           onNext={() => handleStepperNext()}
@@ -1313,7 +1342,7 @@ export default function PublicFunnel() {
           onBack={handleSummaryBack}
           submitting={submitting}
           submitError={submitError}
-          bankInfo={eventConfig?.paymentInfo}
+          bankInfo={guestBankInfo}
         />
       )}
 

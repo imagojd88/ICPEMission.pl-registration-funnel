@@ -60,11 +60,46 @@ export function onlineProviderFor(
   country: unknown,
   language: unknown,
   configured: readonly string[] | null | undefined,
+  currency?: unknown,
 ): OnlineProvider | null {
-  if (!Array.isArray(configured) || !configured.includes('tpay')) return null;
-  const pl = isPolandCountry(country);
-  const polish = pl === null ? isPolishLanguage(language) : pl;
-  return polish ? 'tpay' : null;
+  return onlineProvidersFor(country, language, configured, currency)[0] ?? null;
+}
+
+/**
+ * Waluty, w których dostawca przyjmuje płatności. Tpay — tylko PLN (decyzja właściciela).
+ * PUNKT ZACZEPIENIA dla Stripe: dopisać `'stripe'` do `OnlineProvider`, tutaj
+ * `stripe: ['PLN', 'EUR', 'USD']`, a w `onlineProvidersFor` regułę „kto widzi Stripe”.
+ */
+export const ONLINE_PROVIDER_CURRENCIES: Record<OnlineProvider, readonly string[]> = {
+  tpay: ['PLN'],
+};
+
+/** Czy dostawca obsługuje walutę zgłoszenia (brak waluty = PLN, jak stare zgłoszenia). */
+export function providerSupportsCurrency(provider: OnlineProvider, currency: unknown): boolean {
+  const cur = typeof currency === 'string' && currency.trim() ? currency.trim().toUpperCase() : 'PLN';
+  return (ONLINE_PROVIDER_CURRENCIES[provider] ?? []).includes(cur);
+}
+
+/**
+ * Wszyscy dostawcy płatności online przysługujący zgłaszającemu, w kolejności pierwszeństwa.
+ * `currency` (waluta zgłoszenia): podana → dostawca musi ją obsługiwać; pominięta → bez sprawdzania
+ * waluty (zgodność ze starymi wywołaniami, które sprawdzają PLN osobno).
+ */
+export function onlineProvidersFor(
+  country: unknown,
+  language: unknown,
+  configured: readonly string[] | null | undefined,
+  currency?: unknown,
+): OnlineProvider[] {
+  const out: OnlineProvider[] = [];
+  if (!Array.isArray(configured)) return out;
+  const allows = (p: OnlineProvider) => configured.includes(p) && (currency === undefined || currency === null || providerSupportsCurrency(p, currency));
+  if (allows('tpay')) {
+    const pl = isPolandCountry(country);
+    const polish = pl === null ? isPolishLanguage(language) : pl;
+    if (polish) out.push('tpay');
+  }
+  return out;
 }
 
 /** Kraj zamieszkania z kontaktu zgłoszenia (`country` albo `countryCode`); brak → undefined. */

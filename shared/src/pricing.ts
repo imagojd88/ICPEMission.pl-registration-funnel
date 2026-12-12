@@ -20,6 +20,7 @@
 import type { ParticipantType } from './types';
 import type { PaymentPlan } from './paymentPlan';
 import type { AddonDef } from './addons';
+import type { CurrencyPricingMap } from './currencies';
 
 // Lokalne kopie pomocników dat z `paymentPlan.ts` — bez importu wykonywalnego, żeby `node --test`
 // (uruchamiany na plikach .ts bez bundlera) nie musiał rozwiązywać ścieżek bez rozszerzeń.
@@ -168,6 +169,23 @@ export interface PricingConfig {
    * Brak / pusta lista = event bez dodatków (działa jak dotąd).
    */
   addons?: AddonDef[];
+  /**
+   * Jednostka cen typów zakwaterowania i `overnightMealsFee`: 'night' (domyślnie) = za noc,
+   * 'stay' = za CAŁY POBYT (silnik nie mnoży ich przez liczbę nocy). Ustawiane przez
+   * `pricingFor` dla cennika waluty obcej z `perStay: true`; `nights` zostaje do opisu pobytu.
+   */
+  roomPricePer?: 'night' | 'stay';
+  /**
+   * Stałe cenniki walut obcych (EUR / USD) — same kwoty; patrz `currencies.ts`.
+   * Brak = event jednowalutowy (działa jak dotąd). Do silnika trafia ZAWSZE wynik `pricingFor`.
+   */
+  currencies?: CurrencyPricingMap;
+}
+
+/** Przez ile mnożyć ceny noclegu: liczba nocy albo 1, gdy ceny są podane za cały pobyt. */
+export function stayNights(config: Pick<PricingConfig, 'nights' | 'roomPricePer'> | null | undefined): number {
+  if (!config) return 0;
+  return config.roomPricePer === 'stay' ? ((config.nights ?? 0) > 0 ? 1 : 0) : (config.nights ?? 0);
 }
 
 const TIER_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -220,9 +238,10 @@ export function priceLevels(config: PricingConfig | null | undefined, date: stri
   if (!config || tiers.length === 0) return [];
   const current = activeTier(config, date);
   const fromPrice = (cfg: PricingConfig) => {
-    const perPerson = cfg.rooms.filter((r) => r.priceUnit !== 'room').map((r) => r.perPerson * cfg.nights);
+    const nights = stayNights(cfg);
+    const perPerson = cfg.rooms.filter((r) => r.priceUnit !== 'room').map((r) => r.perPerson * nights);
     const stay = perPerson.length ? Math.min(...perPerson) : 0;
-    return Math.round((stay + cfg.mealsFee + cfg.formationFee + (cfg.overnightMealsFee ?? 0) * cfg.nights) * 100) / 100;
+    return Math.round((stay + cfg.mealsFee + cfg.formationFee + (cfg.overnightMealsFee ?? 0) * nights) * 100) / 100;
   };
   const base: PricingConfig = { ...config, priceTiers: [] };
   const out: PriceLevelInfo[] = [
@@ -407,7 +426,9 @@ export function computePrice(input: PriceInput, config: PricingConfig = DEFAULT_
   }
 
   const lines: PriceLine[] = [];
-  const overnightMeals = (config.overnightMealsFee ?? 0) * config.nights;
+  // Ceny noclegu za noc × noce, albo — w cenniku „za pobyt” (waluta obca) — bez mnożenia.
+  const nights = stayNights(config);
+  const overnightMeals = (config.overnightMealsFee ?? 0) * nights;
 
   for (const booking of input.rooms ?? []) {
     const room = config.rooms.find((r) => r.id === booking.roomId) ?? config.rooms[0];
@@ -419,8 +440,8 @@ export function computePrice(input: PriceInput, config: PricingConfig = DEFAULT_
       const formation = f.formation;
       // Cena za pokój: stała za pokój i noc, dzielona po równo (bez mnożnika wieku).
       const accommodation = perRoom
-        ? (occupants > 0 ? (room.perPerson * config.nights) / occupants : 0)
-        : room.perPerson * config.nights * m;
+        ? (occupants > 0 ? (room.perPerson * nights) / occupants : 0)
+        : room.perPerson * nights * m;
       const meals = Math.max(0, config.mealsFee * f.dayMeals - f.mealsOff) + overnightMeals * m;
       lines.push({
         ...p,

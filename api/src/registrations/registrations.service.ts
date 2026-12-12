@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CourseAccessService } from '../courses/course-access.service';
 import { PricingService } from '../pricing/pricing.service';
@@ -7,7 +7,7 @@ import { buildIcs, googleCalendarUrl } from '../shared';
 import { CreateRegistrationDto } from './dto/create-registration.dto';
 import { v4 as uuid } from 'uuid';
 import { guestInviteConfig, guestInvitePageLink, publicAppUrl } from '../invitations/guest-invite-config';
-import { eventAddons, touchesRoomStock, cleanAddonSelection, validateAddonSelection, addonProblemMessage, addonLines, nextAddonTimes, buildPriceInput, normalizeCountryCode, hasAccommodation, roomLabel, leaderDepositSplit, cleanDonation, buildSchedule, hasPaymentPlan, minDepositPctFor, normalizePaymentPlan, warsawDate, pricingAt, contactCountry, onlineProviderFor, PricingConfig, PriceAdjustment } from '../shared';
+import { pricingFor, registrationCurrency, availableCurrencies, normalizeCurrency, baseCurrency, transferDetailsFor, eventAddons, touchesRoomStock, cleanAddonSelection, validateAddonSelection, addonProblemMessage, addonLines, nextAddonTimes, buildPriceInput, normalizeCountryCode, hasAccommodation, roomLabel, leaderDepositSplit, cleanDonation, buildSchedule, hasPaymentPlan, minDepositPctFor, normalizePaymentPlan, warsawDate, pricingAt, contactCountry, onlineProviderFor, PricingConfig, PriceAdjustment } from '../shared';
 import { configuredOnlineProviders } from '../payments/tpay-config';
 import { netPaidByPayment } from '../payments/refund-ledger';
 import type { MailAccommodation } from '../notifications/notifications.service';
@@ -204,7 +204,12 @@ export class RegistrationsService {
     }
 
     // Pokoje (nocleg) — przy noclegu opcjonalnym osoby bez pokoju płacą formację + wyżywienie.
-    const cfg = (instance.pricingConfig ?? null) as unknown as PricingConfig | null;
+    const rawCfg = (instance.pricingConfig ?? null) as unknown as PricingConfig | null;
+    // Waluta zgłoszenia: wyznacza ją SERWER z kraju zamieszkania zgłaszającego (potem z języka) i tylko
+    // spośród walut, w których event ma komplet cennika. Od tej chwili całe zgłoszenie liczy się z cennika
+    // tej waluty (`cfg`): cena, poziom cen, dodatki, zadatek, harmonogram, maile.
+    const currency = registrationCurrency(rawCfg, dto.contact, dto.locale);
+    const cfg = pricingFor(rawCfg, currency);
 
     // Zaliczka u lidera: tylko gdy event ją włączył i gość wybrał wspólnotę z listy (nie „Inna").
     if (dto.paymentMethod === 'LEADER_DEPOSIT') {
@@ -253,7 +258,7 @@ export class RegistrationsService {
     );
 
     // Cena wiążąca — obliczona server-side na podstawie config eventu (lub DEFAULT_PRICING)
-    const priceResult = await this.pricing.quote(priceInput, dto.instanceId);
+    const priceResult = await this.pricing.quote(priceInput, dto.instanceId, undefined, currency);
 
     const editToken = uuid();
 
@@ -364,8 +369,7 @@ export class RegistrationsService {
       payOnline:
         priceResult.total > 0 &&
         ((instance as { paymentMethods?: string[] }).paymentMethods ?? []).includes('ONLINE') &&
-        String(priceResult.currency || 'PLN').toUpperCase() === 'PLN' &&
-        onlineProviderFor(contactCountry(dto.contact), dto.locale, configuredOnlineProviders()) === 'tpay',
+        onlineProviderFor(contactCountry(dto.contact), dto.locale, configuredOnlineProviders(), priceResult.currency || 'PLN') !== null,
     }).catch(console.error);
 
     // Formacja online: kurs z `grantOn = ANY_ACTIVE` daje dostęp już od zapisu.
@@ -413,6 +417,13 @@ export class RegistrationsService {
     locale?: string;
     /** Pokoje z puli zarezerwowanej dla gości specjalnych (nie zmniejszają puli publicznej). */
     roomsReserved?: boolean;
+    /**
+     * Zmiana WALUTY zgłoszenia (tylko admin): cena jest liczona od nowa z cennika tej waluty.
+     * Wymaga `confirmCurrencyChange: true`; odmowa, gdy zgłoszenie ma zaksięgowane wpłaty w starej walucie.
+     * Brak pola = waluta bez zmian (klienci, którzy jej nie znają, np. Personal OS).
+     */
+    currency?: string;
+    confirmCurrencyChange?: boolean;
   }) {
     const reg = await this.prisma.registration.findUnique({ where: { id }, include: { instance: { select: { pricingConfig: true } } } });
     if (!reg) throw new NotFoundException('Registration not found');
@@ -424,7 +435,29 @@ export class RegistrationsService {
       ? storedOptions((reg as { optionsJson?: unknown }).optionsJson).donation ?? 0
       : cleanDonation(dto.options.donation);
     // Admin może zostawić osoby bez pokoju (np. ktoś zrezygnował z noclegu) — bez blokady.
-    const cfg = ((reg as { instance?: { pricingConfig?: unknown } }).instance?.pricingConfig ?? null) as PricingConfig | null;
+    const rawCfg = ((reg as { instance?: { pricingConfig?: unknown } }).instance?.pricingConfig ?? null) as PricingConfig | null;
+    // Waluta zgłoszenia: zapisana przy rejestracji; zmienia ją wyłącznie admin, świadomie.
+    const oldCurrency = normalizeCurrency(reg.currency) ?? baseCurrency(rawCfg);
+    const wanted = dto.currency === undefined || dto.currency === null || dto.currency === '' ? oldCurrency : normalizeCurrency(dto.currency);
+    if (!wanted) throw new BadRequestException('Nieznana waluta. Dozwolone: PLN, EUR, USD.');
+    if (wanted !== oldCurrency) {
+      if (dto.confirmCurrencyChange !== true) {
+        throw new BadRequestException(`Zmiana waluty zgłoszenia z ${oldCurrency} na ${wanted} wymaga wyraźnego potwierdzenia.`);
+      }
+      if (!availableCurrencies(rawCfg).includes(wanted)) {
+        throw new BadRequestException(`To wydarzenie nie ma kompletnego cennika w walucie ${wanted} — najpierw uzupełnij go w „Edytuj event” ▸ Cennik.`);
+      }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const booked = await (this.prisma as any).payment.count({ where: { registrationId: id, status: { in: ['PAID', 'REFUNDED'] } } });
+      if (booked > 0) {
+        throw new ConflictException(
+          `Nie można zmienić waluty: to zgłoszenie ma już zaksięgowane wpłaty w ${oldCurrency}. ` +
+          `Zwróć albo cofnij te wpłaty w zakładce „Płatności” i spróbuj ponownie, albo anuluj to zgłoszenie i utwórz nowe w walucie ${wanted}.`,
+        );
+      }
+    }
+    const regCurrency = wanted;
+    const cfg = pricingFor(rawCfg, regCurrency);
     // Dodatki z limitem: klient, który ich nie zna (np. Personal OS), nie wysyła pola → zostają bez zmian.
     const addonDefs = eventAddons(cfg);
     const prevOpts = storedOptions((reg as { optionsJson?: unknown }).optionsJson);
@@ -449,7 +482,7 @@ export class RegistrationsService {
       dto.discountCode,
     );
     // Poziom cen z dnia zapisu — edycja zgłoszenia nie przenosi go na droższy próg.
-    const priceResult = await this.pricing.quote(priceInput, reg.instanceId, reg.createdAt);
+    const priceResult = await this.pricing.quote(priceInput, reg.instanceId, reg.createdAt, regCurrency);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const ops = (p: any) => [
@@ -539,8 +572,10 @@ export class RegistrationsService {
   async getByManageToken(token: string) {
     const reg = await this.loadByToken(token);
     const inst = reg.instance;
-    const cfg = (inst.pricingConfig ?? null) as unknown as PricingConfig | null;
-    const page = inst.series?.page as { slug?: string; locales?: unknown; theme?: unknown } | null | undefined;
+    const rawCfg = (inst.pricingConfig ?? null) as unknown as PricingConfig | null;
+    // Cennik w WALUCIE ZGŁOSZENIA — strona gościa liczy i pokazuje wszystko w niej.
+    const cfg = pricingFor(rawCfg, reg.currency);
+    const page = inst.series?.page as { slug?: string; locales?: unknown; theme?: unknown; paymentInfo?: unknown } | null | undefined;
     const c = (reg.contact ?? {}) as { firstName?: string; lastName?: string; email?: string };
     const n = reg.participants.length;
     const rooms = normalizeRooms((reg.roomsJson ?? []) as RoomsInput, n, null);
@@ -571,6 +606,13 @@ export class RegistrationsService {
       },
       // Cennik z poziomem cen z dnia zapisu (strona gościa liczy zmianę noclegu po tych samych cenach).
       pricing: pricingAt(cfg, warsawDate(reg.createdAt)),
+      // Dane do przelewu właściwe dla waluty zgłoszenia. Waluta obca bez własnego rachunku → null
+      // (strona pokazuje „dane prześle organizator”); waluta bazowa bez rachunku → pole pominięte (jak dotąd).
+      ...(() => {
+        const foreign = (normalizeCurrency(reg.currency) ?? baseCurrency(rawCfg)) !== baseCurrency(rawCfg);
+        const details = transferDetailsFor(page?.paymentInfo, reg.currency, baseCurrency(rawCfg));
+        return details || foreign ? { transfer: details, transferForeign: foreign } : {};
+      })(),
       // Wolne pokoje dla TEGO zgłoszenia (jego własne pokoje wracają do puli).
       // Gość specjalny (pokoje z rezerwy) — bez ograniczeń puli publicznej.
       roomAvailability: (reg as { roomsReserved?: boolean }).roomsReserved
@@ -585,7 +627,7 @@ export class RegistrationsService {
   async updateAccommodationByToken(token: string, dto: { rooms: RoomsInput }) {
     const reg = await this.loadByToken(token);
     const inst = reg.instance;
-    const cfg = (inst.pricingConfig ?? null) as unknown as PricingConfig | null;
+    const cfg = pricingFor((inst.pricingConfig ?? null) as unknown as PricingConfig | null, reg.currency);
     const lock = this.accommodationLock(reg, inst, cfg);
     if (lock) throw new ForbiddenException(`Nocleg nie może być teraz zmieniony (${lock}). Skontaktuj się z organizatorem.`);
 
@@ -605,6 +647,7 @@ export class RegistrationsService {
       buildPriceInput(people, rooms, storedOptions(reg.optionsJson), reg.discountCode ?? undefined),
       reg.instanceId,
       reg.createdAt, // poziom cen z dnia zapisu
+      reg.currency, // cennik waluty zgłoszenia
     );
     const before = normalizeRooms((reg.roomsJson ?? []) as RoomsInput, n, null);
     const oldTotal = parseFloat(reg.totalPrice.toString());

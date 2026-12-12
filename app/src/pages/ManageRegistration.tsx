@@ -309,6 +309,36 @@ export default function ManageRegistration() {
         {!cfg.free && reg.paymentMethod === 'BANK_TRANSFER' && reg.status !== 'CONFIRMED' && (
           <p className="text-xs" style={{ color: 'var(--muted)' }}>{t('manage.transfer_note')}</p>
         )}
+        {/* Dane do przelewu w WALUCIE ZGŁOSZENIA (osobny rachunek EUR / USD); brak rachunku → informacja */}
+        {!cfg.free && reg.paymentMethod === 'BANK_TRANSFER' && reg.status !== 'CONFIRMED' && reg.status !== 'CANCELLED' && reg.transfer !== undefined && (
+          <div className="rounded-[15px] p-4 flex flex-col gap-2" style={{ border: '1px solid var(--border)', background: 'var(--surface)' }}>
+            <h3 className="text-sm font-semibold" style={{ color: 'var(--ink)' }}>{t('summary.transfer_title')} ({currency})</h3>
+            {reg.transfer ? (
+              ([
+                ['summary.recipient', reg.transfer.recipient, false],
+                ['summary.account', reg.transfer.account, true],
+                // SWIFT / bank / adres: w wersjach obcojęzycznych albo gdy zgłoszenie jest w walucie obcej
+                ...(!lng.startsWith('pl') || reg.transferForeign
+                  ? ([
+                      ['summary.swift', reg.transfer.swift, true],
+                      ['summary.bank', reg.transfer.bankName, false],
+                      ['summary.bank_address', reg.transfer.bankAddress, false],
+                    ] as Array<[string, string | undefined, boolean]>)
+                  : []),
+                ['summary.ref_title', reg.id, true],
+              ] as Array<[string, string | undefined, boolean]>)
+                .filter(([, v]) => !!v?.trim())
+                .map(([key, v, mono]) => (
+                  <div key={key} className="flex flex-col gap-0.5 min-w-0">
+                    <span className="text-xs" style={{ color: 'var(--muted)' }}>{t(key)}</span>
+                    <span className={`text-sm font-medium break-all${mono ? ' font-mono' : ''}`} style={{ color: 'var(--ink)' }}>{v}</span>
+                  </div>
+                ))
+            ) : (
+              <p className="text-sm" style={{ color: 'var(--ink)' }}>{t('summary.transfer_pending', { currency })}</p>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )

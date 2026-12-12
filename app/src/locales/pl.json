@@ -37,6 +37,8 @@
     "level_until": "do {{date}}",
     "level_from": "od {{date}}",
     "level_price": "od {{price}} / os.",
+    "currency_note": "Waluta zależy od kraju zamieszkania: Polska — PLN, pozostała Europa — EUR, inne kraje — USD. Ostateczne ceny zobaczysz po wybraniu kraju w formularzu.",
+    "currency_current": "Ceny w walucie {{currency}} — wg kraju zamieszkania.",
     "levels_note": "Obowiązuje cena z dnia zapisu. Podana kwota obejmuje noclegi i pełne wyżywienie."
   },
   "invite": {
@@ -241,6 +243,9 @@
     "err_sold_out_one": "Brak wolnych pokoi typu „{{name}}” — wybierz inny typ.",
     "err_sold_out": "Brak wolnych pokoi typu „{{name}}” — wybierz inny typ lub usuń pokój.",
     "per_room_night": "/ pokój / noc",
+    "per_person_stay": "/ os / pobyt",
+    "per_room_stay": "/ pokój / pobyt",
+    "per_stay": "/ pobyt",
     "dialog_title": "Sprawdź nocleg",
     "dialog_missing": "Nie wybrałeś/aś pokoju lub nie przypisałeś/aś nikogo do wybranego pokoju.",
     "dialog_missing_hint": "Wybierz pokój i zaznacz osoby, które będą w nim spać — albo zaznacz „Nie potrzebuję noclegu”.",
@@ -305,6 +310,7 @@
     "pay_now": "Zapłać teraz · {{amount}}",
     "payment_secure": "🔒 Płatność obsługuje Tpay · BLIK / szybki przelew",
     "transfer_title": "Dane do przelewu",
+    "transfer_pending": "Dane do przelewu w walucie {{currency}} prześle organizator w osobnej wiadomości e-mail.",
     "recipient": "Odbiorca",
     "account": "Nr konta",
     "ref_title": "Tytuł przelewu",

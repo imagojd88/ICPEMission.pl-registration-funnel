@@ -39,6 +39,7 @@ export interface Contact {
   /**
    * Kraj zamieszkania zgłaszającego — kod ISO 3166-1 alpha-2 wielkimi literami (np. „PL”).
    * Decyduje o dostępności płatności online (Tpay tylko dla Polski); brak → decyduje język zgłoszenia.
+   * Decyduje też o WALUCIE zgłoszenia (Polska → PLN, Europa → EUR, reszta świata → USD) — `currencies.ts`.
    */
   countryCode?: string;
 }
@@ -78,8 +79,11 @@ export interface EventInstanceDto {
   status: InstanceStatus;
   registeredCount: number;
   confirmedCount: number;
+  /** wpłaty w walucie bazowej eventu (`currency`); inne waluty — w `revenueByCurrency` */
   revenue: number;
   currency: string;
+  /** wpłaty per waluta (tylko waluty z wpłatami), np. { PLN: 12000, EUR: 840 } — bez sumowania walut */
+  revenueByCurrency?: Record<string, number>;
   paymentMethods: PaymentMethod[];
   slug: string;
   /** Ukryty event: działa pod bezpośrednim linkiem /r/<slug>, ale nie ma go na publicznych listach. */
@@ -169,7 +173,10 @@ export interface CreateRegistrationDto {
 export interface AdminSummaryDto {
   openInstances: number;
   registrationsToday: number;
+  /** kwoty zgłoszeń potwierdzonych w PLN; inne waluty — w `revenueByCurrency` */
   revenue: number;
   currency: string;
+  /** kwoty zgłoszeń potwierdzonych per waluta, np. { PLN: 52000, EUR: 2800, USD: 630 } */
+  revenueByCurrency?: Record<string, number>;
   occupancyPct: number;
 }

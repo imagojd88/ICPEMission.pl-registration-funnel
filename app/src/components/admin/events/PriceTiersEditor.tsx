@@ -89,6 +89,8 @@ interface Props {
   baseFormation: string
   /** liczba nocy i waluta do podglądu ceny osoby */
   nights: number
+  /** symbol waluty bazowej eventu (domyślnie „zł”) */
+  currencyLabel?: string
 }
 
 /**
@@ -96,7 +98,8 @@ interface Props {
  * to pierwszy poziom; każdy kolejny obowiązuje od wskazanego dnia i nadpisuje tylko wypełnione pola.
  * Zgłoszenie zachowuje cenę z dnia zapisu.
  */
-export default function PriceTiersEditor({ baseName, onBaseName, rows, onChange, rooms, baseMeals, baseFormation, nights }: Props) {
+export default function PriceTiersEditor({ baseName, onBaseName, rows, onChange, rooms, baseMeals, baseFormation, nights, currencyLabel = 'zł' }: Props) {
+  const cur = currencyLabel
   const inputCls = 'rounded-[10px] border px-3 py-2 text-sm'
   const inputStyle = { borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--ink)' }
   const set = (id: string, patch: Partial<PriceTierRow>) => onChange(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)))
@@ -106,7 +109,7 @@ export default function PriceTiersEditor({ baseName, onBaseName, rows, onChange,
     const price = num(r?.roomPrices[room.key] ?? '') ?? num(room.basePrice) ?? 0
     const meals = num(r?.mealsFee ?? '') ?? num(baseMeals) ?? 0
     const formation = num(r?.formationFee ?? '') ?? num(baseFormation) ?? 0
-    return room.unit === 'room' ? `${price * nights} zł za pokój + ${meals + formation} zł / os.` : `${price * nights + meals + formation} zł / os.`
+    return room.unit === 'room' ? `${price * nights} ${cur} za pokój + ${meals + formation} ${cur} / os.` : `${price * nights + meals + formation} ${cur} / os.`
   }
 
   return (
@@ -135,10 +138,10 @@ export default function PriceTiersEditor({ baseName, onBaseName, rows, onChange,
           <div className="flex items-center gap-2 flex-wrap text-sm" style={{ color: 'var(--ink)' }}>
             <span style={{ minWidth: 190 }}>Wyżywienie (cały pobyt)</span>
             <input value={r.mealsFee} onChange={(e) => set(r.id, { mealsFee: e.target.value.replace(/[^\d.,]/g, '') })} inputMode="decimal" placeholder={baseMeals || '0'} className={inputCls} style={{ ...inputStyle, width: 100 }} aria-label="Wyżywienie w tym poziomie" />
-            <span style={{ color: 'var(--muted)' }}>zł</span>
+            <span style={{ color: 'var(--muted)' }}>{cur}</span>
             <span className="ml-3">Opłata formacyjna</span>
             <input value={r.formationFee} onChange={(e) => set(r.id, { formationFee: e.target.value.replace(/[^\d.,]/g, '') })} inputMode="decimal" placeholder={baseFormation || '0'} className={inputCls} style={{ ...inputStyle, width: 100 }} aria-label="Opłata formacyjna w tym poziomie" />
-            <span style={{ color: 'var(--muted)' }}>zł</span>
+            <span style={{ color: 'var(--muted)' }}>{cur}</span>
           </div>
           {rooms.map((room) => (
             <div key={room.key} className="flex items-center gap-2 flex-wrap text-sm" style={{ color: 'var(--ink)' }}>
@@ -152,7 +155,7 @@ export default function PriceTiersEditor({ baseName, onBaseName, rows, onChange,
                 style={{ ...inputStyle, width: 100 }}
                 aria-label={`Cena w tym poziomie: ${room.name}`}
               />
-              <span style={{ color: 'var(--muted)' }}>{room.unit === 'room' ? 'zł za pokój / noc' : 'zł za osobę / noc'}</span>
+              <span style={{ color: 'var(--muted)' }}>{room.unit === 'room' ? `${cur} za pokój / noc` : `${cur} za osobę / noc`}</span>
               <span className="text-xs" style={{ color: 'var(--faint)' }}>= {total(r, room)}</span>
             </div>
           ))}

@@ -37,6 +37,7 @@ type RegRow = {
   contact: unknown;
   createdAt: Date;
   totalPrice: unknown;
+  currency?: string | null;
   paymentMethod: string | null;
   roomsJson: unknown;
   roomsReserved: boolean;
@@ -78,7 +79,7 @@ export class DashboardService {
         where: { instanceId },
         orderBy: { createdAt: 'desc' },
         select: {
-          id: true, status: true, locale: true, contact: true, createdAt: true, totalPrice: true, paymentMethod: true,
+          id: true, status: true, locale: true, contact: true, createdAt: true, totalPrice: true, currency: true, paymentMethod: true,
           roomsJson: true, roomsReserved: true, roomLabel: true, optionsJson: true, dietaryNotes: true,
           participants: { select: { type: true, firstName: true, lastName: true, age: true, dietary: true } },
           _count: { select: { assignments: true } },
@@ -145,21 +146,24 @@ export class DashboardService {
     // ── Pieniądze: wpłaty wg operatora (netto po zwrotach) ───────────────
     const payRows = (await this.db.payment.findMany({
       where: { status: 'PAID', registration: { instanceId } },
-      select: { id: true, amount: true, provider: true, method: true, raw: true },
-    })) as Array<{ id: string; amount: unknown; provider: string; method: string; raw: unknown }>;
+      select: { id: true, amount: true, currency: true, provider: true, method: true, raw: true },
+    })) as Array<{ id: string; amount: unknown; currency?: string | null; provider: string; method: string; raw: unknown }>;
     const net = await netPaidByPayment(this.db, payRows);
     const byProv = new Map<string, { amount: number; count: number }>();
     let testPayments = 0;
     for (const p of payRows) {
       const isTest = !!(p.raw as { testMode?: boolean } | null)?.testMode || p.provider === 'mock';
       if (isTest) testPayments += 1;
-      const key = isTest ? 'test' : p.provider;
+      // Wielowalutowość: wpłaty w różnych walutach nigdy nie trafiają do jednej sumy (klucz = operator + waluta).
+      const key = `${isTest ? 'test' : p.provider}|${String(p.currency || currency).toUpperCase()}`;
       const cur = byProv.get(key) ?? { amount: 0, count: 0 };
       cur.amount = round2(cur.amount + (net.get(p.id) ?? num(p.amount)));
       cur.count += 1;
       byProv.set(key, cur);
     }
-    const byProvider = [...byProv.entries()].map(([provider, v]) => ({ provider, ...v })).sort((a, b) => b.amount - a.amount);
+    const byProvider = [...byProv.entries()]
+      .map(([key, v]) => ({ provider: key.split('|')[0], currency: key.split('|')[1], ...v }))
+      .sort((a, b) => (a.currency === b.currency ? b.amount - a.amount : a.currency === currency ? -1 : b.currency === currency ? 1 : a.currency.localeCompare(b.currency)));
     // Zgłoszenia czekające na przelew > 7 dni bez żadnej wpłaty.
     const paidRegIds = new Set(
       ((await this.db.payment.findMany({ where: { status: 'PAID', registration: { instanceId } }, select: { registrationId: true } })) as Array<{ registrationId: string }>)
@@ -254,6 +258,7 @@ export class DashboardService {
       name: nameOf(r.contact) || '—',
       people: peopleOf(r),
       total: round2(num(r.totalPrice)),
+      currency: String(r.currency || currency),
       paid: paid.get(r.id)?.paid ?? 0,
       status: r.status,
       paymentMethod: r.paymentMethod,
@@ -275,9 +280,11 @@ export class DashboardService {
     const daysToEvent = daysBetween(today, warsawDate(inst.startsAt));
     const registrationOpen = inst.status === 'OPEN' && today >= opensOn && today <= closesOn;
     const alerts: DashboardAlert[] = buildAlerts({
-      overdueCount: finance.overdueCount,
+      // Zaległości ze WSZYSTKICH walut: liczba zgłoszeń łącznie, kwoty osobno per waluta.
+      overdueCount: finance.byCurrency.reduce((s2, g) => s2 + g.overdueCount, 0),
       overdueAmount: finance.overdue,
       currency,
+      overdueByCurrency: finance.byCurrency.filter((g) => g.overdue > 0).map((g) => ({ currency: g.currency, amount: g.overdue })),
       staleAwaitingTransfer,
       unassignedRooms: needRoom - assigned,
       daysToEvent,

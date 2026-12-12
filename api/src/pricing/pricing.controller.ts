@@ -29,6 +29,9 @@ class PriceQuoteDto implements PriceInput {
   @IsOptional() @ValidateNested() @Type(() => PriceOptionsDto) options?: PriceOptionsDto;
   @IsOptional() @IsString() discountCode?: string;
   @IsOptional() @IsString() instanceId?: string;
+  /** kraj zamieszkania zgłaszającego (ISO alpha-2) i język — z nich SERWER wyznacza walutę cennika */
+  @IsOptional() @IsString() countryCode?: string;
+  @IsOptional() @IsString() locale?: string;
 }
 
 @ApiTags('pricing')
@@ -37,9 +40,9 @@ export class PricingController {
   constructor(private readonly pricing: PricingService) {}
 
   @Post('quote')
-  @ApiOperation({ summary: 'Price preview (non-binding). Body: { instanceId?, rooms, options?, discountCode? }' })
+  @ApiOperation({ summary: 'Price preview (non-binding). Body: { instanceId?, rooms, options?, discountCode?, countryCode?, locale? } — currency is chosen by the server' })
   quote(@Body() dto: PriceQuoteDto) {
-    const { instanceId, ...input } = dto;
-    return this.pricing.quote(input, instanceId);
+    const { instanceId, countryCode, locale, ...input } = dto;
+    return this.pricing.publicQuote(input, instanceId, { countryCode, locale });
   }
 }

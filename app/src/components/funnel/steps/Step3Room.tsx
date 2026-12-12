@@ -30,6 +30,8 @@ export default function Step3Room({ rooms, participants, pricingConfig, onChange
   const money = (n: number) => formatMoney(n, pricingConfig.currency, i18n.language)
 
   const roomTypes = pricingConfig.rooms
+  // Cennik waluty obcej może podawać ceny zakwaterowania za cały pobyt (nie za noc).
+  const perStay = pricingConfig.roomPricePer === 'stay'
   // Nocleg opcjonalny: wybór pokoju nie jest wymagany (checkbox „Nie potrzebuję noclegu").
   const optional = isAccommodationOptional(pricingConfig)
 
@@ -241,7 +243,7 @@ export default function Step3Room({ rooms, participants, pricingConfig, onChange
                   const soldOut = left !== null && left <= 0
                   return (
                   <option key={rt.id} value={rt.id} disabled={soldOut && rt.id !== room.roomId}>
-                    {roomLabel(rt.name, i18n.language)} — {money(rt.perPerson)} {rt.priceUnit === 'room' ? t('room.per_room_night') : t('room.per_person_night')} · {t('room.max_n', { n: rt.cap })}
+                    {roomLabel(rt.name, i18n.language)} — {money(rt.perPerson)} {perStay ? (rt.priceUnit === 'room' ? t('room.per_room_stay') : t('room.per_person_stay')) : rt.priceUnit === 'room' ? t('room.per_room_night') : t('room.per_person_night')} · {t('room.max_n', { n: rt.cap })}
                     {left === null ? '' : soldOut ? ` · ${t('room.sold_out')}` : left <= 5 ? ` · ${t('room.left', { count: left })}` : ''}
                   </option>
                   )
@@ -260,7 +262,9 @@ export default function Step3Room({ rooms, participants, pricingConfig, onChange
                   {money(selectedType.perPerson)}
                   <span className="text-xs font-sans font-normal" style={{ color: 'var(--muted)' }}>
                     {' '}
-                    {selectedType.priceUnit === 'room'
+                    {perStay
+                      ? selectedType.priceUnit === 'room' ? t('room.per_room_stay') : selectedType.model === 'noc' ? t('room.per_stay') : t('room.per_person_stay')
+                      : selectedType.priceUnit === 'room'
                       ? t('room.per_room_night')
                       : selectedType.model === 'noc'
                         ? t('room.per_night')

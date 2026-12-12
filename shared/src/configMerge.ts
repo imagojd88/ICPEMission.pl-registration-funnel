@@ -17,10 +17,11 @@
  * Poziom formularza konfiguracji eventu.
  *  1 — do 25.11.2026 (bez znacznika; karty sprzed tej zmiany nie wysyłają nic)
  *  2 — 26.11.2026: scalanie z oryginałem, dodatki z limitem, historia konfiguracji
+ *  3 — 12.12.2026: cenniki walut (`currencies` EUR / USD), dane do przelewu per waluta
  */
-export const PANEL_CONFIG_LEVEL = 2;
+export const PANEL_CONFIG_LEVEL = 3;
 /** Najniższy poziom panelu, z którego API przyjmuje zapis konfiguracji eventu. */
-export const MIN_PANEL_CONFIG_LEVEL = 2;
+export const MIN_PANEL_CONFIG_LEVEL = 3;
 
 export interface ManagedPricingKeys {
   top: string[];
@@ -29,29 +30,43 @@ export interface ManagedPricingKeys {
   tier: string[];
   addon: string[];
   options: string[];
+  /** pola cennika jednej waluty obcej (`currencies.EUR` / `.USD`) */
+  currency?: string[];
+  /** pola kwot jednego poziomu cen w walucie obcej (`currencies.X.tiers[id]`) */
+  currencyTier?: string[];
+  /** kody walut, którymi formularz zarządza (waluta spoza listy zostaje z oryginału) */
+  currencyCodes?: string[];
 }
 
-/** Pola cennika obsługiwane przez formularz „Edytuj event” (poziom 2). */
+/** Pola cennika obsługiwane przez formularz „Edytuj event” (poziom 3). */
 export const EDIT_FORM_MANAGED: ManagedPricingKeys = {
   top: [
     'free', 'currency', 'leaderDepositPct', 'formationFee', 'mealsFee', 'nights', 'accommodationOptional',
     'overnightMealsFee', 'childBrackets', 'rooms', 'options', 'discountCodes', 'donationEnabled',
-    'paymentPlan', 'priceTiers', 'baseTierName', 'addons',
+    'paymentPlan', 'priceTiers', 'baseTierName', 'addons', 'currencies',
   ],
   room: ['id', 'name', 'cap', 'perPerson', 'priceUnit', 'model', 'tag', 'stock', 'reserved', 'depositPct'],
   bracket: ['ltAge', 'multiplier', 'eventMultiplier', 'mealsMultiplier', 'mealsDiscountAmount'],
   tier: ['id', 'name', 'from', 'mealsFee', 'formationFee', 'rooms'],
   addon: ['id', 'name', 'desc', 'limit', 'maxPerRegistration', 'price', 'childUnderAge'],
   options: ['transport', 'bedding'],
+  currency: ['perStay', 'formationFee', 'mealsFee', 'overnightMealsFee', 'options', 'rooms', 'bracketMealsDiscounts', 'addons', 'tiers'],
+  currencyTier: ['mealsFee', 'formationFee', 'overnightMealsFee', 'rooms'],
+  currencyCodes: ['PLN', 'EUR', 'USD'],
 };
 
+/** Pola danych do przelewu na stronie eventu obsługiwane przez „Edytuj event” (poziom 3). */
+export const PAYMENT_INFO_MANAGED = ['recipient', 'account', 'swift', 'bankName', 'bankAddress', 'operator', 'byCurrency'];
+/** Pola jednego zestawu danych do przelewu w walucie obcej (`paymentInfo.byCurrency.EUR`). */
+export const TRANSFER_MANAGED = ['recipient', 'account', 'swift', 'bankName', 'bankAddress'];
+
 /**
- * Kreator w trybie edycji: poziomy cen, nazwa pierwszego poziomu i dodatki tylko przenosi
+ * Kreator w trybie edycji: poziomy cen, nazwa pierwszego poziomu, dodatki i cenniki walut tylko przenosi
  * (nie edytuje ich), więc nie wolno mu ich usuwać — zostają z oryginału.
  */
 export const WIZARD_MANAGED: ManagedPricingKeys = {
   ...EDIT_FORM_MANAGED,
-  top: EDIT_FORM_MANAGED.top.filter((k) => !['priceTiers', 'baseTierName', 'addons'].includes(k)),
+  top: EDIT_FORM_MANAGED.top.filter((k) => !['priceTiers', 'baseTierName', 'addons', 'currencies'].includes(k)),
 };
 
 type Obj = Record<string, unknown>;
@@ -100,7 +115,35 @@ export function mergePricingConfig<T extends object>(original: unknown, built: T
   if ('priceTiers' in b) out.priceTiers = overlayList(o.priceTiers, b.priceTiers, id, managed.tier);
   if ('addons' in b) out.addons = overlayList(o.addons, b.addons, id, managed.addon);
   if (isObj(b.options)) out.options = overlay(o.options, b.options, managed.options);
+  if ('currencies' in b) out.currencies = mergeCurrencies(o.currencies, b.currencies, managed);
   return out as unknown as T;
+}
+
+/**
+ * Cenniki walut: waluta usunięta w formularzu znika, waluta spoza `currencyCodes` zostaje z oryginału.
+ * W walucie: nieznane klucze zostają; mapy kwot (`rooms`, `addons`, `bracketMealsDiscounts`) brane
+ * wyłącznie z formularza (klucz = `id` pokoju / dodatku — usunięty pokój znika razem z ceną);
+ * `tiers` scalane po `id` poziomu (nieznane klucze poziomu zostają), `options` — jak w cenniku bazowym.
+ */
+function mergeCurrencies(original: unknown, built: unknown, managed: ManagedPricingKeys): unknown {
+  if (!isObj(built)) return built;
+  const o = isObj(original) ? original : {};
+  const codes = managed.currencyCodes ?? ['PLN', 'EUR', 'USD'];
+  const out = overlay(o, {}, codes);
+  for (const [code, cp] of Object.entries(built)) {
+    if (!isObj(cp)) { out[code] = cp; continue; }
+    const oc = isObj(o[code]) ? (o[code] as Obj) : {};
+    const merged = overlay(oc, cp, managed.currency ?? []);
+    if (isObj(cp.options)) merged.options = overlay(oc.options, cp.options, managed.options);
+    if (isObj(cp.tiers)) {
+      const ot = isObj(oc.tiers) ? oc.tiers : {};
+      const tiers: Obj = {};
+      for (const [tid, t] of Object.entries(cp.tiers)) tiers[tid] = isObj(t) ? overlay(ot[tid], t, managed.currencyTier ?? []) : t;
+      merged.tiers = tiers;
+    }
+    out[code] = merged;
+  }
+  return out;
 }
 
 // ── Reguła serwera ─────────────────────────────────────────────────────────────────────────
@@ -168,6 +211,7 @@ export function pricingSnapshotSummary(pc: unknown): string {
     `harmonogram: ${isObj(pc.paymentPlan) ? 'tak' : 'nie'}`,
     `dodatki: ${n(pc.addons)}`,
     `kody: ${isObj(pc.discountCodes) ? Object.keys(pc.discountCodes).length : 0}`,
+    ...(isObj(pc.currencies) && Object.keys(pc.currencies).length ? [`cenniki walut: ${Object.keys(pc.currencies).join(', ')}`] : []),
   ];
   return parts.join(' · ');
 }

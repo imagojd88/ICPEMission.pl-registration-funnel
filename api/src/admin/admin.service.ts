@@ -15,7 +15,7 @@ import {
 } from './personal-os.mapper';
 import { netPaidByPayment } from '../payments/refund-ledger';
 
-interface RegRow { totalPrice: { toString(): string } }
+interface RegRow { totalPrice: { toString(): string }; currency?: string | null }
 interface CapRow { capacity: number | null; _count: { registrations: number } }
 
 @Injectable()
@@ -34,7 +34,7 @@ export class AdminService {
       }),
       this.prisma.registration.findMany({
         where: { status: 'CONFIRMED' },
-        select: { totalPrice: true, instanceId: true },
+        select: { totalPrice: true, instanceId: true, currency: true },
       }),
       this.prisma.eventInstance.findMany({
         where: { status: 'OPEN' },
@@ -42,10 +42,14 @@ export class AdminService {
       }),
     ]);
 
-    const revenue = (confirmedRegs as RegRow[]).reduce(
-      (sum: number, r: RegRow) => sum + parseFloat(r.totalPrice.toString()),
-      0,
-    );
+    // Wielowalutowość: kwoty zgłoszeń potwierdzonych liczone OSOBNO per waluta. `revenue` = tylko PLN
+    // (jak dotąd dla eventów jednowalutowych); pozostałe waluty w `revenueByCurrency`.
+    const revenueByCurrency: Record<string, number> = {};
+    for (const r of confirmedRegs as RegRow[]) {
+      const cur = String(r.currency || 'PLN').toUpperCase();
+      revenueByCurrency[cur] = Math.round(((revenueByCurrency[cur] ?? 0) + parseFloat(r.totalPrice.toString())) * 100) / 100;
+    }
+    const revenue = revenueByCurrency.PLN ?? 0;
 
     let occupancyPct = 0;
     const withCapacity = (capacityData as CapRow[]).filter((i) => i.capacity !== null);
@@ -60,6 +64,7 @@ export class AdminService {
       registrationsToday: todayRegistrations,
       revenue,
       currency: 'PLN',
+      revenueByCurrency,
       occupancyPct,
     };
   }

@@ -127,3 +127,15 @@ test('buildAlerts: tempo poniżej celu tylko przy otwartych zapisach', () => {
   assert.match(buildAlerts({ ...base, pace })[0].text, /12,5 os\.\/dzień/);
   assert.equal(buildAlerts({ ...base, pace, registrationOpen: false }).length, 0);
 });
+
+test('alarm zaległości w evencie wielowalutowym: kwoty osobno per waluta, bez sumowania', () => {
+  const alerts = buildAlerts({
+    overdueCount: 3, overdueAmount: 1200, currency: 'PLN',
+    overdueByCurrency: [{ currency: 'PLN', amount: 1200 }, { currency: 'EUR', amount: 280 }],
+    staleAwaitingTransfer: 0, unassignedRooms: 0, daysToEvent: 100, waitlistRegistrations: 0, abandonedLeads: 0,
+    soldOut: [], almostSoldOut: [], overCapacity: 0, pace: null, registrationOpen: true,
+  });
+  const o = alerts.find((a) => a.code === 'overdue');
+  assert.ok(o);
+  assert.match(o!.text, /1\s?200 zł \+ 280 EUR/);
+});

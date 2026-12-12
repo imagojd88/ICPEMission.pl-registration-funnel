@@ -158,6 +158,11 @@ export interface AlertInput {
   overdueCount: number;
   overdueAmount: number;
   currency: string;
+  /**
+   * Zaległości per waluta (event wielowalutowy). Podane → `overdueCount` ma być sumą zgłoszeń
+   * ze wszystkich walut, a kwoty są wypisywane osobno (nigdy nie sumujemy różnych walut).
+   */
+  overdueByCurrency?: Array<{ currency: string; amount: number }>;
   /** zgłoszenia oczekujące na przelew bez żadnej wpłaty dłużej niż 7 dni */
   staleAwaitingTransfer: number;
   /** zgłoszenia z wybranym noclegiem bez przydzielonego pokoju (gdy do eventu ≤ 30 dni) */
@@ -199,7 +204,11 @@ export function buildAlerts(a: AlertInput): DashboardAlert[] {
   }
   if (a.overdueCount > 0) {
     out.push({ level: 'error', code: 'overdue', count: a.overdueCount, screen: 'payments',
-      text: `${a.overdueCount} ${plural(a.overdueCount, 'zgłoszenie ma', 'zgłoszenia mają', 'zgłoszeń ma')} zaległą wpłatę (razem ${money(a.overdueAmount, a.currency)})` });
+      text: `${a.overdueCount} ${plural(a.overdueCount, 'zgłoszenie ma', 'zgłoszenia mają', 'zgłoszeń ma')} zaległą wpłatę (razem ${
+        a.overdueByCurrency && a.overdueByCurrency.length
+          ? a.overdueByCurrency.map((o) => money(o.amount, o.currency)).join(' + ')
+          : money(a.overdueAmount, a.currency)
+      })` });
   }
   if (a.soldOut.length) {
     out.push({ level: 'warn', code: 'sold_out', count: a.soldOut.length, screen: 'events',

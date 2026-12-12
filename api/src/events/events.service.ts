@@ -3,7 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { instanceRoomStock } from '../registrations/room-stock';
 import { instanceAddonUsage } from '../registrations/addon-stock';
 import type { PricingConfig } from '../shared';
-import { hasDiscountCodes, eventAddons, addonAvailability, evaluateConfigWrite, readConfigWriteMeta, pricingSnapshotSummary, type ConfigWriteMeta } from '../shared';
+import { baseCurrency, availableCurrencies, hasDiscountCodes, eventAddons, addonAvailability, evaluateConfigWrite, readConfigWriteMeta, pricingSnapshotSummary, type ConfigWriteMeta } from '../shared';
 import {
   toLocalized,
   localizedName,
@@ -90,7 +90,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       where: { instanceId },
       select: {
         status: true,
-        payments: { where: { status: 'PAID' }, select: { id: true, amount: true, provider: true } },
+        payments: { where: { status: 'PAID' }, select: { id: true, amount: true, provider: true, currency: true } },
       },
     });
     // Przychód netto: zwroty częściowe wpłat online pomniejszają sumę (wpłaty zwrócone w całości mają status REFUNDED).
@@ -100,12 +100,15 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     );
     const registeredCount = regs.length;
     const confirmedCount = regs.filter((r: { status: string }) => r.status === 'CONFIRMED').length;
-    const revenue = regs.reduce(
-      (s: number, r: { payments: Array<{ id: string; amount: unknown }> }) =>
-        s + r.payments.reduce((ps: number, p: { id: string; amount: unknown }) => ps + (net.get(p.id) ?? num(p.amount as number)), 0),
-      0,
-    );
-    return { registeredCount, confirmedCount, revenue };
+    // Wielowalutowość: wpłaty liczone OSOBNO per waluta (bez sumowania różnych walut i bez kursów).
+    const revenueByCurrency: Record<string, number> = {};
+    for (const r of regs as Array<{ payments: Array<{ id: string; amount: unknown; currency?: string | null }> }>) {
+      for (const p of r.payments) {
+        const cur = String(p.currency || 'PLN').toUpperCase();
+        revenueByCurrency[cur] = Math.round(((revenueByCurrency[cur] ?? 0) + (net.get(p.id) ?? num(p.amount as number))) * 100) / 100;
+      }
+    }
+    return { registeredCount, confirmedCount, revenueByCurrency };
   }
 
   /** Kształt instancji wg kontraktu Personal OS (lista). */
@@ -114,6 +117,8 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     location: string | null; status: string; capacity: number | null; unlisted?: boolean;
   }) {
     const agg = await this.instanceAggregates(inst.id);
+    // Waluta bazowa eventu (zwykle PLN). `revenue` = wpłaty w TEJ walucie; pozostałe waluty w `revenueByCurrency`.
+    const base = baseCurrency((inst as { pricingConfig?: unknown }).pricingConfig as PricingConfig | null | undefined);
     // typ eventu + slug strony (z serii po seriesId) — potrzebne dla listy (kategoria)
     // i linku publicznego /r/<slug>.
     const series = await this.prisma.eventSeries.findUnique({
@@ -138,8 +143,10 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       capacity: inst.capacity ?? 0,
       registeredCount: agg.registeredCount,
       confirmedCount: agg.confirmedCount,
-      revenue: agg.revenue,
-      currency: 'PLN',
+      revenue: agg.revenueByCurrency[base] ?? 0,
+      currency: base,
+      // Opcjonalne (od 12.12.2026): wpłaty per waluta, np. { PLN: 12000, EUR: 840 } — tylko waluty z wpłatami.
+      revenueByCurrency: agg.revenueByCurrency,
     };
   }
 
@@ -274,6 +281,27 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Wielowalutowość: nie wolno zapisać cennika, w którym brakuje (albo jest niekompletny) cennik waluty,
+   * w której są już nieanulowane zgłoszenia — ich ceny, harmonogramy i dopłaty liczą się z tego cennika.
+   */
+  private async assertCurrenciesInUse(instanceId: string, pricingConfig: unknown) {
+    const pc = (pricingConfig ?? null) as PricingConfig | null;
+    const rows = (await this.anyDb.registration.findMany({
+      where: { instanceId, status: { not: 'CANCELLED' } },
+      select: { currency: true },
+      distinct: ['currency'],
+    })) as Array<{ currency: string | null }>;
+    const ok = availableCurrencies(pc) as string[];
+    const missing = [...new Set(rows.map((r) => String(r.currency || 'PLN').toUpperCase()))].filter((c) => !ok.includes(c));
+    if (missing.length) {
+      throw new ConflictException(
+        `NIC nie zostało zapisane: są już zgłoszenia w walucie ${missing.join(', ')}, a ten cennik nie ma kompletnego cennika tej waluty. ` +
+        'Uzupełnij wszystkie kwoty w cenniku tej waluty („Edytuj event” ▸ Cennik) albo najpierw zmień walutę tych zgłoszeń.',
+      );
+    }
+  }
+
+  /**
    * Zapis pól instancji z ochroną cennika:
    *  - panel (JWT admina) musi podać `_client.configLevel` ≥ wymaganego — stara karta przeglądarki dostaje 409,
    *  - `_client.configRev` inne niż w bazie → 409 (konfigurację zmienił ktoś inny / inna karta),
@@ -290,6 +318,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       this.logger.warn(`Odrzucony zapis konfiguracji eventu ${instanceId} (${verdict.code}) — ${caller?.email ?? caller?.realm ?? '?'}, klient: ${meta.clientVersion ?? 'brak'} / poziom ${meta.configLevel ?? 'brak'}`);
       throw new ConflictException(verdict.message);
     }
+    if (data.pricingConfig !== undefined) await this.assertCurrenciesInUse(instanceId, data.pricingConfig);
     const upd = (await this.anyDb.eventInstance.updateMany({
       where: { id: instanceId, configRev: before.rev },
       data: { ...data, configRev: { increment: 1 } },

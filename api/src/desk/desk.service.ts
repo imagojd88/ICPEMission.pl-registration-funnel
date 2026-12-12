@@ -198,6 +198,7 @@ export class DeskService {
       .map((r) => this.toDesk(r, cfg, paid.get(r.id)?.paid ?? 0, actor.scopes, today))
       .sort((a, b) => `${a.contact.lastName} ${a.contact.firstName}`.localeCompare(`${b.contact.lastName} ${b.contact.firstName}`, 'pl'));
 
+    const baseCur = cfg?.currency ?? 'PLN';
     const arrived = rows.filter((r) => !!r.checkedInAt);
     const counters = {
       registrations: rows.length,
@@ -208,9 +209,19 @@ export class DeskService {
       keysOut: rows.filter((r) => !!r.key.issuedAt && !r.key.returnedAt).length,
       requestsOpen: rows.reduce((s, r) => s + r.requests.filter((q) => q.status === 'OPEN').length, 0),
       /** suma pozostała do zapłaty (null bez zakresu `payments`) */
-      toPay: withMoney ? round2(rows.reduce((s, r) => s + (r.money?.remaining ?? 0), 0)) : null,
-      toPayCount: withMoney ? rows.filter((r) => (r.money?.remaining ?? 0) > 0).length : null,
-      currency: cfg?.currency ?? 'PLN',
+      // Wielowalutowość: `toPay` / `toPayCount` = waluta bazowa eventu; wszystkie waluty osobno w `toPayByCurrency`.
+      toPay: withMoney ? round2(rows.filter((r) => (r.money?.currency ?? baseCur) === baseCur).reduce((s, r) => s + (r.money?.remaining ?? 0), 0)) : null,
+      toPayCount: withMoney ? rows.filter((r) => (r.money?.currency ?? baseCur) === baseCur && (r.money?.remaining ?? 0) > 0).length : null,
+      currency: baseCur,
+      toPayByCurrency: withMoney
+        ? [...new Set(rows.map((r) => r.money?.currency ?? baseCur))]
+            .sort((a, b) => (a === baseCur ? -1 : b === baseCur ? 1 : a.localeCompare(b)))
+            .map((c) => {
+              const own = rows.filter((r) => (r.money?.currency ?? baseCur) === c && (r.money?.remaining ?? 0) > 0);
+              return { currency: c, amount: round2(own.reduce((s, r) => s + (r.money?.remaining ?? 0), 0)), count: own.length };
+            })
+            .filter((g) => g.count > 0)
+        : null,
     };
     return {
       event: { instanceId: inst.id, title: inst.title, startsAt: iso(inst.startsAt), endsAt: iso(inst.endsAt), location: inst.location },

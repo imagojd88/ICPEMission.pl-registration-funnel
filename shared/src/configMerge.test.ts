@@ -136,3 +136,44 @@ test('pricingSnapshotSummary: krótki opis migawki', () => {
   assert.match(s, /dodatki: 1/);
   assert.equal(pricingSnapshotSummary(null), 'brak cennika');
 });
+
+test('cenniki walut: scalanie po id pokoi / poziomów, nieznane klucze zostają, kreator ich nie gubi', () => {
+  const original = {
+    ...ORIGINAL,
+    currencies: {
+      EUR: {
+        perStay: true, mealsFee: 135, futureCur: 1, rooms: { '1': 145, '2': 1165 }, options: { transport: 0, bedding: 0, futureOpt: 2 },
+        tiers: { t1: { mealsFee: 150, rooms: { '1': 155 }, futureTier: 'y' }, t2: { mealsFee: 155 } },
+      },
+      USD: { perStay: true, mealsFee: 150, rooms: { '1': 165, '2': 1300 } },
+      GBP: { mealsFee: 1 },
+    },
+  };
+  // formularz: usunięty pokój 2 i poziom t2, zmieniona cena, usunięty cennik USD
+  const built = {
+    ...ORIGINAL,
+    rooms: [ORIGINAL.rooms[0]],
+    priceTiers: [ORIGINAL.priceTiers[0]],
+    currencies: { EUR: { perStay: true, mealsFee: 140, rooms: { '1': 150 }, options: { transport: 5, bedding: 0 }, tiers: { t1: { mealsFee: 150, rooms: { '1': 160 } } } } },
+  };
+  const out = mergePricingConfig(original, built) as typeof original;
+  assert.deepEqual(out.currencies.EUR, {
+    futureCur: 1, perStay: true, mealsFee: 140, rooms: { '1': 150 }, options: { futureOpt: 2, transport: 5, bedding: 0 },
+    tiers: { t1: { futureTier: 'y', mealsFee: 150, rooms: { '1': 160 } } },
+  });
+  assert.equal(out.currencies.USD, undefined);
+  assert.deepEqual(out.currencies.GBP, { mealsFee: 1 }); // waluta spoza formularza zostaje
+  // formularz bez żadnej waluty usuwa EUR / USD (pole zarządzane)
+  const none = mergePricingConfig(original, { ...ORIGINAL }) as { currencies?: unknown };
+  assert.equal(none.currencies, undefined);
+  // kreator w trybie edycji nie zna walut — zostają z oryginału
+  const wiz = mergePricingConfig(original, { ...ORIGINAL }, WIZARD_MANAGED) as typeof original;
+  assert.deepEqual(wiz.currencies, original.currencies);
+  assert.ok(EDIT_FORM_MANAGED.top.includes('currencies'));
+  assert.match(pricingSnapshotSummary(original), /cenniki walut: EUR, USD, GBP/);
+});
+
+test('poziom panelu 3: karta sprzed cenników walut (poziom 2) nie zapisze cennika', () => {
+  assert.ok(MIN_PANEL_CONFIG_LEVEL >= 3);
+  assert.equal(evaluateConfigWrite({ touchesPricing: true, currentRev: 1, realm: 'admin', meta: { configLevel: 2, configRev: 1 } }).ok, false);
+});

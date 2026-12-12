@@ -35,6 +35,8 @@
     "level_until": "截至 {{date}}",
     "level_from": "自 {{date}} 起",
     "level_price": "每人 {{price}} 起",
+    "currency_note": "币种取决于您的居住国家：波兰 — PLN，欧洲其他国家 — EUR，其他国家 — USD。在表格中选择国家后即可看到最终价格。",
+    "currency_current": "价格以 {{currency}} 显示——依据您的居住国家。",
     "levels_note": "按报名当日的价格计费。费用包含住宿和全部餐食。"
   },
   "invite": {
@@ -231,6 +233,9 @@
     "err_sold_out_one": "“{{name}}”已无空房——请选择其他房型。",
     "err_sold_out": "“{{name}}”已无空房——请选择其他房型或删除一个房间。",
     "per_room_night": "/ 间 / 晚",
+    "per_person_stay": "/ 人 / 全程",
+    "per_room_stay": "/ 间 / 全程",
+    "per_stay": "/ 全程",
     "dialog_title": "请检查住宿",
     "dialog_missing": "您还没有选择房间，或没有为所选房间分配任何人。",
     "dialog_missing_hint": "请选择房间并勾选将住在该房间的人——或勾选“我不需要住宿”。",
@@ -295,6 +300,7 @@
     "pay_now": "立即付款 · {{amount}}",
     "payment_secure": "🔒 由 Tpay 处理付款 · BLIK / 快速转账",
     "transfer_title": "转账信息",
+    "transfer_pending": "{{currency}} 汇款账户信息将由主办方另行通过电子邮件发送。",
     "recipient": "收款人",
     "account": "账号",
     "ref_title": "转账附言",

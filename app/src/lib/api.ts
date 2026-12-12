@@ -1212,6 +1212,13 @@ export interface AdminEditRegistrationDto {
   locale?: string
   /** Pokoje z puli zarezerwowanej dla gości specjalnych. */
   roomsReserved?: boolean
+  /**
+   * Zmiana waluty zgłoszenia (PLN / EUR / USD) — cena liczona od nowa z cennika tej waluty.
+   * Wysyłane tylko przy zmianie, razem z `confirmCurrencyChange: true`. API odmawia (409), gdy są
+   * już zaksięgowane wpłaty w starej walucie.
+   */
+  currency?: string
+  confirmCurrencyChange?: boolean
 }
 export async function adminUpdateRegistration(
   id: string,
@@ -1259,6 +1266,11 @@ export interface InstanceFinance {
   donations: number
   donationsCount: number
   forecast: Array<{ dueDate: string; amount: number; count: number; overdue: boolean }>
+  /**
+   * Te same liczby OSOBNO dla każdej waluty, w której są zgłoszenia (bazowa pierwsza). Pola główne
+   * dotyczą waluty bazowej eventu. Brak pola = starsze API (event jednowalutowy).
+   */
+  byCurrency?: Array<Omit<InstanceFinance, 'byCurrency'>>
 }
 
 export async function getInstanceFinance(instanceId: string, token?: string): Promise<InstanceFinance> {
@@ -1557,6 +1569,14 @@ export interface BankInfo {
   bankAddress?: string
   /** Podmiot obsługujący wydarzenie (np. „IMAGO Jacek Dudzic") — wypełnione = zdanie pod danymi przelewu. */
   operator?: string
+  /** Osobne dane do przelewu dla walut obcych (cenniki EUR / USD): kod waluty → zestaw pól. */
+  byCurrency?: Record<string, { recipient?: string; account?: string; swift?: string; bankName?: string; bankAddress?: string }>
+  /** (tylko lejek) dane dotyczą rachunku w walucie obcej → SWIFT / bank / adres banku widać w każdym języku */
+  foreign?: boolean
+  /** (tylko lejek) event nie ma rachunku w walucie gościa → zamiast danych informacja, że prześle je organizator */
+  pending?: boolean
+  /** (tylko lejek) waluta, której dotyczą te dane */
+  currency?: string
 }
 
 export interface ConfigurePagePayload {
@@ -1649,7 +1669,12 @@ export interface ManagedRegistration {
     locales: string[] | null
     theme: Record<string, unknown> | null
   }
+  /** Cennik w WALUCIE ZGŁOSZENIA (z poziomem cen z dnia zapisu). */
   pricing: PricingConfig | null
+  /** Dane do przelewu właściwe dla waluty zgłoszenia; null = event nie ma rachunku w tej walucie. */
+  transfer?: { recipient?: string; account?: string; swift?: string; bankName?: string; bankAddress?: string } | null
+  /** Zgłoszenie jest w walucie innej niż bazowa eventu (osobny rachunek; SWIFT / bank widać w każdym języku). */
+  transferForeign?: boolean
   /** Wolne pokoje dla tego zgłoszenia (jego pokoje wliczone w pulę). */
   roomAvailability?: Record<string, number>
   lock: ManageLock
@@ -1975,7 +2000,8 @@ export interface EventDashboard {
   daily: Array<{ date: string; registrations: number; people: number; cumulativePeople: number; cumulativeRegistrations: number }>
   milestones: Array<{ date: string; label: string; kind: 'opens' | 'closes' | 'tier' | 'installment' | 'event' }>
   finance: InstanceFinance & {
-    byProvider: Array<{ provider: string; amount: number; count: number }>
+    /** wpłaty wg operatora i WALUTY (różne waluty nigdy w jednej sumie); `currency` brak = starsze API */
+    byProvider: Array<{ provider: string; amount: number; count: number; currency?: string }>
     testPayments: number
     staleAwaitingTransfer: number
     paymentMethods: Record<string, number>
@@ -1992,7 +2018,7 @@ export interface EventDashboard {
   dietPeople: number
   locales: Array<{ key: string; count: number }>
   countries: Array<{ key: string; count: number }>
-  recent: Array<{ id: string; createdAt: string; name: string; people: number; total: number; paid: number; status: string; paymentMethod: string | null }>
+  recent: Array<{ id: string; createdAt: string; name: string; people: number; total: number; paid: number; status: string; paymentMethod: string | null; /** waluta zgłoszenia */ currency?: string }>
   alerts: DashboardAlertDto[]
 }
 

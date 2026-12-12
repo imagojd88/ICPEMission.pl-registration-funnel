@@ -35,6 +35,8 @@
     "level_until": "until {{date}}",
     "level_from": "from {{date}}",
     "level_price": "from {{price}} / person",
+    "currency_note": "The currency depends on your country of residence: Poland — PLN, rest of Europe — EUR, other countries — USD. You will see the final prices after choosing your country in the form.",
+    "currency_current": "Prices in {{currency}} — based on your country of residence.",
     "levels_note": "The price on the day you register applies. The amount covers accommodation and full board."
   },
   "invite": {
@@ -231,6 +233,9 @@
     "err_sold_out_one": "No “{{name}}” rooms left — please choose another type.",
     "err_sold_out": "No “{{name}}” rooms left — choose another type or remove a room.",
     "per_room_night": "/ room / night",
+    "per_person_stay": "/ person / stay",
+    "per_room_stay": "/ room / stay",
+    "per_stay": "/ stay",
     "dialog_title": "Check your accommodation",
     "dialog_missing": "You haven't chosen a room, or you haven't assigned anyone to the room you chose.",
     "dialog_missing_hint": "Choose a room and tick the people who will sleep in it — or tick “I don’t need accommodation”.",
@@ -295,6 +300,7 @@
     "pay_now": "Pay now · {{amount}}",
     "payment_secure": "🔒 Payment processed by Tpay · BLIK / fast bank transfer",
     "transfer_title": "Transfer details",
+    "transfer_pending": "The organiser will send the bank transfer details for payments in {{currency}} in a separate e-mail.",
     "recipient": "Recipient",
     "account": "Account number",
     "ref_title": "Payment reference",

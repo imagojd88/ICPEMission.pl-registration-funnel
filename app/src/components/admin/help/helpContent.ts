@@ -18,7 +18,7 @@
  * przepisujemy dosłownie z interfejsu, w cudzysłowach „…”.
  */
 
-export const HELP_UPDATED = '2026-11-26'
+export const HELP_UPDATED = '2026-12-12'
 
 export type HelpBlock =
   | { type: 'p'; text: string }
@@ -581,6 +581,53 @@ export const HELP_SECTIONS: HelpSection[] = [
         ],
       },
       {
+        id: 'eventy-cenniki-walut',
+        title: 'Cenniki w euro i dolarach',
+        blocks: [
+          { type: 'p', text: 'Wydarzenie może mieć obok cennika bazowego (zwykle PLN) osobne, stałe cenniki w EUR i USD. Kwoty w walutach wpisujesz ręcznie — system niczego nie przelicza po kursie. Gość widzi i płaci dokładnie kwotę z cennika swojej waluty.' },
+          { type: 'table', head: ['Kraj zamieszkania zgłaszającego', 'Waluta'], rows: [
+            ['Polska', 'PLN'],
+            ['Pozostała Europa: Unia Europejska, EOG (Islandia, Liechtenstein, Norwegia), Wielka Brytania, Szwajcaria, mikropaństwa, Bałkany Zachodnie, Ukraina, Mołdawia', 'EUR'],
+            ['Reszta świata — także Rosja, Białoruś i Turcja', 'USD'],
+            ['Kraju brak (stare zgłoszenia): język strony polski', 'PLN'],
+            ['Kraju brak: język angielski lub włoski', 'EUR'],
+            ['Kraju brak: język koreański lub chiński', 'USD'],
+          ] },
+          { type: 'steps', items: [
+            '„Eventy” ▸ „Edytuj” ▸ sekcja „Cennik” ▸ ramka „Cenniki w walutach (PLN / EUR / USD)”.',
+            'Kliknij „Dodaj cennik EUR” (albo „Dodaj cennik USD”). Pojawi się zakładka waluty.',
+            'Zostaw zaznaczone „Ceny zakwaterowania podaję za cały pobyt” — wtedy wpisujesz okrągłe kwoty z ulotki, a system nie mnoży ich przez liczbę nocy.',
+            'Wpisz „Wyżywienie (cały pobyt, od osoby)”, opłatę formacyjną (jeśli jest) i cenę każdego typu zakwaterowania.',
+            'Jeśli wydarzenie ma zniżkę kwotową dla dzieci, płatne dodatki, transport lub pościel — wpisz ich kwoty w tej walucie.',
+            'W każdym poziomie cen („Pre-Summer”, „Regular” itd.) wpisz kwoty tej waluty. Daty i nazwy poziomów są wspólne dla wszystkich walut.',
+            'Sprawdź tabelę „Ceny końcowe dla gościa” — pokazuje, ile zapłaci osoba, dziecko, pokój i domek w każdym poziomie. Porównaj ją z ulotką.',
+            'Wypełnij „Dane do przelewu w …” — osobny rachunek dla tej waluty.',
+            'Kliknij „Zapisz zmiany”.',
+          ] },
+          { type: 'note', tone: 'warn', text: 'Cennik waluty musi być kompletny. Pole z żółtą ramką oznacza brakującą kwotę; dopóki jej nie wpiszesz, zapis wydarzenia jest zablokowany, a komunikat wymienia braki. Brak kwoty oznaczałby cenę 0 w tej walucie.' },
+          { type: 'p', text: 'Jak liczy się cena w walucie: zakwaterowanie + wyżywienie + opłata formacyjna. Przykład z ceną końcową 280 EUR za osobę: wyżywienie 135, miejsce w pokoju 145. Dla typu liczonego „za pokój” (pokój dla dwóch osób, domek) wpisujesz cenę samego pokoju, a wyżywienie dolicza się od każdej osoby: pokój za 560 EUR łącznie dla dwóch osób to 560 − 2 × 135 = 290.' },
+          { type: 'list', items: [
+            'Wspólne dla wszystkich walut: typy zakwaterowania, pojemności i limity pokoi, progi wiekowe i zniżki procentowe, daty i nazwy poziomów cen, harmonogram wpłat (procenty i terminy), kody rabatowe (procentowe), diety, limity dodatków.',
+            'Osobne w każdej walucie: wszystkie kwoty — wyżywienie, opłata formacyjna, ceny zakwaterowania, zniżka kwotowa dziecka, ceny dodatków, transport, pościel, kwoty w poziomach cen, dane do przelewu.',
+            'Podpowiedzi darowizny: 50 / 100 / 200 zł, a w EUR i USD 10 / 25 / 50.',
+            'Waluta zapisuje się w zgłoszeniu w chwili rejestracji. Od tej chwili cena, zadatek, harmonogram, dodatki, wpłaty, maile, strona gościa i Recepcja są w tej walucie.',
+            'Gdy gość zmienia kraj w formularzu przed wysłaniem, ceny przeliczają się od razu. Na stronie wydarzenia, przed wyborem kraju, ceny są w walucie wynikającej z języka strony, z dopiskiem, że waluta zależy od kraju zamieszkania.',
+            'Wydarzenie bez cennika w walucie gościa pokazuje mu walutę bazową.',
+            'Płatność online Tpay (BLIK, szybki przelew) działa tylko dla zgłoszeń w PLN z Polski. Goście w EUR i USD płacą przelewem na rachunek swojej waluty.',
+          ] },
+          { type: 'p', text: 'Dane do przelewu per waluta: sekcja „Dane do przelewu” na dole formularza dotyczy waluty bazowej. Rachunek EUR i USD wpisujesz w zakładce danej waluty. Gość z cennikiem EUR widzi wyłącznie rachunek EUR — nigdy rachunku złotówkowego. Jeśli rachunku w walucie brakuje, przelew znika z metod płatności tych gości; gdy to ich jedyna metoda, widzą informację, że dane do przelewu prześle organizator. Panel ostrzega o tym w zakładce waluty.' },
+          { type: 'p', text: 'Zmiana waluty zgłoszenia: „Zgłoszenia” ▸ zgłoszenie ▸ „Edytuj zgłoszenie” ▸ sekcja „Cena” ▸ „Waluta zgłoszenia”. System pyta o potwierdzenie i liczy cenę od nowa z cennika wybranej waluty. Rabat kwotowy, kwota końcowa wpisana ręcznie i darowizna nie są przeliczane — sprawdź je po zmianie. Gdy zgłoszenie ma już zaksięgowane wpłaty, zmiana jest zablokowana: zwróć albo cofnij wpłaty w „Płatnościach” albo anuluj zgłoszenie i utwórz nowe.' },
+          { type: 'list', items: [
+            '„Płatności”: przy każdej kwocie widać walutę; kafle („Prognoza wpływów”, „Wpłacone”, „Do wpłaty”, „Pula darowizn”) i prognoza wg terminów są osobno dla każdej waluty. Walut nie sumujemy i nie przeliczamy po kursie. Waluta bez zgłoszeń jest ukryta.',
+            'Dashboard: „Ile mamy pieniędzy?” pokazuje każdą walutę osobno.',
+            'Wpłatę ręczną i gotówkę w Recepcji księguje się w walucie zgłoszenia.',
+            'Eksport CSV zgłoszeń ma kolumnę „Waluta”.',
+            'Nie da się usunąć cennika waluty ani zapisać go z brakami, gdy są już zgłoszenia w tej walucie — system odmówi zapisu.',
+            'Kreator w trybie edycji nie pokazuje cenników walut, ale ich nie usuwa. Po dodaniu w nim nowego typu zakwaterowania uzupełnij jego cenę w „Edytuj” ▸ „Cenniki w walutach” — do tego czasu goście z tej strefy widzą walutę bazową.',
+          ] },
+        ],
+      },
+      {
         id: 'eventy-historia-cennika',
         title: 'Historia zmian cennika i przywracanie',
         blocks: [
@@ -614,6 +661,7 @@ export const HELP_SECTIONS: HelpSection[] = [
             'Wypełnione pole o podmiocie dodaje pod danymi przelewu zdanie „Podmiot obsługujący wydarzenie za zgodą Executive Council: …” we wszystkich językach. Puste pole oznacza brak zdania.',
             'Tytuł przelewu (numer zgłoszenia) tworzy się automatycznie.',
             'Te same dane trafiają do maili przypominających o ratach.',
+            'To są dane dla waluty bazowej wydarzenia. Rachunki dla cenników EUR i USD wpisujesz w sekcji „Cennik” ▸ „Cenniki w walutach” ▸ zakładka waluty — patrz „Cenniki w euro i dolarach”.',
           ] },
         ],
       },

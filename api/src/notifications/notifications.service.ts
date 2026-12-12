@@ -1003,11 +1003,12 @@ export class NotificationsService {
             })]
           : ['', L(lang, { pl: `Numer zgłoszenia: ${regNo}`, en: `Registration number: ${regNo}`, ko: `신청 번호: ${regNo}`, zh: `报名编号：${regNo}` })]),
         // Przelewy z zagranicy: SWIFT, bank, adres banku — poza wersją polską i tylko wypełnione.
-        ...(lang !== 'pl' && d.account
+        // Zgłoszenie w walucie obcej (osobny rachunek EUR / USD): komplet danych także po polsku.
+        ...((lang !== 'pl' || d.foreignTransfer) && d.account
           ? [
               d.swift ? `SWIFT / BIC: ${String(d.swift)}` : '',
-              d.bankName ? L(lang, { pl: '', en: `Bank: ${String(d.bankName)}`, ko: `은행: ${String(d.bankName)}`, zh: `银行：${String(d.bankName)}` }) : '',
-              d.bankAddress ? L(lang, { pl: '', en: `Bank address: ${String(d.bankAddress)}`, ko: `은행 주소: ${String(d.bankAddress)}`, zh: `银行地址：${String(d.bankAddress)}` }) : '',
+              d.bankName ? L(lang, { pl: `Bank: ${String(d.bankName)}`, en: `Bank: ${String(d.bankName)}`, ko: `은행: ${String(d.bankName)}`, zh: `银行：${String(d.bankName)}` }) : '',
+              d.bankAddress ? L(lang, { pl: `Adres banku: ${String(d.bankAddress)}`, en: `Bank address: ${String(d.bankAddress)}`, ko: `은행 주소: ${String(d.bankAddress)}`, zh: `银行地址：${String(d.bankAddress)}` }) : '',
             ].filter(Boolean)
           : []),
         ...(d.operator
@@ -1213,7 +1214,7 @@ export class NotificationsService {
 
     if (payload.type === 'PAYMENT_REMINDER') {
       const subject = `Przypomnienie o płatności — ${String(d.transferTitle ?? '')}`;
-      const text = `Dzień dobry,\n\nPrzypominamy o płatności na kwotę ${money(d.amount, 'PLN')} (tytuł: ${String(
+      const text = `Dzień dobry,\n\nPrzypominamy o płatności na kwotę ${money(d.amount, d.currency ?? 'PLN')} (tytuł: ${String(
         d.transferTitle ?? '',
       )}).\n\nSzczęść Boże,\nICPE Mission Polska`;
       return { subject, text, html: `<p>${text.replace(/\n/g, '<br/>')}</p>` };
@@ -1390,6 +1391,8 @@ export class NotificationsService {
     amount: number; paid: number; total: number; currency: string;
     eventTitle: unknown; manageLink?: string; recipient?: string; account?: string;
     swift?: string; bankName?: string; bankAddress?: string; operator?: string;
+    /** zgłoszenie w walucie obcej (rachunek tej waluty) — SWIFT / bank / adres banku pokazujemy także po polsku */
+    foreignTransfer?: boolean;
     /** przycisk „Zapłać online” (reguła kraj / język daje Tpay i tryb `tpay`) */
     payOnline?: boolean;
   }) {

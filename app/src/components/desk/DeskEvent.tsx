@@ -84,12 +84,19 @@ export default function DeskEvent({ instanceId, showBack }: { instanceId: string
       people: regs.reduce((s, r) => s + r.people.length, 0),
       peopleArrived: arrived.reduce((s, r) => s + r.people.length, 0),
       toPay: Math.round(regs.reduce((s, r) => s + (r.money?.remaining ?? 0), 0) * 100) / 100,
+      // Wielowalutowość: „do zapłaty” osobno per waluta zgłoszeń (nigdy nie sumujemy różnych walut).
+      toPayBy: [...new Set(regs.filter((r) => (r.money?.remaining ?? 0) > 0).map((r) => r.money?.currency || currency))]
+        .sort((a, b) => (a === currency ? -1 : b === currency ? 1 : a.localeCompare(b)))
+        .map((cur) => ({
+          currency: cur,
+          amount: Math.round(regs.filter((r) => (r.money?.currency || currency) === cur).reduce((s, r) => s + (r.money?.remaining ?? 0), 0) * 100) / 100,
+        })),
       toPayCount: regs.filter((r) => (r.money?.remaining ?? 0) > 0).length,
       keysIssued: regs.filter((r) => !!r.key.issuedAt).length,
       keysOut: regs.filter((r) => !!r.key.issuedAt && !r.key.returnedAt).length,
       requestsOpen: regs.reduce((s, r) => s + openRequests(r), 0),
     }
-  }, [regs])
+  }, [regs, currency])
 
   const shown = useMemo(() => {
     const q = fold(search.trim())
@@ -167,7 +174,7 @@ export default function DeskEvent({ instanceId, showBack }: { instanceId: string
           sub={`${t('desk.counters.regs')} · ${t('desk.counters.people_x_of_y', { a: c.peopleArrived, b: c.people })}`}
         />
         {withMoney ? (
-          <Tile label={t('desk.counters.to_pay')} tone={c.toPay > 0 ? 'warn' : 'ok'} value={fmtMoney(c.toPay, currency, lng)} sub={t('desk.counters.regs_n', { n: c.toPayCount })} />
+          <Tile label={t('desk.counters.to_pay')} tone={c.toPay > 0 ? 'warn' : 'ok'} value={c.toPayBy.length ? c.toPayBy.map((g) => fmtMoney(g.amount, g.currency, lng)).join(' · ') : fmtMoney(0, currency, lng)} sub={t('desk.counters.regs_n', { n: c.toPayCount })} />
         ) : (
           <Tile label={t('desk.counters.people')} value={t('desk.counters.x_of_y', { a: c.peopleArrived, b: c.people })} sub={t('desk.counters.on_site')} />
         )}

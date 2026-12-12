@@ -1074,7 +1074,7 @@ export default function RegistrationsScreen() {
                       {r.assignedRoom ?? '—'}
                     </td>
                     <td className="px-4 py-3 font-medium" style={{ color: 'var(--ink)' }}>
-                      {r.totalPrice} zł
+                      {zl(r.totalPrice ?? 0, r.currency)}
                     </td>
                     <td className="px-4 py-3">{payBadge(r)}</td>
                     <td className="px-4 py-3">

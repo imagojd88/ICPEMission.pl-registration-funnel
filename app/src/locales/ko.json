@@ -35,6 +35,8 @@
     "level_until": "{{date}}까지",
     "level_from": "{{date}}부터",
     "level_price": "1인 {{price}}부터",
+    "currency_note": "통화는 거주 국가에 따라 달라집니다: 폴란드 — PLN, 그 외 유럽 — EUR, 기타 국가 — USD. 신청서에서 국가를 선택하면 최종 금액이 표시됩니다.",
+    "currency_current": "금액은 거주 국가에 따라 {{currency}}로 표시됩니다.",
     "levels_note": "신청일 기준 요금이 적용됩니다. 숙박과 전 일정 식사가 포함된 금액입니다."
   },
   "invite": {
@@ -231,6 +233,9 @@
     "err_sold_out_one": "“{{name}}” 객실이 남아 있지 않습니다. 다른 종류를 선택해 주세요.",
     "err_sold_out": "“{{name}}” 객실이 남아 있지 않습니다. 다른 종류를 선택하시거나 객실을 삭제해 주세요.",
     "per_room_night": "/ 객실 / 1박",
+    "per_person_stay": "/ 1인 / 전체 숙박",
+    "per_room_stay": "/ 객실 / 전체 숙박",
+    "per_stay": "/ 전체 숙박",
     "dialog_title": "숙박을 확인해 주세요",
     "dialog_missing": "객실을 선택하지 않았거나, 선택한 객실에 아무도 배정하지 않았습니다.",
     "dialog_missing_hint": "객실을 선택하고 그 방에서 잘 사람을 체크해 주세요. 또는 “숙박이 필요 없습니다”에 체크해 주세요.",
@@ -295,6 +300,7 @@
     "pay_now": "지금 결제 · {{amount}}",
     "payment_secure": "🔒 Tpay 결제 · BLIK / 빠른 계좌이체",
     "transfer_title": "이체 정보",
+    "transfer_pending": "{{currency}} 송금 계좌 정보는 주최 측에서 별도의 이메일로 보내 드립니다.",
     "recipient": "받는 사람",
     "account": "계좌 번호",
     "ref_title": "이체 메모",

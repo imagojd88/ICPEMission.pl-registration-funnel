@@ -68,10 +68,13 @@ function methodCell(r: RegistrationDto): string {
   return methodLabel(chosen)
 }
 
-function zl(n: number): string {
+/** Kwota z walutą: PLN → „120 zł”, inne → „120 EUR” (waluta zgłoszenia / wpłaty; nazwa funkcji historyczna). */
+function zl(n: number, currency?: string | null): string {
   const v = Math.round((Number(n) || 0) * 100) / 100
-  return `${Number.isInteger(v) ? v : v.toFixed(2).replace('.', ',')} zł`
+  const cur = String(currency || 'PLN').toUpperCase()
+  return `${Number.isInteger(v) ? v : v.toFixed(2).replace('.', ',')} ${cur === 'PLN' ? 'zł' : cur}`
 }
+const curOf = (r: { currency?: string | null }) => String(r.currency || 'PLN').toUpperCase()
 
 /** Data `YYYY-MM-DD` → `20.04.2027` (bez przesunięć stref czasowych). */
 function plDate(d?: string | null): string {
@@ -300,18 +303,33 @@ export default function PaymentsScreen() {
   /** Wpłacona kwota: suma wpłat z API, a na starszym API cała kwota opłaconego zgłoszenia. */
   const paidOf = (r: RegistrationDto) => (typeof r.paidAmount === 'number' ? Math.min(r.paidAmount, r.totalPrice ?? 0) : isPaid(r) ? (r.totalPrice ?? 0) : 0)
 
-  const revenue = regs.reduce((s, r) => s + paidOf(r), 0)
-  const pendingAmount = regs.reduce((s, r) => s + Math.max(0, (r.totalPrice ?? 0) - paidOf(r)), 0)
   const paidCount = regs.filter(isPaid).length
-
-  // Finanse eventu: należności, osoby i pula darowizn (darowizna jest częścią kwoty zgłoszenia).
-  const expectedTotal = revenue + pendingAmount
   const peopleCount = regs.reduce((s, r) => s + (r.participants?.length ?? 0), 0)
   const donationOf = (r: RegistrationDto) => Math.max(0, Number(r.options?.donation ?? 0) || 0)
-  const donationsTotal = regs.reduce((s, r) => s + donationOf(r), 0)
-  const donationsPaid = regs.filter(isPaid).reduce((s, r) => s + donationOf(r), 0)
-  const donorsCount = regs.filter((r) => donationOf(r) > 0).length
-  const paidPct = expectedTotal > 0 ? Math.round((revenue / expectedTotal) * 100) : 0
+
+  // Finanse eventu liczone OSOBNO per waluta zgłoszeń (bez sumowania różnych walut i bez przeliczeń kursowych).
+  // Waluta bazowa eventu pierwsza; waluty bez zgłoszeń są ukryte.
+  const baseCur = String(finance?.currency || 'PLN').toUpperCase()
+  const moneyGroups = [...new Set([baseCur, ...regs.map(curOf)])]
+    .sort((a, b) => (a === baseCur ? -1 : b === baseCur ? 1 : a.localeCompare(b)))
+    .map((cur) => {
+      const own = regs.filter((r) => curOf(r) === cur)
+      const revenue = own.reduce((s, r) => s + paidOf(r), 0)
+      const pendingAmount = own.reduce((s, r) => s + Math.max(0, (r.totalPrice ?? 0) - paidOf(r)), 0)
+      // należności i pula darowizn (darowizna jest częścią kwoty zgłoszenia)
+      const expectedTotal = revenue + pendingAmount
+      return {
+        cur, count: own.length, revenue, pendingAmount, expectedTotal,
+        waiting: own.filter((r) => !isPaid(r)).length,
+        donationsTotal: own.reduce((s, r) => s + donationOf(r), 0),
+        donationsPaid: own.filter(isPaid).reduce((s, r) => s + donationOf(r), 0),
+        donorsCount: own.filter((r) => donationOf(r) > 0).length,
+        paidPct: expectedTotal > 0 ? Math.round((revenue / expectedTotal) * 100) : 0,
+      }
+    })
+    .filter((g) => g.cur === baseCur || g.count > 0)
+  const multiCurrency = moneyGroups.length > 1
+  const financeGroups = finance ? (finance.byCurrency && finance.byCurrency.length ? finance.byCurrency : [finance]) : []
 
   const filtered = regs.filter((r) => {
     const q = search.toLowerCase()
@@ -378,39 +396,58 @@ export default function PaymentsScreen() {
       {/* Summary */}
       <div className="flex gap-3 flex-wrap">
         {card('Zgłoszenia', String(regs.length), undefined, `${peopleCount} os.`)}
-        {card('Prognoza wpływów', zl(expectedTotal), undefined, 'suma kwot wszystkich zgłoszeń')}
-        {card('Wpłacone', zl(revenue), 'var(--ok)', `${paidPct}% prognozy`)}
-        {card('Do wpłaty', zl(pendingAmount), 'var(--warn)', `${regs.length - paidCount} zgłoszeń czeka`)}
         {card('Opłacone', `${paidCount} / ${regs.length}`)}
-        {card('Pula darowizn', zl(donationsTotal), 'var(--brand)', donorsCount > 0 ? `wpłacone ${zl(donationsPaid)} · ${donorsCount} darczyńców` : 'brak darowizn')}
       </div>
-
-      {/* Zadatki, zaległości i prognoza wg terminów — gdy event ma harmonogram wpłat */}
-      {finance?.hasPlan && (
-        <>
+      {multiCurrency && (
+        <p className="text-xs" style={{ color: 'var(--muted)' }}>
+          Ten event ma zgłoszenia w kilku walutach. Kwoty są liczone osobno dla każdej waluty — nie są sumowane ani przeliczane po kursie.
+        </p>
+      )}
+      {moneyGroups.map((g) => (
+        <div key={g.cur} className="flex flex-col gap-2">
+          {multiCurrency && (
+            <p className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--ink)' }}>
+              {g.cur} <span className="font-normal" style={{ color: 'var(--faint)' }}>· {g.count} zgłoszeń</span>
+            </p>
+          )}
           <div className="flex gap-3 flex-wrap">
-            {card('Zadatki wpłacone', zl(finance.depositPaid), 'var(--ok)', `z ${zl(finance.depositRequired)} wymaganych · ${finance.depositPaidCount} / ${finance.registrations} zgłoszeń`)}
-            {card('Wymagalne teraz', zl(finance.dueNow), finance.dueNow > 0 ? 'var(--warn)' : undefined, 'terminy, które już nadeszły')}
-            {card('Po terminie', zl(finance.overdue), finance.overdue > 0 ? 'var(--err)' : undefined, `${finance.overdueCount} zgłoszeń z zaległością`)}
+            {card('Prognoza wpływów', zl(g.expectedTotal, g.cur), undefined, multiCurrency ? `suma kwot zgłoszeń w ${g.cur}` : 'suma kwot wszystkich zgłoszeń')}
+            {card('Wpłacone', zl(g.revenue, g.cur), 'var(--ok)', `${g.paidPct}% prognozy`)}
+            {card('Do wpłaty', zl(g.pendingAmount, g.cur), 'var(--warn)', `${g.waiting} zgłoszeń czeka`)}
+            {card('Pula darowizn', zl(g.donationsTotal, g.cur), 'var(--brand)', g.donorsCount > 0 ? `wpłacone ${zl(g.donationsPaid, g.cur)} · ${g.donorsCount} darczyńców` : 'brak darowizn')}
           </div>
-          {finance.forecast.length > 0 && (
+        </div>
+      ))}
+
+      {/* Zadatki, zaległości i prognoza wg terminów — gdy event ma harmonogram wpłat (osobno per waluta) */}
+      {financeGroups.filter((fin) => fin.hasPlan).map((fin) => (
+        <Fragment key={fin.currency}>
+          {financeGroups.length > 1 && (
+            <p className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--ink)' }}>Harmonogram wpłat — {fin.currency}</p>
+          )}
+          <div className="flex gap-3 flex-wrap">
+            {card('Zadatki wpłacone', zl(fin.depositPaid, fin.currency), 'var(--ok)', `z ${zl(fin.depositRequired, fin.currency)} wymaganych · ${fin.depositPaidCount} / ${fin.registrations} zgłoszeń`)}
+            {card('Wymagalne teraz', zl(fin.dueNow, fin.currency), fin.dueNow > 0 ? 'var(--warn)' : undefined, 'terminy, które już nadeszły')}
+            {card('Po terminie', zl(fin.overdue, fin.currency), fin.overdue > 0 ? 'var(--err)' : undefined, `${fin.overdueCount} zgłoszeń z zaległością`)}
+          </div>
+          {fin.forecast.length > 0 && (
             <div className="rounded-[15px] border p-4" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
-              <p className="text-xs uppercase tracking-wider mb-2" style={{ color: 'var(--faint)' }}>Prognozowane wpłaty wg terminów</p>
+              <p className="text-xs uppercase tracking-wider mb-2" style={{ color: 'var(--faint)' }}>Prognozowane wpłaty wg terminów{financeGroups.length > 1 ? ` — ${fin.currency}` : ''}</p>
               <div className="flex flex-col gap-1">
-                {finance.forecast.map((f) => (
+                {fin.forecast.map((f) => (
                   <div key={f.dueDate} className="flex items-center justify-between text-sm" style={{ color: 'var(--ink)' }}>
                     <span>
                       do {plDate(f.dueDate)}
                       {f.overdue && <span className="ml-2 text-xs font-semibold" style={{ color: 'var(--err)' }}>po terminie</span>}
                     </span>
-                    <span><strong>{zl(f.amount)}</strong> <span className="text-xs" style={{ color: 'var(--muted)' }}>· {f.count} zgłoszeń</span></span>
+                    <span><strong>{zl(f.amount, fin.currency)}</strong> <span className="text-xs" style={{ color: 'var(--muted)' }}>· {f.count} zgłoszeń</span></span>
                   </div>
                 ))}
               </div>
             </div>
           )}
-        </>
-      )}
+        </Fragment>
+      ))}
       <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--faint)' }}>
         <button
           type="button"
@@ -475,12 +512,12 @@ export default function PaymentsScreen() {
                         <p className="font-medium" style={{ color: 'var(--ink)' }}>{r.contact.firstName} {r.contact.lastName}</p>
                         <p className="text-xs" style={{ color: 'var(--faint)' }}>{r.contact.email}</p>
                       </td>
-                      <td className="px-4 py-3 font-semibold" style={{ color: 'var(--ink)' }}>{isFree ? 'Bezpłatne' : zl(r.totalPrice ?? 0)}</td>
-                      <td className="px-4 py-3" style={{ color: paidSum > 0 ? 'var(--ok)' : 'var(--faint)' }}>{isFree ? '—' : zl(paidSum)}</td>
+                      <td className="px-4 py-3 font-semibold" style={{ color: 'var(--ink)' }}>{isFree ? 'Bezpłatne' : zl(r.totalPrice ?? 0, r.currency)}</td>
+                      <td className="px-4 py-3" style={{ color: paidSum > 0 ? 'var(--ok)' : 'var(--faint)' }}>{isFree ? '—' : zl(paidSum, r.currency)}</td>
                       <td className="px-4 py-3" style={{ color: 'var(--muted)' }}>
                         {isFree || paid || !pay?.nextDue ? '—' : (
                           <span style={{ color: pay.overdue > 0 ? 'var(--err)' : 'var(--ink)' }}>
-                            {zl(pay.nextDue.amount)}{pay.hasPlan ? ` do ${plDate(pay.nextDue.dueDate)}` : ''}
+                            {zl(pay.nextDue.amount, r.currency)}{pay.hasPlan ? ` do ${plDate(pay.nextDue.dueDate)}` : ''}
                           </span>
                         )}
                       </td>
@@ -488,7 +525,7 @@ export default function PaymentsScreen() {
                       <td className="px-4 py-3">
                         {paid ? <Badge variant="ok">Opłacone</Badge>
                           : isFree ? <Badge variant="muted">—</Badge>
-                          : (pay?.overdue ?? 0) > 0 ? <Badge variant="err">Zaległe {zl(pay!.overdue)}</Badge>
+                          : (pay?.overdue ?? 0) > 0 ? <Badge variant="err">Zaległe {zl(pay!.overdue, r.currency)}</Badge>
                           : pay?.hasPlan && pay.depositPaid ? <Badge variant="ok">Zadatek wpłacony</Badge>
                           : paidSum > 0 ? <Badge variant="warn">Częściowo</Badge>
                           : r.paymentStatus === 'REFUNDED' ? <Badge variant="muted">Zwrócono</Badge>
@@ -518,7 +555,7 @@ export default function PaymentsScreen() {
                                   const done = detail!.summary.paid >= it.cumulativeAmount - 0.005
                                   return (
                                     <span key={it.id} className="rounded-full border px-2.5 py-1" style={{ borderColor: done ? 'var(--ok)' : 'var(--border)', color: done ? 'var(--ok)' : 'var(--ink)', background: 'var(--surface)' }}>
-                                      {done ? '✓ ' : ''}{it.label || 'Rata'}: {zl(it.amount)} {it.atRegistration ? 'przy rejestracji' : `do ${plDate(it.dueDate)}`}
+                                      {done ? '✓ ' : ''}{it.label || 'Rata'}: {zl(it.amount, r.currency)} {it.atRegistration ? 'przy rejestracji' : `do ${plDate(it.dueDate)}`}
                                     </span>
                                   )
                                 })}
@@ -535,7 +572,7 @@ export default function PaymentsScreen() {
                                   <Fragment key={p.id}>
                                   <div className="flex items-center gap-3 text-sm flex-wrap" style={{ color: p.status === 'PAID' ? 'var(--ink)' : 'var(--faint)', textDecoration: p.status === 'PAID' ? undefined : 'line-through' }}>
                                     <span style={{ width: 86 }}>{plDate(p.paidAt)}</span>
-                                    <strong style={{ width: 80 }}>{zl(p.amount)}</strong>
+                                    <strong style={{ width: 80 }}>{zl(p.amount, p.currency || r.currency)}</strong>
                                     <span className="text-xs" style={{ color: 'var(--muted)' }}>
                                       {p.provider === 'tpay' ? (
                                         <>online (Tpay){p.title ? ` · ${p.title}` : ''}</>
@@ -550,15 +587,15 @@ export default function PaymentsScreen() {
                                     )}
                                     {p.provider === 'tpay' && p.mismatch && (
                                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded" title="Wpłacona kwota różni się od kwoty, na którą utworzono płatność" style={{ background: 'var(--warn-soft)', color: 'var(--warn)', display: 'inline-block', textDecoration: 'none' }}>
-                                        INNA KWOTA{typeof p.expected === 'number' ? ` (oczekiwano ${zl(p.expected)})` : ''}
+                                        INNA KWOTA{typeof p.expected === 'number' ? ` (oczekiwano ${zl(p.expected, r.currency)})` : ''}
                                       </span>
                                     )}
                                     {p.status === 'REFUNDED' && (
                                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded" style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--muted)', display: 'inline-block', textDecoration: 'none' }}>ZWRÓCONO</span>
                                     )}
                                     {p.status === 'PAID' && p.refundState === 'PARTIAL' && (
-                                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded" title={`Z tej wpłaty zostało ${zl(p.netAmount ?? 0)}`} style={{ background: 'var(--warn-soft)', color: 'var(--warn)', display: 'inline-block' }}>
-                                        ZWRÓCONO CZĘŚCIOWO · {zl(p.refundedAmount ?? 0)}
+                                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded" title={`Z tej wpłaty zostało ${zl(p.netAmount ?? 0, r.currency)}`} style={{ background: 'var(--warn-soft)', color: 'var(--warn)', display: 'inline-block' }}>
+                                        ZWRÓCONO CZĘŚCIOWO · {zl(p.refundedAmount ?? 0, r.currency)}
                                       </span>
                                     )}
                                     {p.status === 'PAID' && p.refundInFlight && (
@@ -590,7 +627,7 @@ export default function PaymentsScreen() {
                                   {(p.refunds ?? []).map((f) => (
                                     <div key={f.id} className="flex items-center gap-3 text-xs flex-wrap" style={{ color: f.status === 'FAILED' ? 'var(--faint)' : 'var(--muted)', paddingLeft: 16 }}>
                                       <span style={{ width: 118 }}>↳ {plDateTime(f.createdAt)}</span>
-                                      <strong style={{ width: 80, color: f.status === 'DONE' ? 'var(--ink)' : undefined, textDecoration: f.status === 'FAILED' ? 'line-through' : undefined }}>−{zl(f.amount)}</strong>
+                                      <strong style={{ width: 80, color: f.status === 'DONE' ? 'var(--ink)' : undefined, textDecoration: f.status === 'FAILED' ? 'line-through' : undefined }}>−{zl(f.amount, r.currency)}</strong>
                                       <span style={isUnresolved(f) ? { color: 'var(--err)', fontWeight: 700 } : undefined}>
                                         zwrot {isUnresolved(f) ? REFUND_STATUS.UNCERTAIN : REFUND_STATUS[f.status] ?? f.status}
                                       </span>
@@ -613,7 +650,7 @@ export default function PaymentsScreen() {
                             {/* Nowa wpłata */}
                             {!paid && (
                               <div className="flex items-center gap-2 flex-wrap">
-                                <input value={payAmount} onChange={(e) => setPayAmount(e.target.value.replace(/[^\d.,]/g, ''))} inputMode="decimal" placeholder="kwota" aria-label="Kwota wpłaty" className="rounded-[10px] border px-3 py-2 text-sm" style={{ borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--ink)', width: 110 }} />
+                                <input value={payAmount} onChange={(e) => setPayAmount(e.target.value.replace(/[^\d.,]/g, ''))} inputMode="decimal" placeholder={`kwota (${curOf(r)})`} title={`Kwota w walucie zgłoszenia: ${curOf(r)}`} aria-label="Kwota wpłaty" className="rounded-[10px] border px-3 py-2 text-sm" style={{ borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--ink)', width: 110 }} />
                                 <input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} aria-label="Data wpłaty" className="rounded-[10px] border px-3 py-2 text-sm" style={{ borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--ink)' }} />
                                 <select value={payMethod} onChange={(e) => setPayMethod(e.target.value as 'BANK_TRANSFER' | 'CASH' | 'ONLINE')} aria-label="Metoda" className="rounded-[10px] border px-3 py-2 text-sm" style={{ borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--ink)' }}>
                                   <option value="BANK_TRANSFER">Przelew</option>

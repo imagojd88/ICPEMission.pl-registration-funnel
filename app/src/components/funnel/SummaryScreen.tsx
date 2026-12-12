@@ -270,7 +270,7 @@ export default function SummaryScreen({ state, event, pricingConfig, onSubmit, o
                       {t('summary.room_n', { n: ri + 1 })}: {roomType ? roomLabel(roomType.name, i18n.language) : room.roomId}
                     </span>
                     <span className="text-sm font-semibold" style={{ color: 'var(--muted)' }}>
-                      {roomType ? `${money(roomType.perPerson)} ${roomType.priceUnit === 'room' ? t('room.per_room_night') : t('room.per_person_night')}` : ''}
+                      {roomType ? `${money(roomType.perPerson)} ${pricingConfig.roomPricePer === 'stay' ? (roomType.priceUnit === 'room' ? t('room.per_room_stay') : t('room.per_person_stay')) : roomType.priceUnit === 'room' ? t('room.per_room_night') : t('room.per_person_night')}` : ''}
                     </span>
                   </div>
                   {assignedNames.length > 0 && (
@@ -540,6 +540,14 @@ export default function SummaryScreen({ state, event, pricingConfig, onSubmit, o
                 {t('summary.transfer_title')}
               </h3>
 
+              {/* Waluta obca bez własnego rachunku: nigdy nie pokazujemy rachunku z innej waluty */}
+              {bankInfo?.pending && (
+                <p className="text-sm" style={{ color: 'var(--ink)' }}>
+                  {t('summary.transfer_pending', { currency: bankInfo.currency ?? pricingConfig.currency ?? '' })}
+                </p>
+              )}
+
+              {!bankInfo?.pending && (
               <div className="flex flex-col gap-0.5">
                 <span className="text-xs" style={{ color: 'var(--muted)' }}>
                   {t('summary.recipient')}
@@ -548,7 +556,9 @@ export default function SummaryScreen({ state, event, pricingConfig, onSubmit, o
                   {bankInfo?.recipient || 'ICPE Mission Polska'}
                 </span>
               </div>
+              )}
 
+              {!bankInfo?.pending && (
               <div className="flex items-center justify-between gap-2">
                 <div className="flex flex-col gap-0.5 min-w-0">
                   <span className="text-xs" style={{ color: 'var(--muted)' }}>
@@ -560,9 +570,10 @@ export default function SummaryScreen({ state, event, pricingConfig, onSubmit, o
                 </div>
                 {bankInfo?.account && <CopyButton text={bankInfo.account.replace(/\s/g, '')} />}
               </div>
+              )}
 
               {/* Przelewy z zagranicy: SWIFT, bank, adres banku — tylko poza wersją polską i tylko wypełnione */}
-              {!i18n.language.startsWith('pl') &&
+              {(!i18n.language.startsWith('pl') || bankInfo?.foreign) && !bankInfo?.pending &&
                 ([
                   ['summary.swift', bankInfo?.swift, true],
                   ['summary.bank', bankInfo?.bankName, false],

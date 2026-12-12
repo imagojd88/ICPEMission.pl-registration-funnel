@@ -35,6 +35,8 @@
     "level_until": "fino al {{date}}",
     "level_from": "dal {{date}}",
     "level_price": "da {{price}} / persona",
+    "currency_note": "La valuta dipende dal Paese di residenza: Polonia — PLN, resto d’Europa — EUR, altri Paesi — USD. Vedrai i prezzi definitivi dopo aver scelto il Paese nel modulo.",
+    "currency_current": "Prezzi in {{currency}} — in base al Paese di residenza.",
     "levels_note": "Vale il prezzo del giorno dell'iscrizione. L'importo comprende alloggio e pensione completa."
   },
   "invite": {
@@ -235,6 +237,9 @@
     "err_sold_out_one": "Camere “{{name}}” esaurite — scegli un altro tipo.",
     "err_sold_out": "Camere “{{name}}” esaurite — scegli un altro tipo o rimuovi una camera.",
     "per_room_night": "/ camera / notte",
+    "per_person_stay": "/ persona / soggiorno",
+    "per_room_stay": "/ camera / soggiorno",
+    "per_stay": "/ soggiorno",
     "dialog_title": "Controlla l'alloggio",
     "dialog_missing": "Non hai scelto una camera oppure non hai assegnato nessuno alla camera scelta.",
     "dialog_missing_hint": "Scegli una camera e seleziona le persone che vi dormiranno, oppure seleziona “Non ho bisogno di alloggio”.",
@@ -299,6 +304,7 @@
     "pay_now": "Paga ora · {{amount}}",
     "payment_secure": "🔒 Pagamento gestito da Tpay · BLIK / bonifico rapido",
     "transfer_title": "Dati per il bonifico",
+    "transfer_pending": "L’organizzatore invierà i dati per il bonifico in {{currency}} con un’e-mail separata.",
     "recipient": "Destinatario",
     "account": "Numero di conto",
     "ref_title": "Causale del bonifico",

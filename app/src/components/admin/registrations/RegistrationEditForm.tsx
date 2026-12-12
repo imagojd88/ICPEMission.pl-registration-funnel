@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect, useRef } from 'react'
 import { X, Plus, Trash2 } from 'lucide-react'
 import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
-import { computePrice, formatMoney, roomLabel, cleanDonation, pricingAt, warsawDate, eventAddons, addonLabel, addonLimit, addonPrice, displayDietary } from '@icpe/shared'
+import { pricingFor, availableCurrencies, baseCurrency, normalizeCurrency, type CurrencyCode, computePrice, formatMoney, roomLabel, cleanDonation, pricingAt, warsawDate, eventAddons, addonLabel, addonLimit, addonPrice, displayDietary } from '@icpe/shared'
 import { usePanelStale, STALE_SAVE_MESSAGE } from '@/lib/panelVersion'
 import { funnelPriceInput, isAccommodationOptional } from '../../../lib/funnelPrice'
 import type { PricingConfig } from '@icpe/shared'
@@ -42,8 +42,19 @@ export default function RegistrationEditForm({
   onClose: () => void
   onSaved: () => void
 }) {
-  // Cennik z poziomem cen z dnia zapisu — tak samo liczy API (cena z dnia rejestracji nie rośnie).
-  const pricingConfig = useMemo(() => pricingAt(eventPricing, warsawDate(registration.createdAt)), [eventPricing, registration.createdAt])
+  // Waluta zgłoszenia (zapisana przy rejestracji). Admin może ją zmienić — cena liczy się wtedy od nowa
+  // z cennika nowej waluty; API odmawia, gdy są już zaksięgowane wpłaty w starej walucie.
+  const origCurrency: CurrencyCode = normalizeCurrency(registration.currency) ?? baseCurrency(eventPricing)
+  const [regCurrency, setRegCurrency] = useState<CurrencyCode>(origCurrency)
+  const currencyChoices = useMemo(() => {
+    const list = availableCurrencies(eventPricing)
+    return list.includes(origCurrency) ? list : [origCurrency, ...list]
+  }, [eventPricing, origCurrency])
+  // Cennik w walucie zgłoszenia, z poziomem cen z dnia zapisu — tak samo liczy API (cena z dnia rejestracji nie rośnie).
+  const pricingConfig = useMemo(
+    () => pricingAt(pricingFor(eventPricing, regCurrency), warsawDate(registration.createdAt)),
+    [eventPricing, regCurrency, registration.createdAt],
+  )
 
   const roomTypes = pricingConfig.rooms ?? []
   const money = (n: number) => formatMoney(n, pricingConfig.currency, 'pl')
@@ -238,6 +249,8 @@ export default function RegistrationEditForm({
         discountCode: registration.discountCode,
         dietaryNotes: dietaryNotes.trim() || null,
         roomsReserved,
+        // Waluta idzie do API tylko przy świadomej zmianie (potwierdzonej w oknie przy wyborze).
+        ...(regCurrency !== origCurrency ? { currency: regCurrency, confirmCurrencyChange: true } : {}),
       })
       onSaved()
     } catch (e: unknown) {
@@ -362,7 +375,7 @@ export default function RegistrationEditForm({
                     <span className="text-sm font-semibold" style={{ color: 'var(--ink)' }}>Pokój {ri + 1}</span>
                     <select value={r.roomId} onChange={(e) => setRoomType(r.uid, e.target.value)} className={inputCls} style={{ ...inputStyle, flex: 1 }}>
                       {roomTypes.map((rt) => (
-                        <option key={rt.id} value={rt.id}>{roomLabel(rt.name, 'pl')} — {money(rt.perPerson)}{rt.priceUnit === 'room' ? ' za pokój' : '/os'} · maks. {rt.cap}</option>
+                        <option key={rt.id} value={rt.id}>{roomLabel(rt.name, 'pl')} — {money(rt.perPerson)}{rt.priceUnit === 'room' ? ' za pokój' : '/os'}{pricingConfig.roomPricePer === 'stay' ? ' za pobyt' : ''} · maks. {rt.cap}</option>
                       ))}
                     </select>
                     <button onClick={() => removeRoom(r.uid)} className="p-2 rounded-[8px]" style={{ color: 'var(--err)', background: 'none', border: 'none', cursor: 'pointer' }}><Trash2 size={15} /></button>
@@ -474,6 +487,41 @@ export default function RegistrationEditForm({
           {!pricingConfig.free && priced && (
             <section className="flex flex-col gap-2">
               <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--faint)' }}>Cena</p>
+              {currencyChoices.length > 1 && (
+                <div className="flex flex-col gap-1 rounded-[12px] px-3 py-2 text-sm" style={{ border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--ink)' }}>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span>Waluta zgłoszenia</span>
+                    <select
+                      value={regCurrency}
+                      aria-label="Waluta zgłoszenia"
+                      className={inputCls}
+                      style={{ ...inputStyle, width: 110 }}
+                      onChange={(e) => {
+                        const next = e.target.value as CurrencyCode
+                        if (next === regCurrency) return
+                        if (next !== origCurrency && (registration.paidAmount ?? 0) > 0) {
+                          setError(`Nie można zmienić waluty: to zgłoszenie ma już zaksięgowane wpłaty w ${origCurrency}. Zwróć albo cofnij te wpłaty w zakładce „Płatności” albo anuluj zgłoszenie i utwórz nowe w walucie ${next}.`)
+                          return
+                        }
+                        if (next !== origCurrency && !window.confirm(
+                          `Zmienić walutę zgłoszenia z ${origCurrency} na ${next}?\n\nCena, harmonogram wpłat, dodatki i maile będą liczone z cennika ${next} (stałe kwoty, bez przeliczania po kursie). ` +
+                          `Rabat kwotowy, kwota końcowa wpisana ręcznie i darowizna NIE są przeliczane — sprawdź je poniżej, bo od teraz oznaczają kwoty w ${next}.\n\nZmiana zostanie zapisana po kliknięciu „Zapisz”.`,
+                        )) return
+                        setError(null)
+                        setRegCurrency(next)
+                      }}
+                    >
+                      {currencyChoices.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                    {regCurrency !== origCurrency && (
+                      <span className="text-xs font-semibold" style={{ color: 'var(--warn)' }}>zmiana z {origCurrency} — niezapisana</span>
+                    )}
+                  </div>
+                  <span className="text-xs" style={{ color: 'var(--muted)' }}>
+                    Ustalona przy rejestracji z kraju zamieszkania gościa. Zmiana przelicza zgłoszenie wg cennika wybranej waluty; niemożliwa, gdy są już zaksięgowane wpłaty.
+                  </span>
+                </div>
+              )}
               <div className="rounded-[12px] overflow-hidden text-sm" style={{ border: '1px solid var(--border)', background: 'var(--surface)' }}>
                 {participants.map((p, i) => {
                   const l = lineFor(i)

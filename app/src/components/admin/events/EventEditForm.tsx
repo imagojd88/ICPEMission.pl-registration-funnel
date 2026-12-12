@@ -6,6 +6,7 @@ import AgeDiscountsEditor, { bracketsFromRows, rowsFromBrackets, type AgeDiscoun
 import DietOptionsSelect from './DietOptionsSelect'
 import AddonsEditor, { addonsToRows, rowsToAddons, addonsError, type AddonRow } from './AddonsEditor'
 import ConfigHistorySection from './ConfigHistorySection'
+import CurrencyPricingEditor, { currencyFormsFrom, currencyFormsToConfig, currencyFormsToTransfers, currencyFormsError, type CurrencyForms } from './CurrencyPricingEditor'
 import { clientStamp, usePanelStale, STALE_SAVE_MESSAGE } from '@/lib/panelVersion'
 import { PriceUnitSelect, priceHint } from './RoomPriceFields'
 import RoomStockFields from './RoomStockFields'
@@ -41,7 +42,7 @@ import {
   type Place,
 } from '@/lib/api'
 import { SUPERTITLE_PRESETS, isPresetSupertitle } from '@/lib/supertitles'
-import { DEFAULT_PRICING, mergePricingConfig, overlayKnown } from '@icpe/shared'
+import { DEFAULT_PRICING, mergePricingConfig, overlayKnown, PAYMENT_INFO_MANAGED } from '@icpe/shared'
 import type { PricingConfig } from '@icpe/shared'
 
 /** Języki dodatkowe eventu (PL i EN są zawsze). */
@@ -168,6 +169,8 @@ export default function EventEditForm({
   // Dodatki z limitem (np. dostawka, łóżeczko turystyczne) + ich zajętość z API.
   const [addonRows, setAddonRows] = useState<AddonRow[]>([])
   const [addonUsage, setAddonUsage] = useState<Record<string, number>>({})
+  // Stałe cenniki walut obcych (EUR / USD) + dane do przelewu w tych walutach.
+  const [curForms, setCurForms] = useState<CurrencyForms>({})
   // ORYGINAŁ konfiguracji wczytany z API — formularz nakłada na niego swoje pola (mergePricingConfig),
   // żeby nie zgubić kluczy, których nie obsługuje. `configRev` wraca do API przy zapisie.
   const origRef = useRef<{ pricing: unknown; customFields: unknown; paymentInfo: unknown; theme: unknown; configRev?: number }>({ pricing: null, customFields: null, paymentInfo: null, theme: null })
@@ -297,6 +300,7 @@ export default function EventEditForm({
         const pc = cfg.pricingConfig
         origRef.current = { pricing: pc ?? null, customFields: cfg.customFields ?? null, paymentInfo: cfg.paymentInfo ?? null, theme: cfg.theme ?? null, configRev: cfg.configRev }
         setAddonRows(addonsToRows(pc?.addons))
+        setCurForms(currencyFormsFrom(pc, cfg.paymentInfo))
         setAddonUsage(cfg.addonUsage ?? {})
         setEventType(cfg.type ?? '')
         setNameMap((cfg.title as Record<string, string>) ?? {})
@@ -432,14 +436,39 @@ export default function EventEditForm({
     return out
   }
 
+  /** Cennik do zapisu: bazowy + cenniki walut (`currencies`) wyliczone względem ostatecznych id pokoi / poziomów. */
   function buildPricing(): PricingConfig {
+    const built = buildBasePricingFields()
+    const base = mergePricingConfig(origRef.current.pricing, built)
+    const currencies = currencyFormsToConfig(curForms, base)
+    return Object.keys(currencies).length ? mergePricingConfig(origRef.current.pricing, { ...built, currencies }) : base
+  }
+  /** Cennik bazowy (bez walut obcych) — podstawa edytora cenników walut. */
+  function buildBasePricing(): PricingConfig {
+    return mergePricingConfig(origRef.current.pricing, buildBasePricingFields())
+  }
+  /** Dane do przelewu: pola główne (waluta bazowa) + osobne zestawy dla walut obcych. */
+  function buildPaymentInfo() {
+    const byCurrency = currencyFormsToTransfers(curForms, currency)
+    return {
+      recipient: bankRecipient.trim(),
+      account: bankAccount.trim(),
+      ...(bankSwift.trim() ? { swift: bankSwift.trim() } : {}),
+      ...(bankName.trim() ? { bankName: bankName.trim() } : {}),
+      ...(bankAddress.trim() ? { bankAddress: bankAddress.trim() } : {}),
+      ...(eventOperator.trim() ? { operator: eventOperator.trim() } : {}),
+      ...(Object.keys(byCurrency).length ? { byCurrency } : {}),
+    }
+  }
+
+  function buildBasePricingFields(): PricingConfig {
     const n = parseInt(nights) || 0
     const roomIds = roomIdMap()
     const tiers = rowsToTiers(tierRows, (key) => roomIds.get(key))
     const addons = rowsToAddons(addonRows)
-    // Nakładamy pola formularza na ORYGINALNIE wczytany cennik: klucze, których ten formularz nie zna
-    // (na poziomie cennika, pokoju, progu wiekowego, poziomu cen, dodatku), zostają; usunięte tu — znikają.
-    return mergePricingConfig(origRef.current.pricing, {
+    // Pola formularza; `buildPricing` nakłada je na ORYGINALNIE wczytany cennik: klucze, których ten formularz
+    // nie zna (na poziomie cennika, pokoju, progu wiekowego, poziomu cen, dodatku), zostają; usunięte tu — znikają.
+    return ({
       free: isFree,
       currency,
       formationFee: parseFloat(formationFee) || 0,
@@ -548,6 +577,8 @@ export default function EventEditForm({
     if (planFormError(planForm)) { setError(planFormError(planForm)); return }
     if (tiersError(tierRows)) { setError(tiersError(tierRows)); return }
     if (addonsError(addonRows)) { setError(addonsError(addonRows)); return }
+    // Cennik waluty obcej musi być kompletny — brak kwoty oznaczałby cenę 0 w tej walucie.
+    if (!isFree && currencyFormsError(buildPricing())) { setError(currencyFormsError(buildPricing())); return }
     // Nowa wersja panelu na serwerze → ta karta nie zapisuje (mogłaby skasować nowsze ustawienia).
     if (stalePanel) { setError(STALE_SAVE_MESSAGE); return }
     // Nocleg przy 0 nocach: pokoje kosztowałyby 0 zł, a gość nie widziałby wyboru noclegu.
@@ -597,14 +628,7 @@ export default function EventEditForm({
         slug,
         theme,
         enabledFields: { phone: true, address: true, dietary: true, children: true },
-        paymentInfo: overlayKnown(origRef.current.paymentInfo, {
-          recipient: bankRecipient.trim(),
-          account: bankAccount.trim(),
-          ...(bankSwift.trim() ? { swift: bankSwift.trim() } : {}),
-          ...(bankName.trim() ? { bankName: bankName.trim() } : {}),
-          ...(bankAddress.trim() ? { bankAddress: bankAddress.trim() } : {}),
-          ...(eventOperator.trim() ? { operator: eventOperator.trim() } : {}),
-        }, ['recipient', 'account', 'swift', 'bankName', 'bankAddress', 'operator']),
+        paymentInfo: overlayKnown(origRef.current.paymentInfo, buildPaymentInfo(), PAYMENT_INFO_MANAGED),
         customFields: buildCustomFields(),
         locales,
         isEvergreen: false,
@@ -654,14 +678,7 @@ export default function EventEditForm({
       customFields: buildCustomFields() as EventConfig['customFields'],
       theme: buildTheme() as EventConfig['theme'],
       locales: [...activeLocales],
-      paymentInfo: {
-          recipient: bankRecipient.trim(),
-          account: bankAccount.trim(),
-          ...(bankSwift.trim() ? { swift: bankSwift.trim() } : {}),
-          ...(bankName.trim() ? { bankName: bankName.trim() } : {}),
-          ...(bankAddress.trim() ? { bankAddress: bankAddress.trim() } : {}),
-          ...(eventOperator.trim() ? { operator: eventOperator.trim() } : {}),
-        },
+      paymentInfo: buildPaymentInfo(),
     },
   }
 
@@ -880,7 +897,7 @@ export default function EventEditForm({
       </Section>
 
       <Section title="Cennik">
-        <Field label="Waluta (kwoty wpisujesz w tej walucie)">
+        <Field label="Waluta bazowa (kwoty poniżej wpisujesz w tej walucie; cenniki EUR / USD dodasz niżej, w „Cenniki w walutach”)">
           <select value={currency} onChange={(e) => setCurrency(e.target.value as 'PLN' | 'EUR' | 'USD')} className={inputCls} style={{ ...inputStyle, maxWidth: 200 }}>
             <option value="PLN">PLN (zł)</option>
             <option value="EUR">EUR (€)</option>
@@ -889,9 +906,9 @@ export default function EventEditForm({
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Opłata formacyjna"><Input value={formationFee} onChange={(e) => setFormationFee(e.target.value)} inputMode="numeric" /></Field>
-          <Field label="Wyżywienie / doba (zł)"><Input value={mealsFee} onChange={(e) => setMealsFee(e.target.value)} inputMode="numeric" /></Field>
-          <Field label="Transport (zł)"><Input value={transport} onChange={(e) => setTransport(e.target.value)} inputMode="numeric" /></Field>
-          <Field label="Pościel / os (zł)"><Input value={bedding} onChange={(e) => setBedding(e.target.value)} inputMode="numeric" /></Field>
+          <Field label={`Wyżywienie — cały pobyt, od osoby (${currency === 'PLN' ? 'zł' : currency})`}><Input value={mealsFee} onChange={(e) => setMealsFee(e.target.value)} inputMode="numeric" /></Field>
+          <Field label={`Transport (${currency === 'PLN' ? 'zł' : currency})`}><Input value={transport} onChange={(e) => setTransport(e.target.value)} inputMode="numeric" /></Field>
+          <Field label={`Pościel / os (${currency === 'PLN' ? 'zł' : currency})`}><Input value={bedding} onChange={(e) => setBedding(e.target.value)} inputMode="numeric" /></Field>
         </div>
 
         {/* Pokoje */}
@@ -931,6 +948,17 @@ export default function EventEditForm({
               baseMeals={mealsFee}
               baseFormation={formationFee}
               nights={parseInt(nights) || 0}
+              currencyLabel={currency === 'PLN' ? 'zł' : currency}
+            />
+          )}
+          {!isFree && (
+            <CurrencyPricingEditor
+              base={buildBasePricing()}
+              forms={curForms}
+              onChange={setCurForms}
+              transferEnabled={payTransfer}
+              inputCls={inputCls}
+              inputStyle={inputStyle}
             />
           )}
           {!isFree && (
@@ -1278,6 +1306,11 @@ export default function EventEditForm({
         </p>
         <p className="text-xs" style={{ color: 'var(--faint)' }}>
           Pokazywane na stronie zapisów przy płatności przelewem. Tytuł przelewu (numer zgłoszenia) tworzy się automatycznie.
+        </p>
+        <p className="text-xs" style={{ color: 'var(--faint)' }}>
+          To są dane dla waluty bazowej eventu ({currency}). Rachunki dla cenników w innych walutach (EUR / USD) wpisujesz w sekcji
+          Cennik ▸ „Cenniki w walutach” ▸ zakładka waluty ▸ „Dane do przelewu w …”.
+          {Object.keys(currencyFormsToTransfers(curForms, currency)).length > 0 && ` Wpisane: ${Object.entries(currencyFormsToTransfers(curForms, currency)).map(([c, t]) => `${c}${t.account ? '' : ' (bez numeru rachunku)'}`).join(', ')}.`}
         </p>
       </Section>
 
