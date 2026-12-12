@@ -10,6 +10,7 @@ const InviteConfirm = lazy(() => import('./pages/InviteConfirm'))
 const GuestInvitePage = lazy(() => import('./pages/GuestInvitePage'))
 const ManageRegistration = lazy(() => import('./pages/ManageRegistration'))
 const DeskPage = lazy(() => import('./pages/DeskPage'))
+const LiveScreen = lazy(() => import('./pages/LiveScreen'))
 
 function LoadingFallback() {
   return (
@@ -34,6 +35,8 @@ export default function App() {
           <Route path="/g/:token" element={<GuestInvitePage />} />
           <Route path="/z/:token" element={<ManageRegistration />} />
           {/* Recepcja: stanowisko przyjęć gości (pomocnicy eventu i admini), PL / EN / IT. */}
+          {/* „Ekran na żywo” na rzutnik: liczniki zapisów eventu (publiczny, z tajnym kluczem ?k=). */}
+          <Route path="/live/:slug" element={<LiveScreen />} />
           <Route path="/recepcja" element={<DeskPage />} />
           <Route path="/recepcja/:instanceId" element={<DeskPage />} />
           {/* Wejście panelu przez prawdziwy plik panel.html — omija zatruty cache

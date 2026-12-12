@@ -22,6 +22,7 @@ import { CoursesModule } from './courses/courses.module';
 import { IcpeGoModule } from './icpe-go/icpe-go.module';
 import { DeskModule } from './desk/desk.module';
 import { BookNewsletterModule } from './book-newsletter/book-newsletter.module';
+import { LiveScreenModule } from './live/live-screen.module';
 
 @Module({
   imports: [
@@ -48,6 +49,7 @@ import { BookNewsletterModule } from './book-newsletter/book-newsletter.module';
     IcpeGoModule,
     DeskModule,
     BookNewsletterModule,
+    LiveScreenModule,
   ],
 })
 export class AppModule {}

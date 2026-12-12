@@ -235,6 +235,20 @@ model EventInstance {
   updatedAt            DateTime        @updatedAt
 }
 
+/// „Ekran na żywo” (publiczna strona pokazowa /live/<slug>?k=<klucz> na rzutnik). OSOBNA tabela, a nie pola
+/// `EventInstance`: wiersz instancji jest zwracany w całości przez publiczne `GET /r/:slug`, trafia do historii
+/// konfiguracji i do klonów — klucz nie może tamtędy wyciec. Brak wiersza = ekran wyłączony.
+model EventLiveScreen {
+  instanceId String   @id
+  enabled    Boolean  @default(false)
+  // Losowy klucz z linku (32 znaki base64url). null = jeszcze nie wygenerowany. Nowy klucz unieważnia stary link.
+  key        String?
+  // Poziom prywatności listy: name (imię + pierwsza litera nazwiska + kraj) | country (tylko kraj) | off (same liczniki).
+  privacy    String   @default("name")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
 // Lekkie potwierdzenie obecności dla eventów typu STANDALONE (bez noclegu, bezpłatne).
 model EventRsvp {
   id         String        @id @default(cuid())

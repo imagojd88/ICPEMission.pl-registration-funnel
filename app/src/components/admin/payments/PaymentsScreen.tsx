@@ -82,6 +82,12 @@ function zl(n: number, currency?: string | null): string {
   const cur = String(currency || 'PLN').toUpperCase()
   return `${Number.isInteger(v) ? v : v.toFixed(2).replace('.', ',')} ${cur === 'PLN' ? 'zł' : cur}`
 }
+/** Prowizja jako procent kwoty rozliczonej wpłaty, np. „ (4,37%)”; pusty napis, gdy brak danych. */
+function feePct(fee: number | null | undefined, settled: number | null | undefined): string {
+  const f = Number(fee), s = Number(settled)
+  if (!Number.isFinite(f) || !Number.isFinite(s) || s <= 0) return ''
+  return ` (${((f / s) * 100).toFixed(2).replace('.', ',')}%)`
+}
 const curOf = (r: { currency?: string | null }) => String(r.currency || 'PLN').toUpperCase()
 /** Nazwa operatora wpłaty online („Tpay” / „Stripe”); dla innych źródeł pusty napis. */
 const operatorOf = (p: { provider?: string | null }) => ONLINE_OPERATORS[String(p.provider ?? '')] ?? ''
@@ -704,7 +710,7 @@ export default function PaymentsScreen() {
                                           {p.fee.settlementCurrency && p.fee.settlementCurrency !== curOf(p) && p.fee.settled !== null
                                             ? `Wpłata ${zl(p.amount, p.currency)} → rozliczono ${zl(p.fee.settled, p.fee.settlementCurrency)}${p.fee.exchangeRate ? ` (kurs ${p.fee.exchangeRate.toFixed(4).replace('.', ',')})` : ''} · `
                                             : ''}
-                                          Prowizja Stripe: {zl(p.fee.fee ?? 0, p.fee.settlementCurrency)} · {p.fee.movements > 1 ? 'Netto po zwrotach' : 'Netto'}: <strong style={{ color: 'var(--ink)' }}>{zl(p.fee.net ?? 0, p.fee.settlementCurrency)}</strong>
+                                          Prowizja Stripe: {zl(p.fee.fee ?? 0, p.fee.settlementCurrency)}{feePct(p.fee.fee, p.fee.settled)} · {p.fee.movements > 1 ? 'Netto po zwrotach' : 'Netto'}: <strong style={{ color: 'var(--ink)' }}>{zl(p.fee.net ?? 0, p.fee.settlementCurrency)}</strong>
                                         </span>
                                       )}
                                       <button type="button" disabled={feeBusyId === p.id} onClick={() => { void handleRefreshFee(p) }} className="inline-flex items-center gap-1 rounded-[8px] border px-2 py-0.5" style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--ink)', cursor: 'pointer', textDecoration: 'none' }}>

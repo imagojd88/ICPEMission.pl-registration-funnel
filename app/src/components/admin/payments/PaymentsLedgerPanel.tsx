@@ -86,7 +86,7 @@ export default function PaymentsLedgerPanel({ instanceId, eventTitle, refreshKey
                     </td>
                     <td className={cell}>{t.refundsCount > 0 ? <>{zl(t.refunds, t.currency)} <span style={{ color: 'var(--muted)' }}>({t.refundsCount})</span></> : '0'}</td>
                     <td className={cell}>
-                      {isStripe ? (t.settlement.length > 0 ? t.settlement.map((s) => <span key={s.currency} className="block">{zl(s.fee, s.currency)}</span>) : '—') : '—'}
+                      {isStripe ? (t.settlement.length > 0 ? t.settlement.map((s) => <span key={s.currency} className="block">{zl(s.fee, s.currency)}{s.currency === t.currency && t.gross > 0 ? ` (${((s.fee / t.gross) * 100).toFixed(2).replace('.', ',')}%)` : ''}</span>) : '—') : '—'}
                     </td>
                     <td className={cell}>
                       {isStripe

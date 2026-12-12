@@ -6,6 +6,7 @@ import AgeDiscountsEditor, { bracketsFromRows, rowsFromBrackets, type AgeDiscoun
 import DietOptionsSelect from './DietOptionsSelect'
 import AddonsEditor, { addonsToRows, rowsToAddons, addonsError, type AddonRow } from './AddonsEditor'
 import ConfigHistorySection from './ConfigHistorySection'
+import LiveScreenSection from './LiveScreenSection'
 import CurrencyPricingEditor, { currencyFormsFrom, currencyFormsToConfig, currencyFormsToTransfers, currencyFormsError, type CurrencyForms } from './CurrencyPricingEditor'
 import { clientStamp, usePanelStale, STALE_SAVE_MESSAGE } from '@/lib/panelVersion'
 import { PriceUnitSelect, priceHint } from './RoomPriceFields'
@@ -1313,6 +1314,9 @@ export default function EventEditForm({
           {Object.keys(currencyFormsToTransfers(curForms, currency)).length > 0 && ` Wpisane: ${Object.entries(currencyFormsToTransfers(curForms, currency)).map(([c, t]) => `${c}${t.account ? '' : ' (bez numeru rachunku)'}`).join(', ')}.`}
         </p>
       </Section>
+
+      {/* Ekran na żywo (rzutnik): osobna trasa API, zapis od razu — poza cennikiem i „Zapisz zmiany” */}
+      <LiveScreenSection instanceId={editTarget.instanceId} slug={editTarget.slug} />
 
       {/* Historia zmian cennika: stan sprzed każdego zapisu + przywracanie */}
       <ConfigHistorySection instanceId={editTarget.instanceId} onRestored={() => { setError(null); setReloadKey((k) => k + 1) }} />

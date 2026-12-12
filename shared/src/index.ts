@@ -14,3 +14,5 @@ export * from './addons';
 export * from './configMerge';
 export * from './dashboard';
 export * from './currencies';
+export * from './liveScreen';
+export * from './qr';

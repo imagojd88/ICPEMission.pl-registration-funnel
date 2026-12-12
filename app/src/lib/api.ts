@@ -9,6 +9,8 @@ import type {
   PriceInput,
   PriceResult,
   RegistrationStatus,
+  LivePayload,
+  LivePrivacy,
 } from '@icpe/shared'
 
 // ---------------------------------------------------------------------------
@@ -1505,6 +1507,57 @@ export function restoreConfigVersion(instanceId: string, historyId: string, clie
     headers: authHeaders(),
     body: JSON.stringify({ _client: client }),
   })
+}
+
+// ── „Ekran na żywo” (strona pokazowa /live/<slug>?k=<klucz>) ────────────────
+
+export interface LiveScreenSettings {
+  enabled: boolean
+  privacy: LivePrivacy
+  /** klucz z linku; null = jeszcze nie wygenerowany */
+  key: string | null
+  slug: string | null
+  appUrl: string
+}
+
+export function getLiveScreenSettings(instanceId: string): Promise<LiveScreenSettings> {
+  return apiFetch(`/admin/instances/${instanceId}/live-screen`, { headers: authHeaders() })
+}
+
+/** Włącz / wyłącz i poziom prywatności — zapis od razu (osobno od „Zapisz zmiany” eventu). */
+export function updateLiveScreenSettings(instanceId: string, patch: { enabled?: boolean; privacy?: LivePrivacy }): Promise<LiveScreenSettings> {
+  return apiFetch(`/admin/instances/${instanceId}/live-screen`, { method: 'PATCH', headers: authHeaders(), body: JSON.stringify(patch) })
+}
+
+/** Nowy klucz — stary link przestaje działać. */
+export function rotateLiveScreenKey(instanceId: string): Promise<LiveScreenSettings> {
+  return apiFetch(`/admin/instances/${instanceId}/live-screen/rotate-key`, { method: 'POST', headers: authHeaders(), body: '{}' })
+}
+
+/**
+ * Publiczny odczyt ekranu. Wynik rozróżnia: dane · 404 (zły / wyłączony klucz) · błąd przejściowy
+ * (sieć, uśpione API, 429, 5xx) — przy tym ostatnim ekran zostawia ostatni stan.
+ */
+export async function fetchLiveScreen(slug: string, key: string, timeoutMs = 8000): Promise<{ kind: 'ok'; data: LivePayload } | { kind: 'gone' } | { kind: 'error' }> {
+  if (!API_URL) return { kind: 'error' }
+  const ctl = new AbortController()
+  const timer = setTimeout(() => ctl.abort(), timeoutMs)
+  try {
+    const res = await fetch(`${API_URL}/live/${encodeURIComponent(slug)}?k=${encodeURIComponent(key)}`, {
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+      signal: ctl.signal,
+    })
+    if (res.status === 404) return { kind: 'gone' }
+    if (!res.ok) return { kind: 'error' }
+    const data = (await res.json()) as LivePayload
+    if (!data || typeof data !== 'object' || !data.stats) return { kind: 'error' }
+    return { kind: 'ok', data }
+  } catch {
+    return { kind: 'error' }
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 /** Edycja istniejącego eventu (instancji). */
