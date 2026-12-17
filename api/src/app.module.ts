@@ -23,6 +23,7 @@ import { IcpeGoModule } from './icpe-go/icpe-go.module';
 import { DeskModule } from './desk/desk.module';
 import { BookNewsletterModule } from './book-newsletter/book-newsletter.module';
 import { LiveScreenModule } from './live/live-screen.module';
+import { LandingModule } from './landing/landing.module';
 
 @Module({
   imports: [
@@ -50,6 +51,7 @@ import { LiveScreenModule } from './live/live-screen.module';
     DeskModule,
     BookNewsletterModule,
     LiveScreenModule,
+    LandingModule,
   ],
 })
 export class AppModule {}

@@ -249,6 +249,21 @@ model EventLiveScreen {
   updatedAt  DateTime @updatedAt
 }
 
+// „Strona wydarzenia” (landing page pod /r/<slug>): lista gotowych sekcji z treścią w pięciu językach.
+// Osobna tabela (nie pole EventInstance ani RegistrationPage): wiersz instancji i strona serii wracają w całości
+// w publicznym GET /r/:slug, trafiają do historii konfiguracji i do klonu, a zapis strony serii nie ma ochrony wersji.
+// `rev` rośnie przy każdym zapisie — zapis ze starej karty panelu (inne `rev`) dostaje 409.
+model EventLanding {
+  instanceId String   @id
+  enabled    Boolean  @default(false)
+  // LandingConfig z shared/src/landing.ts: { version: 1, sections: [...], seo? }
+  config     Json
+  rev        Int      @default(0)
+  updatedBy  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
 // Lekkie potwierdzenie obecności dla eventów typu STANDALONE (bez noclegu, bezpłatne).
 model EventRsvp {
   id         String        @id @default(cuid())

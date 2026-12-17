@@ -13,6 +13,7 @@ import {
 } from '../admin/personal-os.mapper';
 import { resumeUptimeMonitor } from '../integrations/uptime-keepalive';
 import { netPaidByPayment } from '../payments/refund-ledger';
+import { readPublicLanding } from '../landing/landing.service';
 
 /** Po ilu dniach od końca eventu automat przełącza go na CLOSED (→ zakładka „Poprzednie"). */
 export const AUTO_CLOSE_DAYS = 7;
@@ -374,7 +375,11 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
   async getSlugConfig(slug: string, locale: string) {
     const { page, instance } = await this.findBySlug(slug);
     const seriesType = (page.series as { type?: string }).type ?? 'ONE_TIME';
+    // „Strona wydarzenia” (landing): pole `landing` pojawia się TYLKO, gdy landing jest włączony i ma widoczne
+    // sekcje — event bez landingu dostaje odpowiedź identyczną jak dotąd (bez nowego klucza).
+    const landing = await readPublicLanding(this.prisma, instance.id, this.logger);
     return {
+      ...(landing ? { landing: { rev: landing.rev, ...landing.config } } : {}),
       instanceId: instance.id,
       status: instance.status,
       locale,

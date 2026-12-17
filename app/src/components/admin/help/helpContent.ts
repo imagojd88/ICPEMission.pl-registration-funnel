@@ -18,7 +18,7 @@
  * przepisujemy dosłownie z interfejsu, w cudzysłowach „…”.
  */
 
-export const HELP_UPDATED = '2026-12-12'
+export const HELP_UPDATED = '2026-12-17'
 
 export type HelpBlock =
   | { type: 'p'; text: string }
@@ -716,6 +716,47 @@ export const HELP_SECTIONS: HelpSection[] = [
           ] },
           { type: 'note', tone: 'warn', text: 'Link zawiera tajny klucz — kto go ma, widzi ekran. Nie wklejaj go do slajdów ani na czat. Kod QR na ekranie prowadzi do strony zapisu (`/r/…`), nie do ekranu. „Wygeneruj nowy klucz” unieważnia stary link od razu; odznaczenie „Ekran na żywo włączony” wyłącza stronę (pokazuje „This screen is not available”).' },
           { type: 'note', tone: 'warn', text: 'Przed wydarzeniem otwórz ekran kilka minut wcześniej. Jeśli serwer API (`icpe-api` na Render) jest uśpiony, pierwsze wczytanie może trwać około minuty — w tym czasie ekran pokazuje „Connecting…”. Otwarta strona odpytuje serwer co 5 sekund, więc potem już go nie uśpi.' },
+        ],
+      },
+      {
+        id: 'eventy-strona-wydarzenia',
+        title: 'Strona wydarzenia (landing page)',
+        blocks: [
+          { type: 'p', text: '„Strona wydarzenia” to rozbudowana strona prezentująca event i ośrodek — internetowa wersja broszury. Wyświetla się pod adresem eventu (`/r/<slug>`), a przycisk „Zapisz się” otwiera na niej dotychczasowy formularz (`/r/<slug>#rejestracja`). Istniejące linki i kody QR do `/r/<slug>` działają bez zmian. Dopóki strona jest wyłączona, goście widzą dokładnie to, co dotąd.' },
+          { type: 'steps', items: [
+            '„Eventy” ▸ „Edytuj” przy evencie ▸ sekcja „Strona wydarzenia (landing page)” (nad „Ekran na żywo”).',
+            'Kliknij „Wczytaj treść startową: United In Mission 2027” (gotowy komplet sekcji w pięciu językach) albo „Importuj JSON” (plik wyeksportowany z innego eventu). Potwierdź zastąpienie treści.',
+            'Popraw teksty: wybierz „Język treści” (PL / EN / IT / 한국어 / 中文), kliknij „Edytuj” przy sekcji i zmień pola. Strzałki ustawiają kolejność sekcji, ikona oka ukrywa sekcję przed gośćmi, kosz ją usuwa.',
+            'Kliknij „Zapisz i otwórz podgląd” — strona otworzy się w nowej karcie, także gdy jest wyłączona (podgląd działa tylko w przeglądarce zalogowanej do panelu).',
+            'Gdy wszystko się zgadza, zaznacz „Strona wydarzenia włączona” i kliknij „Zapisz stronę wydarzenia”.',
+          ] },
+          { type: 'note', tone: 'warn', text: 'Ta sekcja ma WŁASNY przycisk zapisu. „Zapisz zmiany” na dole formularza eventu NIE zapisuje strony wydarzenia — i odwrotnie. Niezapisane zmiany są oznaczone napisem „niezapisane zmiany” w nagłówku sekcji.' },
+          { type: 'table', head: ['Sekcja', 'Co zawiera'], rows: [
+            ['„Nagłówek (hero)”', 'Zdjęcie tła, nadtytuł, tytuł, data i miejsce (puste = z systemu), krótkie hasło, przycisk zapisu. Przed startem zapisów pod nagłówkiem jest odliczanie ze strefą czasową i zapis na listę oczekującą — te same co na dotychczasowej stronie.'],
+            ['„O wydarzeniu”', 'Tekst, opcjonalne zdjęcie, „fakty w skrócie” (duży napis + opis) i listy wypunktowań.'],
+            ['„Wykładowcy”', 'Karty ze zdjęciem, imionami i notką — pobierane z „Gości specjalnych” eventu. Pole „Karta »kolejni goście wkrótce«” dodaje kartę z takim napisem.'],
+            ['„Ośrodek i galeria”', 'Opis, siatka zdjęć (kliknięcie powiększa; strzałki i Esc na klawiaturze), podpisy, listy.'],
+            ['„Zakwaterowanie i cennik”', 'Tabela z systemu: typy zakwaterowania, ceny końcowe za cały pobyt na każdym poziomie cen, ceny dzieci wg progów wiekowych, „Liczba ograniczona: zostało 2 z 4” dla typów z limitem. W panelu ustawiasz tylko nagłówek, wstęp i listy (np. „W cenie”).'],
+            ['„Rodziny i diety”, „Dojazd”', 'Tekst, zdjęcie, listy; w „Dojeździe” adres i przycisk „Otwórz w Mapach Google” (zwykły link — mapa nie jest osadzana).'],
+            ['„Harmonogram wpłat”', 'Raty z planu wpłat eventu (procent, nazwa w języku gościa, termin) i zdanie o wyższym zadatku dla wybranych typów. W panelu: nagłówek, wstęp, zasady tekstowe.'],
+            ['„Pytania i odpowiedzi (FAQ)”', 'Pytanie i odpowiedź; na stronie rozwijane po kliknięciu.'],
+            ['„Informacja (blok tekstu)”', 'Wyróżniony blok z nagłówkiem i tekstem, np. o wspólnej ewangelizacji po rekolekcjach.'],
+            ['„Kontakt”, „Wezwanie do zapisu”', 'Adres e-mail jako przycisk; końcowy pas z tytułem i przyciskiem zapisu.'],
+          ] },
+          { type: 'note', tone: 'info', text: 'Cen, rat i liczby wolnych pokoi nie wpisuje się ręcznie — strona liczy je z cennika eventu tym samym silnikiem co formularz, więc zawsze zgadzają się z kwotą w zgłoszeniu. Zmiana cennika albo harmonogramu w „Edytuj event” od razu zmienia stronę wydarzenia.' },
+          { type: 'list', items: [
+            'Waluta cen: jak w formularzu — wg kraju zamieszkania. Na stronie wydarzenia gość jeszcze nie podał kraju, więc działa reguła językowa (polski → PLN, angielski i włoski → EUR, koreański i chiński → USD) z dopiskiem, że ostateczna waluta zależy od kraju. Event z jednym cennikiem pokazuje jedną walutę.',
+            'Języki: brak tłumaczenia nie psuje strony — gość widzi wersję angielską, a gdy jej nie ma, polską. Przy języku i przy sekcji panel pokazuje liczbę brakujących tłumaczeń. Język (np. 中文) pojawia się w przełączniku na stronie tylko, gdy jest włączony w „Językach” eventu.',
+            'Listy wypunktowań: jedna linia = jeden punkt; kolejność linii musi być taka sama w każdym języku.',
+            'Zdjęcia: „Wgraj” (z komputera), „Z galerii” (wcześniej wgrane) albo adres — ścieżka pliku strony zaczynająca się od „/” lub adres „https://”. Wymiary zdjęcia panel odczytuje sam (strona rezerwuje miejsce i nie „skacze” przy wczytywaniu). „Kadr” (np. `center 30%`) przesuwa widoczny fragment zdjęcia.',
+            'Przycisk zapisu: przed startem zapisów prowadzi do odliczania i listy oczekującej; po starcie — do formularza; po zamknięciu eventu zamiast przycisku jest „Rejestracja zamknięta”. Osiągnięcie limitu miejsc nie zmienia przycisku (limit miejsc sam nie zamyka zapisów — patrz „Limit miejsc i limity pokoi”).',
+            'Linki z maili (osobiste zaproszenie, przypomnienie o niedokończonym zgłoszeniu) i adres `/r/<slug>#rejestracja` otwierają od razu formularz, z pominięciem strony wydarzenia.',
+            'Na telefonie po przewinięciu strony u dołu ekranu jest pasek z ceną „od” i przyciskiem zapisu.',
+            'Eventy typu „spotkanie otwarte (RSVP)” i „na zaproszenie” nie mają strony wydarzenia.',
+          ] },
+          { type: 'p', text: 'Eksport i import. „Eksportuj JSON” pobiera plik z całą treścią strony (wszystkie sekcje i języki). „Importuj JSON” wczytuje taki plik do formularza — tak kopiuje się stronę między eventami albo robi kopię zapasową przed większą zmianą. Import zastępuje sekcje w formularzu, ale niczego nie zapisuje, dopóki nie klikniesz „Zapisz stronę wydarzenia”. Klon eventu nie kopiuje strony wydarzenia — przenieś ją eksportem i importem.' },
+          { type: 'note', tone: 'warn', text: 'Komunikat „Strona wydarzenia została w międzyczasie zmieniona… NIC nie zostało zapisane” oznacza, że ktoś zapisał stronę z innej karty albo innego komputera po tym, jak otworzyłeś formularz. Kliknij „Najpierw pobierz moją wersję (JSON)”, potem „Wczytaj aktualną wersję z serwera” i nanieś zmiany ponownie (albo zaimportuj pobrany plik, jeśli Twoja wersja ma zastąpić tamtą).' },
+          { type: 'note', tone: 'info', text: 'Podgląd linku w komunikatorach (WhatsApp, Messenger, iMessage) pokazuje ogólny tytuł strony rejestracji, a nie tytuł i zdjęcie wydarzenia. Tytuł, opis i zdjęcie strony ustawiają się dopiero w przeglądarce gościa (karta przeglądarki, zakładki, historia), a komunikatory nie uruchamiają skryptów strony. Własny podgląd linku wymaga osobnej pracy po stronie serwera strony.' },
         ],
       },
     ],

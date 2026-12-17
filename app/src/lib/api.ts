@@ -11,6 +11,7 @@ import type {
   RegistrationStatus,
   LivePayload,
   LivePrivacy,
+  LandingConfig,
 } from '@icpe/shared'
 
 // ---------------------------------------------------------------------------
@@ -485,6 +486,8 @@ export interface EventConfig {
   addonAvailability?: Record<string, number>
   /** Czy event ma aktywny kod rabatowy (flaga z API; bez niej lejek sprawdza cennik). */
   hasDiscountCodes?: boolean
+  /** „Strona wydarzenia” (landing): tylko gdy włączona — widoczne sekcje w kolejności; brak = event bez landingu. */
+  landing?: (LandingConfig & { rev?: number }) | null
 }
 
 export async function getEventConfig(slug: string, locale = 'pl'): Promise<EventConfig> {
@@ -503,6 +506,7 @@ export async function getEventConfig(slug: string, locale = 'pl'): Promise<Event
       roomAvailability: (raw.roomAvailability as Record<string, number> | undefined) ?? {},
       addonAvailability: (raw.addonAvailability as Record<string, number> | undefined) ?? {},
       hasDiscountCodes: typeof raw.hasDiscountCodes === 'boolean' ? raw.hasDiscountCodes : undefined,
+      landing: raw.landing && typeof raw.landing === 'object' ? (raw.landing as EventConfig['landing']) : null,
     }
   } catch {
     return {
@@ -1558,6 +1562,30 @@ export async function fetchLiveScreen(slug: string, key: string, timeoutMs = 800
   } finally {
     clearTimeout(timer)
   }
+}
+
+// ── „Strona wydarzenia” (landing page pod /r/<slug>) ────────────────────────
+
+export interface EventLandingAdmin {
+  enabled: boolean
+  /** numer wersji — odsyłany przy zapisie; inny niż w bazie → 409 */
+  rev: number
+  config: LandingConfig
+  updatedAt: string | null
+  updatedBy: string | null
+  slug: string | null
+  /** uwagi z normalizacji przy zapisie (co pominięto) */
+  problems?: string[]
+}
+
+/** Pełna konfiguracja landingu (także wyłączonego, z ukrytymi sekcjami) — tylko zalogowany admin. */
+export function getEventLanding(instanceId: string): Promise<EventLandingAdmin> {
+  return apiFetch(`/admin/instances/${instanceId}/landing`, { headers: authHeaders() })
+}
+
+/** Zapis landingu z ochroną wersji (`rev` z ostatniego odczytu). Konflikt → błąd ze `status: 409`. */
+export function saveEventLanding(instanceId: string, body: { rev: number; enabled?: boolean; config?: LandingConfig }): Promise<EventLandingAdmin> {
+  return apiFetch(`/admin/instances/${instanceId}/landing`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify(body) })
 }
 
 /** Edycja istniejącego eventu (instancji). */

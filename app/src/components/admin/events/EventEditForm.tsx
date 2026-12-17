@@ -7,6 +7,7 @@ import DietOptionsSelect from './DietOptionsSelect'
 import AddonsEditor, { addonsToRows, rowsToAddons, addonsError, type AddonRow } from './AddonsEditor'
 import ConfigHistorySection from './ConfigHistorySection'
 import LiveScreenSection from './LiveScreenSection'
+import LandingEditorSection from './LandingEditorSection'
 import CurrencyPricingEditor, { currencyFormsFrom, currencyFormsToConfig, currencyFormsToTransfers, currencyFormsError, type CurrencyForms } from './CurrencyPricingEditor'
 import { clientStamp, usePanelStale, STALE_SAVE_MESSAGE } from '@/lib/panelVersion'
 import { PriceUnitSelect, priceHint } from './RoomPriceFields'
@@ -1314,6 +1315,11 @@ export default function EventEditForm({
           {Object.keys(currencyFormsToTransfers(curForms, currency)).length > 0 && ` Wpisane: ${Object.entries(currencyFormsToTransfers(curForms, currency)).map(([c, t]) => `${c}${t.account ? '' : ' (bez numeru rachunku)'}`).join(', ')}.`}
         </p>
       </Section>
+
+      {/* Strona wydarzenia (landing page): osobna tabela i trasa API z własnym numerem wersji — poza cennikiem i „Zapisz zmiany” */}
+      {eventType !== 'STANDALONE' && eventType !== 'INVITE' && (
+        <LandingEditorSection instanceId={editTarget.instanceId} slug={editTarget.slug} locales={activeLocales} />
+      )}
 
       {/* Ekran na żywo (rzutnik): osobna trasa API, zapis od razu — poza cennikiem i „Zapisz zmiany” */}
       <LiveScreenSection instanceId={editTarget.instanceId} slug={editTarget.slug} />

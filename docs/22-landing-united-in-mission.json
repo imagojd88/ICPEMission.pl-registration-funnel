@@ -1,0 +1,1000 @@
+{
+  "kind": "icpe-landing",
+  "version": 1,
+  "slug": "united-in-mission",
+  "landing": {
+    "version": 1,
+    "sections": [
+      {
+        "id": "hero",
+        "type": "hero",
+        "visible": true,
+        "kicker": {
+          "pl": "Międzynarodowe Rekolekcje ICPE Mission",
+          "en": "International ICPE Mission Retreat",
+          "it": "Ritiro internazionale ICPE Mission",
+          "ko": "ICPE Mission 국제 피정",
+          "zh": "ICPE Mission 国际避静"
+        },
+        "title": {
+          "pl": "United In Mission 2027",
+          "en": "United In Mission 2027",
+          "it": "United In Mission 2027",
+          "ko": "United In Mission 2027",
+          "zh": "United In Mission 2027"
+        },
+        "dateText": {
+          "pl": "22–27 sierpnia 2027",
+          "en": "22–27 August 2027",
+          "it": "22–27 agosto 2027",
+          "ko": "2027년 8월 22일(일) – 27일(금)",
+          "zh": "2027年8月22日（主日）– 27日（周五）"
+        },
+        "placeText": {
+          "pl": "Ośrodek Wypoczynkowo-Konferencyjny h2o · Kiczyce, Polska",
+          "en": "h2o Conference and Retreat Centre · Kiczyce, Poland",
+          "it": "Centro conferenze e ritiri h2o · Kiczyce, Polonia",
+          "ko": "h2o 콘퍼런스·휴양 센터 · 폴란드 키치체(Kiczyce)",
+          "zh": "h2o 会议休闲中心 · 波兰 基奇采（Kiczyce）"
+        },
+        "lead": {
+          "pl": "Pięć dni uwielbienia, formacji, wspólnoty i czasu dla rodzin. Cały ośrodek nad jeziorem jest tylko dla nas.",
+          "en": "Five days of worship, formation, fellowship and family time. The whole lakeside centre is reserved for us.",
+          "it": "Cinque giorni di lode, formazione, fraternità e tempo per le famiglie. L'intero centro sul lago è riservato a noi.",
+          "ko": "찬양과 양성, 친교, 그리고 가족과 함께하는 닷새. 호숫가 센터 전체를 우리만 사용합니다.",
+          "zh": "五天的赞美、培育、共融与家庭时光。整个湖畔中心只供我们使用。"
+        },
+        "image": {
+          "src": "/events/united-in-mission/main.jpg",
+          "w": 1200,
+          "h": 800,
+          "alt": {
+            "pl": "Budynek główny i baseny",
+            "en": "Main building and swimming pools",
+            "it": "Edificio principale e piscine",
+            "ko": "본관과 수영장",
+            "zh": "主楼与游泳池"
+          },
+          "pos": "center 60%"
+        },
+        "showCountdown": true,
+        "showSpots": false
+      },
+      {
+        "id": "about",
+        "type": "about",
+        "visible": true,
+        "kicker": {
+          "pl": "O rekolekcjach",
+          "en": "About the retreat",
+          "it": "Il ritiro",
+          "ko": "피정 소개",
+          "zh": "关于避静"
+        },
+        "title": {
+          "pl": "Wszystkie wspólnoty ICPE Mission w jednym miejscu",
+          "en": "All ICPE Mission communities in one place",
+          "it": "Tutte le comunità ICPE Mission in un solo luogo",
+          "ko": "모든 ICPE Mission 공동체가 한자리에",
+          "zh": "ICPE Mission 所有团体齐聚一堂"
+        },
+        "body": {
+          "pl": "Zapraszamy członków i przyjaciół wspólnot ICPE Mission z całego świata: osoby samotne, małżeństwa i rodziny z dziećmi w każdym wieku.\n\nW cenie są noclegi, pełne wyżywienie, udział w całym programie oraz korzystanie z basenów i boisk ośrodka.",
+          "en": "Members and friends of ICPE Mission communities from all over the world are welcome: single people, married couples and families with children of all ages.\n\nThe price includes accommodation, full board, the whole programme and use of the centre's swimming pools and sports courts.",
+          "it": "Sono invitati i membri e gli amici delle comunità ICPE Mission di tutto il mondo: persone singole, coppie di sposi e famiglie con bambini di ogni età.\n\nIl prezzo comprende l'alloggio, la pensione completa, l'intero programma e l'uso delle piscine e dei campi sportivi del centro.",
+          "ko": "전 세계 ICPE Mission 공동체의 회원과 벗들을 초대합니다. 독신자, 부부, 모든 연령의 자녀를 둔 가족 모두 환영합니다.\n\n참가비에는 숙박, 하루 세 끼 식사, 전체 프로그램, 센터 수영장과 운동장 이용이 포함됩니다.",
+          "zh": "诚邀世界各地 ICPE Mission 团体的成员和朋友参加：单身人士、夫妇以及带各年龄子女的家庭。\n\n费用包括住宿、一日三餐、全部活动，以及中心游泳池和运动场的使用。"
+        },
+        "facts": [
+          {
+            "value": {
+              "pl": "22–27.08.2027",
+              "en": "22–27 Aug 2027",
+              "it": "22–27.08.2027",
+              "ko": "2027.8.22–27",
+              "zh": "2027.8.22–27"
+            },
+            "label": {
+              "pl": "niedziela – piątek, 5 nocy",
+              "en": "Sunday to Friday, 5 nights",
+              "it": "da domenica a venerdì, 5 notti",
+              "ko": "일요일–금요일, 5박",
+              "zh": "主日至周五，共5晚"
+            }
+          },
+          {
+            "value": {
+              "pl": "Kiczyce",
+              "en": "Kiczyce",
+              "it": "Kiczyce",
+              "ko": "키치체 Kiczyce",
+              "zh": "基奇采 Kiczyce"
+            },
+            "label": {
+              "pl": "koło Skoczowa, południe Polski",
+              "en": "near Skoczów, southern Poland",
+              "it": "vicino a Skoczów, Polonia meridionale",
+              "ko": "폴란드 남부, 스코추프 인근",
+              "zh": "波兰南部，斯科丘夫附近"
+            }
+          },
+          {
+            "value": {
+              "pl": "Pełne wyżywienie",
+              "en": "Full board",
+              "it": "Pensione completa",
+              "ko": "하루 세 끼 제공",
+              "zh": "一日三餐"
+            },
+            "label": {
+              "pl": "od kolacji w niedzielę do obiadu w piątek",
+              "en": "from Sunday dinner to Friday lunch",
+              "it": "dalla cena di domenica al pranzo di venerdì",
+              "ko": "일요일 저녁부터 금요일 점심까지",
+              "zh": "自主日晚餐至周五午餐"
+            }
+          },
+          {
+            "value": {
+              "pl": "200 miejsc",
+              "en": "200 places",
+              "it": "200 posti",
+              "ko": "200명",
+              "zh": "200个名额"
+            },
+            "label": {
+              "pl": "dorośli i dzieci łącznie",
+              "en": "adults and children together",
+              "it": "adulti e bambini insieme",
+              "ko": "어른과 어린이 합계",
+              "zh": "成人与儿童合计"
+            }
+          }
+        ],
+        "image": {
+          "src": "/events/united-in-mission/lake1.jpg",
+          "w": 1125,
+          "h": 750,
+          "alt": {
+            "pl": "Jezioro przy ośrodku",
+            "en": "The lake by the centre",
+            "it": "Il lago accanto al centro",
+            "ko": "센터 옆 호수",
+            "zh": "中心旁的湖"
+          }
+        }
+      },
+      {
+        "id": "speakers",
+        "type": "speakers",
+        "visible": true,
+        "title": {
+          "pl": "Wykładowcy",
+          "en": "Guest speakers",
+          "it": "Relatori",
+          "ko": "초청 강사",
+          "zh": "主讲嘉宾"
+        },
+        "note": {
+          "pl": "Kolejnych gości ogłosimy wkrótce!",
+          "en": "More speakers will be announced soon!",
+          "it": "Altri relatori saranno annunciati presto!",
+          "ko": "더 많은 강사가 곧 발표됩니다!",
+          "zh": "更多讲员即将公布！"
+        },
+        "people": [
+          {
+            "name": {
+              "pl": "Giuseppe i Loredana Schillizzi",
+              "en": "Giuseppe & Loredana Schillizzi",
+              "it": "Giuseppe e Loredana Schillizzi",
+              "ko": "Giuseppe & Loredana Schillizzi",
+              "zh": "Giuseppe & Loredana Schillizzi"
+            },
+            "bio": {
+              "pl": "Członkowie-założyciele wspólnoty Dio Vivente na Sycylii. Od stycznia 2026 r. Giuseppe pełni funkcję Moderatora ICPE Mission.",
+              "en": "Founding members of the Dio Vivente community in Sicily. Since January 2026 Giuseppe has served as Moderator of ICPE Mission.",
+              "it": "Membri fondatori della comunità Dio Vivente in Sicilia. Da gennaio 2026 Giuseppe è Moderatore di ICPE Mission.",
+              "ko": "시칠리아 디오 비벤테(Dio Vivente) 공동체의 창립 회원. 2026년 1월부터 주세페는 ICPE Mission의 모더레이터로 봉사하고 있습니다.",
+              "zh": "西西里 Dio Vivente 团体的创始成员。自2026年1月起，Giuseppe 担任 ICPE Mission 的总负责人（Moderator）。"
+            },
+            "photo": "/events/united-in-mission/g_b.jpg"
+          },
+          {
+            "name": {
+              "pl": "Anna i Mario Cappello",
+              "en": "Anna & Mario Cappello",
+              "it": "Anna e Mario Cappello",
+              "ko": "Anna & Mario Cappello",
+              "zh": "Anna & Mario Cappello"
+            },
+            "bio": {
+              "pl": "Założyciele wspólnoty ICPE Mission oraz inicjatywy humanitarnej HopeXchange.",
+              "en": "Founders of ICPE Mission and of the humanitarian initiative HopeXchange.",
+              "it": "Fondatori di ICPE Mission e dell'iniziativa umanitaria HopeXchange.",
+              "ko": "ICPE Mission과 인도주의 활동 HopeXchange의 설립자.",
+              "zh": "ICPE Mission 及人道援助项目 HopeXchange 的创办人。"
+            },
+            "photo": "/events/united-in-mission/g_d.jpg"
+          },
+          {
+            "name": {
+              "pl": "Mike i Patricia Papenkordt",
+              "en": "Mike & Patricia Papenkordt",
+              "it": "Mike e Patricia Papenkordt",
+              "ko": "Mike & Patricia Papenkordt",
+              "zh": "Mike & Patricia Papenkordt"
+            },
+            "bio": {
+              "pl": "Mike wchodzi w skład Rady Międzynarodowej wspólnoty ICPE Mission. Wraz z żoną mieszkają i posługują w Niemczech.",
+              "en": "Mike is a member of the International Council of ICPE Mission. He and his wife live and serve in Germany.",
+              "it": "Mike fa parte del Consiglio Internazionale di ICPE Mission. Con sua moglie vive e presta servizio in Germania.",
+              "ko": "마이크는 ICPE Mission 국제 평의회 위원입니다. 아내와 함께 독일에서 살며 봉사하고 있습니다.",
+              "zh": "Mike 是 ICPE Mission 国际委员会成员。他与妻子在德国生活和服务。"
+            },
+            "photo": "/events/united-in-mission/g_a.jpg"
+          },
+          {
+            "name": {
+              "pl": "kardynał Grzegorz Ryś",
+              "en": "Cardinal Grzegorz Ryś",
+              "it": "Cardinale Grzegorz Ryś",
+              "ko": "그제고시 리시 추기경 (Grzegorz Ryś)",
+              "zh": "格热戈日·雷希枢机 (Grzegorz Ryś)"
+            },
+            "bio": {
+              "pl": "Arcybiskup metropolita krakowski.",
+              "en": "Archbishop of Kraków.",
+              "it": "Arcivescovo metropolita di Cracovia.",
+              "ko": "크라쿠프 대교구장 대주교.",
+              "zh": "克拉科夫总主教。"
+            },
+            "photo": "/events/united-in-mission/g_rys.jpg"
+          },
+          {
+            "name": {
+              "pl": "ks. Alliston Fernandes",
+              "en": "Fr. Alliston Fernandes",
+              "it": "P. Alliston Fernandes",
+              "ko": "알리스턴 페르난데스 신부 (Fr. Alliston Fernandes)",
+              "zh": "阿利斯顿·费尔南德斯神父 (Fr. Alliston Fernandes)"
+            },
+            "bio": {
+              "pl": "Kapłan ze wspólnoty ICPE Mission Priests. Posługiwał w wielu krajach, między innymi na Malcie i w Nowej Zelandii. Zaangażowany w formację seminarzystów, rekolekcje, spotkania modlitwy o uzdrowienie i wydarzenia ewangelizacyjne.",
+              "en": "Member of the ICPE Mission Priests, he ministered across numerous countries (including Malta and New Zealand) and has been involved in seminarian formation, retreats, healing/prayer sessions, and evangelization events.",
+              "it": "Membro degli ICPE Mission Priests, ha svolto il suo ministero in numerosi Paesi (tra cui Malta e Nuova Zelanda) ed è impegnato nella formazione dei seminaristi, in ritiri, incontri di preghiera e di guarigione ed eventi di evangelizzazione.",
+              "ko": "ICPE Mission 사제단(ICPE Mission Priests) 소속. 몰타와 뉴질랜드를 비롯한 여러 나라에서 사목했으며, 신학생 양성, 피정, 치유 기도 모임, 복음화 행사에 함께해 왔습니다.",
+              "zh": "ICPE Mission 司铎团（ICPE Mission Priests）成员，曾在马耳他、新西兰等多个国家服务，参与修士培育、避静、治愈祈祷聚会和福传活动。"
+            },
+            "photo": "/events/united-in-mission/g_af.jpg"
+          }
+        ]
+      },
+      {
+        "id": "venue",
+        "type": "venue",
+        "visible": true,
+        "kicker": {
+          "pl": "Miejsce",
+          "en": "The venue",
+          "it": "Il luogo",
+          "ko": "장소",
+          "zh": "地点"
+        },
+        "title": {
+          "pl": "Ośrodek h2o w Kiczycach",
+          "en": "The h2o centre in Kiczyce",
+          "it": "Il centro h2o a Kiczyce",
+          "ko": "키치체의 h2o 센터",
+          "zh": "基奇采的 h2o 中心"
+        },
+        "lead": {
+          "pl": "Zielony, ogrodzony teren nad jeziorem: domki, hotel i hostel, sale konferencyjne, restauracja, baseny i place zabaw. Adres: ul. Ochabska 133, 43-430 Kiczyce.",
+          "en": "A green, fenced site by a lake: cabins, a hotel and a hostel, conference halls, a restaurant, swimming pools and playgrounds. Address: ul. Ochabska 133, 43-430 Kiczyce, Poland.",
+          "it": "Un'area verde e recintata sul lago: casette, hotel e ostello, sale conferenze, ristorante, piscine e aree gioco. Indirizzo: ul. Ochabska 133, 43-430 Kiczyce, Polonia.",
+          "ko": "호숫가의 푸르고 울타리가 있는 부지: 오두막, 호텔과 호스텔, 회의장, 식당, 수영장, 놀이터. 주소: ul. Ochabska 133, 43-430 Kiczyce, Poland.",
+          "zh": "湖畔绿意盎然、有围栏的园区：小木屋、酒店和旅舍、会议厅、餐厅、游泳池和游乐场。地址：ul. Ochabska 133, 43-430 Kiczyce, Poland。"
+        },
+        "gallery": [
+          {
+            "src": "/events/united-in-mission/main.jpg",
+            "w": 1200,
+            "h": 800,
+            "caption": {
+              "pl": "Budynek główny i baseny",
+              "en": "Main building and swimming pools",
+              "it": "Edificio principale e piscine",
+              "ko": "본관과 수영장",
+              "zh": "主楼与游泳池"
+            }
+          },
+          {
+            "src": "/events/united-in-mission/cabins.jpg",
+            "w": 1200,
+            "h": 800,
+            "caption": {
+              "pl": "Domki wśród drzew",
+              "en": "Cabins among the trees",
+              "it": "Casette tra gli alberi",
+              "ko": "나무 사이의 오두막",
+              "zh": "树林间的小木屋"
+            }
+          },
+          {
+            "src": "/events/united-in-mission/lake2.jpg",
+            "w": 1200,
+            "h": 800,
+            "caption": {
+              "pl": "Jezioro przy ośrodku",
+              "en": "The lake by the centre",
+              "it": "Il lago accanto al centro",
+              "ko": "센터 옆 호수",
+              "zh": "中心旁的湖"
+            }
+          },
+          {
+            "src": "/events/united-in-mission/hall.jpg",
+            "w": 1200,
+            "h": 800,
+            "caption": {
+              "pl": "Sala konferencyjna",
+              "en": "Conference hall",
+              "it": "Sala conferenze",
+              "ko": "회의장",
+              "zh": "会议厅"
+            }
+          },
+          {
+            "src": "/events/united-in-mission/restaurant.jpg",
+            "w": 1500,
+            "h": 1002,
+            "caption": {
+              "pl": "Restauracja",
+              "en": "Restaurant",
+              "it": "Ristorante",
+              "ko": "식당",
+              "zh": "餐厅"
+            }
+          },
+          {
+            "src": "/events/united-in-mission/gazebo.jpg",
+            "w": 1500,
+            "h": 844,
+            "caption": {
+              "pl": "Altana na pomoście",
+              "en": "Gazebo on the pier",
+              "it": "Gazebo sul pontile",
+              "ko": "선착장의 정자",
+              "zh": "栈道上的凉亭"
+            }
+          },
+          {
+            "src": "/events/united-in-mission/hotel2.jpg",
+            "w": 1500,
+            "h": 1000,
+            "caption": {
+              "pl": "Pokój dla dwóch osób",
+              "en": "Room for two",
+              "it": "Camera per due",
+              "ko": "2인실",
+              "zh": "双人房"
+            }
+          },
+          {
+            "src": "/events/united-in-mission/twin.jpg",
+            "w": 1500,
+            "h": 1000,
+            "caption": {
+              "pl": "Pokój z łóżkami pojedynczymi",
+              "en": "Room with single beds",
+              "it": "Camera con letti singoli",
+              "ko": "싱글 침대 객실",
+              "zh": "单人床房间"
+            }
+          },
+          {
+            "src": "/events/united-in-mission/hostel.jpg",
+            "w": 1000,
+            "h": 1500,
+            "caption": {
+              "pl": "Pokój wieloosobowy",
+              "en": "Shared room",
+              "it": "Camera condivisa",
+              "ko": "다인실",
+              "zh": "多人房"
+            }
+          },
+          {
+            "src": "/events/united-in-mission/hotel1.jpg",
+            "w": 1080,
+            "h": 1350,
+            "caption": {
+              "pl": "Pokój w hotelu",
+              "en": "Hotel room",
+              "it": "Camera in hotel",
+              "ko": "호텔 객실",
+              "zh": "酒店房间"
+            }
+          },
+          {
+            "src": "/events/united-in-mission/playground.jpg",
+            "w": 1500,
+            "h": 863,
+            "caption": {
+              "pl": "Plac zabaw",
+              "en": "Playground",
+              "it": "Parco giochi",
+              "ko": "놀이터",
+              "zh": "游乐场"
+            }
+          },
+          {
+            "src": "/events/united-in-mission/dining.jpg",
+            "w": 1500,
+            "h": 807,
+            "caption": {
+              "pl": "Jadalnia",
+              "en": "Dining room",
+              "it": "Sala da pranzo",
+              "ko": "식당 내부",
+              "zh": "餐厅内景"
+            }
+          },
+          {
+            "src": "/events/united-in-mission/park.jpg",
+            "w": 1200,
+            "h": 800,
+            "caption": {
+              "pl": "Teren nad jeziorem",
+              "en": "The grounds by the lake",
+              "it": "L'area verde sul lago",
+              "ko": "호숫가 부지",
+              "zh": "湖畔园区"
+            }
+          }
+        ],
+        "lists": [
+          {
+            "title": {
+              "pl": "Na miejscu",
+              "en": "On site",
+              "it": "Sul posto",
+              "ko": "시설",
+              "zh": "设施"
+            },
+            "items": [
+              {
+                "pl": "dwie sale konferencyjne, w tym duża na wspólne spotkania",
+                "en": "two conference halls, including a large one for plenary sessions",
+                "it": "due sale conferenze, di cui una grande per gli incontri comuni",
+                "ko": "회의장 2곳(전체 모임용 대회의장 포함)",
+                "zh": "两个会议厅，其中一个为全体聚会用的大厅"
+              },
+              {
+                "pl": "restauracja i jadalnia na terenie ośrodka",
+                "en": "restaurant and dining room on site",
+                "it": "ristorante e sala da pranzo all'interno del centro",
+                "ko": "센터 안의 식당",
+                "zh": "中心内设餐厅"
+              },
+              {
+                "pl": "baseny zewnętrzne, czynne codziennie 13:30–18:30",
+                "en": "outdoor swimming pools, open daily 13:30–18:30",
+                "it": "piscine all'aperto, aperte ogni giorno 13:30–18:30",
+                "ko": "야외 수영장, 매일 13:30–18:30 운영",
+                "zh": "室外游泳池，每天 13:30–18:30 开放"
+              },
+              {
+                "pl": "boiska, plac zabaw i sala zabaw dla dzieci",
+                "en": "sports courts, a playground and an indoor playroom for children",
+                "it": "campi sportivi, parco giochi e sala giochi per bambini",
+                "ko": "운동장, 놀이터, 어린이 실내 놀이방",
+                "zh": "运动场、游乐场和儿童室内游戏室"
+              },
+              {
+                "pl": "pomosty i ścieżka nad jeziorem",
+                "en": "piers and a path by the lake",
+                "it": "pontili e sentiero lungo il lago",
+                "ko": "호숫가 산책로와 선착장",
+                "zh": "湖边栈道与小径"
+              }
+            ]
+          },
+          {
+            "title": {
+              "pl": "Pobyt",
+              "en": "Your stay",
+              "it": "Il soggiorno",
+              "ko": "일정",
+              "zh": "行程安排"
+            },
+            "items": [
+              {
+                "pl": "zakwaterowanie w niedzielę 22 sierpnia od godz. 15:00",
+                "en": "check-in on Sunday 22 August from 15:00",
+                "it": "arrivo domenica 22 agosto dalle ore 15:00",
+                "ko": "입실: 8월 22일(일) 15:00부터",
+                "zh": "入住：8月22日（主日）15:00 起"
+              },
+              {
+                "pl": "pierwszy posiłek: kolacja w niedzielę",
+                "en": "first meal: dinner on Sunday",
+                "it": "primo pasto: cena di domenica",
+                "ko": "첫 식사: 일요일 저녁",
+                "zh": "第一餐：主日晚餐"
+              },
+              {
+                "pl": "ostatni posiłek: obiad w piątek 27 sierpnia",
+                "en": "last meal: lunch on Friday 27 August",
+                "it": "ultimo pasto: pranzo di venerdì 27 agosto",
+                "ko": "마지막 식사: 8월 27일(금) 점심",
+                "zh": "最后一餐：8月27日（周五）午餐"
+              },
+              {
+                "pl": "wymeldowanie w piątek do godz. 9:00",
+                "en": "check-out on Friday by 9:00",
+                "it": "partenza venerdì entro le ore 9:00",
+                "ko": "퇴실: 금요일 9:00까지",
+                "zh": "退房：周五 9:00 前"
+              },
+              {
+                "pl": "cisza nocna 22:00–6:00; na terenie ośrodka nie spożywamy alkoholu",
+                "en": "quiet hours 22:00–6:00; no alcohol on the premises",
+                "it": "silenzio notturno 22:00–6:00; nel centro non si consumano alcolici",
+                "ko": "정숙 시간 22:00–6:00, 센터 안에서는 음주 금지",
+                "zh": "安静时间 22:00–6:00；中心内禁止饮酒"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "pricing",
+        "type": "pricing",
+        "visible": true,
+        "kicker": {
+          "pl": "Zakwaterowanie i ceny",
+          "en": "Accommodation and prices",
+          "it": "Alloggio e prezzi",
+          "ko": "숙소와 참가비",
+          "zh": "住宿与费用"
+        },
+        "title": {
+          "pl": "Cztery opcje, trzy progi cenowe",
+          "en": "Four options, three price levels",
+          "it": "Quattro opzioni, tre fasce di prezzo",
+          "ko": "네 가지 선택, 세 단계 요금",
+          "zh": "四种选择，三个价格阶段"
+        },
+        "lead": {
+          "pl": "Ceny za cały pobyt: 5 nocy z pełnym wyżywieniem. Obowiązuje cena z dnia zapisu, dlatego wcześniejsza rejestracja jest tańsza.",
+          "en": "Prices for the whole stay: 5 nights with full board. The price on the day you register applies, so registering earlier costs less.",
+          "it": "Prezzi per l'intero soggiorno: 5 notti in pensione completa. Vale il prezzo del giorno dell'iscrizione: chi si iscrive prima paga meno.",
+          "ko": "전체 일정 요금입니다(5박, 하루 세 끼 포함). 신청한 날의 요금이 적용되므로 일찍 신청할수록 저렴합니다.",
+          "zh": "以下为全程费用（5晚，含一日三餐）。以报名当天的价格为准，越早报名越优惠。"
+        },
+        "lists": [
+          {
+            "title": {
+              "pl": "W cenie",
+              "en": "Included",
+              "it": "Compreso nel prezzo",
+              "ko": "포함 사항",
+              "zh": "费用包含"
+            },
+            "items": [
+              {
+                "pl": "5 noclegów z pościelą",
+                "en": "5 nights with bed linen",
+                "it": "5 notti con biancheria da letto",
+                "ko": "5박(침구 포함)",
+                "zh": "5晚住宿（含床上用品）"
+              },
+              {
+                "pl": "pełne wyżywienie: 5 śniadań, 5 obiadów, 5 kolacji",
+                "en": "full board: 5 breakfasts, 5 lunches, 5 dinners",
+                "it": "pensione completa: 5 colazioni, 5 pranzi, 5 cene",
+                "ko": "하루 세 끼: 아침 5회, 점심 5회, 저녁 5회",
+                "zh": "一日三餐：5顿早餐、5顿午餐、5顿晚餐"
+              },
+              {
+                "pl": "udział w całym programie rekolekcji",
+                "en": "the whole retreat programme",
+                "it": "l'intero programma del ritiro",
+                "ko": "피정 전체 프로그램",
+                "zh": "避静全部活动"
+              },
+              {
+                "pl": "baseny, boiska, plac zabaw i sala zabaw",
+                "en": "swimming pools, sports courts, playground and playroom",
+                "it": "piscine, campi sportivi, parco giochi e sala giochi",
+                "ko": "수영장, 운동장, 놀이터, 놀이방",
+                "zh": "游泳池、运动场、游乐场和游戏室"
+              }
+            ]
+          },
+          {
+            "items": [
+              {
+                "pl": "Miejsce w pokoju z innymi gośćmi — Pokoje kobiet i mężczyzn osobno; rodziny mieszkają razem.",
+                "en": "Place in a shared room — Separate rooms for women and men; families stay together.",
+                "it": "Posto in camera condivisa — Camere separate per donne e uomini; le famiglie alloggiano insieme.",
+                "ko": "다인실 침대 1개 — 여성과 남성은 방을 따로 씁니다. 가족은 함께 지냅니다.",
+                "zh": "多人房床位 — 男女分房；家庭成员同住。"
+              },
+              {
+                "pl": "Pokój dla dwóch osób — Dla małżeństwa; pokój tylko dla pary. Liczba ograniczona: 18 pokoi.",
+                "en": "Room for two — For a married couple; the room is for the couple only. Limited: 18 rooms.",
+                "it": "Camera per due — Per una coppia di sposi; camera riservata alla coppia. Numero limitato: 18 camere.",
+                "ko": "2인실 — 부부용. 부부만 사용하는 방입니다. 한정 수량: 18실.",
+                "zh": "双人房 — 供夫妇使用，整间房只住这对夫妇。数量有限：18间。"
+              },
+              {
+                "pl": "Pokój jednoosobowy — Pokój tylko dla jednej osoby. Liczba ograniczona: 4 pokoje.",
+                "en": "Single room — A room for one person only. Limited: 4 rooms.",
+                "it": "Camera singola — Camera per una sola persona. Numero limitato: 4 camere.",
+                "ko": "1인실 — 한 사람만 사용하는 방입니다. 한정 수량: 4실.",
+                "zh": "单人房 — 整间房只住一人。数量有限：4间。"
+              },
+              {
+                "pl": "Domek na wyłączność — Cały domek (do 10–11 miejsc) dla jednej rodziny lub grupy. Bardzo ograniczona liczba: 4 domki.",
+                "en": "Private cabin — A whole cabin (up to 10–11 beds) for one family or group. Very limited: 4 cabins.",
+                "it": "Casetta in esclusiva — Un'intera casetta (fino a 10–11 posti) per una famiglia o un gruppo. Numero molto limitato: 4 casette.",
+                "ko": "오두막 단독 사용 — 한 가족 또는 한 그룹이 오두막 한 채(최대 10–11명)를 통째로 사용합니다. 매우 한정: 4채.",
+                "zh": "整栋小木屋 — 一个家庭或一个小组独用整栋小木屋（最多10–11个床位）。数量极少：4栋。"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "family",
+        "type": "family",
+        "visible": true,
+        "kicker": {
+          "pl": "Rodziny, dzieci i diety",
+          "en": "Families, children and diets",
+          "it": "Famiglie, bambini e diete",
+          "ko": "가족, 어린이, 식단",
+          "zh": "家庭、儿童与饮食"
+        },
+        "title": {
+          "pl": "Z dziećmi i przy wspólnym stole",
+          "en": "With children, and at a shared table",
+          "it": "Con i bambini, e a tavola insieme",
+          "ko": "아이들과 함께, 한 식탁에서",
+          "zh": "带着孩子，同桌共餐"
+        },
+        "lead": {
+          "pl": "Rekolekcje są dla całych rodzin. Dzieci do 3 lat uczestniczą bezpłatnie, a młodsze dzieci płacą mniej.",
+          "en": "The retreat is for whole families. Children under 3 come free of charge, and younger children pay less.",
+          "it": "Il ritiro è per tutta la famiglia. I bambini sotto i 3 anni partecipano gratuitamente e i più piccoli pagano meno.",
+          "ko": "이 피정은 온 가족을 위한 자리입니다. 만 3세 미만은 무료이며, 어린 자녀는 할인된 요금을 냅니다.",
+          "zh": "这次避静欢迎全家参加。未满3岁的儿童免费，年幼的孩子享受优惠。"
+        },
+        "image": {
+          "src": "/events/united-in-mission/playroom.jpg",
+          "w": 1500,
+          "h": 863,
+          "alt": {
+            "pl": "Sala zabaw dla dzieci",
+            "en": "Indoor playroom for children",
+            "it": "Sala giochi per bambini",
+            "ko": "어린이 실내 놀이방",
+            "zh": "儿童室内游戏室"
+          }
+        },
+        "lists": [
+          {
+            "title": {
+              "pl": "Zakwaterowanie rodzin",
+              "en": "Accommodation for families",
+              "it": "Alloggio delle famiglie",
+              "ko": "가족 숙소",
+              "zh": "家庭住宿"
+            },
+            "items": [
+              {
+                "pl": "Rodzina mieszka razem: we własnym pokoju albo we własnej części domku z łazienką.",
+                "en": "A family stays together: in its own room or its own part of a cabin with a bathroom.",
+                "it": "La famiglia alloggia insieme: in una camera propria o in una parte di casetta con bagno.",
+                "ko": "가족은 함께 지냅니다. 가족만의 방 또는 욕실이 있는 오두막의 한 구역을 사용합니다.",
+                "zh": "一家人住在一起：独立的房间，或小木屋中带卫浴的独立单元。"
+              },
+              {
+                "pl": "Duże rodziny mogą wybrać domek na wyłączność.",
+                "en": "Large families can choose a private cabin.",
+                "it": "Le famiglie numerose possono scegliere la casetta in esclusiva.",
+                "ko": "대가족은 오두막 단독 사용을 선택할 수 있습니다.",
+                "zh": "大家庭可以选择整栋小木屋。"
+              },
+              {
+                "pl": "Łóżeczka turystyczne dla niemowląt są bezpłatne, z pościelą. Jest ich 5, decyduje kolejność zamówień w formularzu.",
+                "en": "Travel cots for babies are free and come with bedding. There are 5; they are allocated in the order requested in the form.",
+                "it": "I lettini da viaggio per neonati sono gratuiti, con biancheria. Sono 5 e vengono assegnati in ordine di richiesta nel modulo.",
+                "ko": "아기용 이동식 침대는 무료이며 침구가 포함됩니다. 모두 5개이며 신청서에 요청한 순서대로 배정합니다.",
+                "zh": "婴儿旅行床免费提供，含床上用品。共5张，按报名表中申请的先后顺序分配。"
+              },
+              {
+                "pl": "Dostawki są dostępne tylko w pokojach hotelowych (8 sztuk). Zamówienie w formularzu jest prośbą, którą potwierdzamy po przydziale pokoi.",
+                "en": "Extra beds are available only in hotel rooms (8 in total). Ordering one in the form is a request, which we confirm once rooms are assigned.",
+                "it": "I letti aggiunti sono disponibili solo nelle camere dell'hotel (8 in tutto). La richiesta nel modulo viene confermata dopo l'assegnazione delle camere.",
+                "ko": "추가 침대는 호텔 객실에서만 가능합니다(총 8개). 신청서의 요청은 방 배정 후에 확정해 드립니다.",
+                "zh": "加床仅限酒店房间（共8张）。报名表中的申请将在房间分配后予以确认。"
+              },
+              {
+                "pl": "Na terenie są plac zabaw, sala zabaw i baseny. Dzieci pozostają pod opieką rodziców.",
+                "en": "There is a playground, a playroom and swimming pools on site. Children remain in their parents' care.",
+                "it": "Nel centro ci sono un parco giochi, una sala giochi e le piscine. I bambini restano sotto la custodia dei genitori.",
+                "ko": "센터에는 놀이터, 놀이방, 수영장이 있습니다. 어린이는 부모가 돌봅니다.",
+                "zh": "中心设有游乐场、游戏室和游泳池。儿童须由父母照看。"
+              }
+            ]
+          },
+          {
+            "title": {
+              "pl": "Wyżywienie i diety",
+              "en": "Meals and diets",
+              "it": "Pasti e diete",
+              "ko": "식사와 식단",
+              "zh": "餐食与饮食需求"
+            },
+            "items": [
+              {
+                "pl": "Śniadania i kolacje są w formie bufetu. Na obiad zupa w bufecie i drugie danie nakładane przez obsługę, która pyta o wielkość porcji.",
+                "en": "Breakfast and dinner are served as a buffet. At lunch the soup is self-service and the main course is plated by staff, who ask what portion size you would like.",
+                "it": "Colazione e cena sono a buffet. A pranzo la zuppa è a buffet e il secondo viene servito dal personale, che chiede la grandezza della porzione.",
+                "ko": "아침과 저녁은 뷔페입니다. 점심에는 수프는 뷔페로, 주요리는 직원이 양을 물어보고 담아 드립니다.",
+                "zh": "早餐和晚餐为自助餐。午餐的汤为自助，主菜由服务人员按您需要的分量盛取。"
+              },
+              {
+                "pl": "Diety do wyboru w formularzu: bez mięsa (wegetariańska), wegańska, bez glutenu, bez mleka.",
+                "en": "Diets you can choose in the form: no meat (vegetarian), vegan, gluten-free, dairy-free.",
+                "it": "Diete che puoi scegliere nel modulo: senza carne (vegetariana), vegana, senza glutine, senza latticini.",
+                "ko": "신청서에서 선택할 수 있는 식단: 고기 제외(채식), 비건, 글루텐 프리, 유제품 제외.",
+                "zh": "报名表中可选择的饮食：无肉（素食）、纯素、无麸质、无乳制品。"
+              },
+              {
+                "pl": "Alergie i inne potrzeby wpisz w uwagach do zgłoszenia.",
+                "en": "Please write allergies and other needs in the notes to your registration.",
+                "it": "Indica allergie e altre esigenze nelle note dell'iscrizione.",
+                "ko": "알레르기와 그 밖의 필요 사항은 신청서의 메모란에 적어 주세요.",
+                "zh": "如有过敏或其他需要，请在报名表的备注中说明。"
+              },
+              {
+                "pl": "Dietę prosimy podać najpóźniej do 31 lipca 2027.",
+                "en": "Please let us know your diet by 31 July 2027 at the latest.",
+                "it": "Ti chiediamo di indicare la dieta entro il 31 luglio 2027.",
+                "ko": "식단은 늦어도 2027년 7월 31일까지 알려 주세요.",
+                "zh": "请最迟于2027年7月31日前告知饮食需求。"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "schedule",
+        "type": "schedule",
+        "visible": true,
+        "kicker": {
+          "pl": "Wpłaty i zapisy",
+          "en": "Payments and registration",
+          "it": "Pagamenti e iscrizione",
+          "ko": "납부와 신청",
+          "zh": "付款与报名"
+        },
+        "title": {
+          "pl": "Płatność w trzech ratach",
+          "en": "Payment in three instalments",
+          "it": "Pagamento in tre rate",
+          "ko": "세 번에 나누어 납부",
+          "zh": "分三期付款"
+        },
+        "lead": {
+          "pl": "Rejestracja jest ważna po wpłacie zadatku. Zapłacisz online: BLIKIEM, kartą lub szybkim przelewem. Możesz też wybrać zwykły przelew; dane otrzymasz po wysłaniu zgłoszenia.",
+          "en": "Your registration is valid once the deposit is paid. You can pay by card or by bank transfer; bank details, including those for international transfers, are provided after you submit the form.",
+          "it": "L'iscrizione è valida dopo il versamento della caparra. Puoi pagare con carta o con bonifico; i dati bancari, anche per i bonifici dall'estero, ti vengono comunicati dopo l'invio del modulo.",
+          "ko": "계약금을 납부하면 신청이 확정됩니다. 카드 또는 계좌 이체로 납부할 수 있습니다. 해외 송금용 계좌 정보는 신청서를 제출한 뒤 안내해 드립니다.",
+          "zh": "支付订金后报名才生效。可使用银行卡或银行转账付款；国际汇款所需的账户信息将在提交报名表后提供。"
+        },
+        "lists": [
+          {
+            "items": [
+              {
+                "pl": "Zadatek jest bezzwrotny.",
+                "en": "The deposit is non-refundable.",
+                "it": "La caparra non è rimborsabile.",
+                "ko": "계약금은 환불되지 않습니다.",
+                "zh": "订金恕不退还。"
+              },
+              {
+                "pl": "Przed każdym terminem wysyłamy przypomnienie e-mailem. Stan wpłat widać na stronie swojego zgłoszenia.",
+                "en": "We send an e-mail reminder before each due date. You can see your payments on your registration page.",
+                "it": "Prima di ogni scadenza inviamo un promemoria via e-mail. Lo stato dei pagamenti è visibile nella pagina della tua iscrizione.",
+                "ko": "납부 기한 전에 이메일로 알려 드립니다. 납부 현황은 본인의 신청 페이지에서 볼 수 있습니다.",
+                "zh": "每期付款到期前，我们会发送电子邮件提醒。您可以在自己的报名页面查看付款情况。"
+              },
+              {
+                "pl": "W formularzu można dodać dobrowolną darowiznę na dofinansowanie pobytu osób, których nie stać na udział.",
+                "en": "In the form you can add a voluntary donation to help cover the stay of those who cannot afford to come.",
+                "it": "Nel modulo puoi aggiungere un'offerta libera per sostenere il soggiorno di chi non può permettersi di partecipare.",
+                "ko": "신청서에서 참가비를 내기 어려운 분들을 돕는 자유 후원금을 추가할 수 있습니다.",
+                "zh": "报名表中可以自愿添加一笔捐款，帮助无力负担费用的人参加。"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "travel",
+        "type": "travel",
+        "visible": true,
+        "title": {
+          "pl": "Dojazd",
+          "en": "Getting there",
+          "it": "Come arrivare",
+          "ko": "오시는 길",
+          "zh": "交通"
+        },
+        "address": {
+          "pl": "Ośrodek h2o, ul. Ochabska 133, 43-430 Kiczyce, Polska",
+          "en": "h2o centre, ul. Ochabska 133, 43-430 Kiczyce, Poland",
+          "it": "Centro h2o, ul. Ochabska 133, 43-430 Kiczyce, Polonia",
+          "ko": "h2o 센터, ul. Ochabska 133, 43-430 Kiczyce, Poland",
+          "zh": "h2o 中心，ul. Ochabska 133, 43-430 Kiczyce, Poland"
+        },
+        "mapUrl": "https://www.google.com/maps/search/?api=1&query=O%C5%9Brodek+h2o+Ochabska+133+43-430+Kiczyce",
+        "lists": [
+          {
+            "items": [
+              {
+                "pl": "lotnisko Kraków (KRK): około 130 km, około 1,5 godziny samochodem",
+                "en": "Kraków Airport (KRK): about 130 km, about 1.5 hours by car",
+                "it": "aeroporto di Cracovia (KRK): circa 130 km, circa 1 ora e mezza in auto",
+                "ko": "크라쿠프 공항(KRK): 약 130km, 자동차로 약 1시간 30분",
+                "zh": "克拉科夫机场（KRK）：约130公里，车程约1.5小时"
+              },
+              {
+                "pl": "lotnisko Katowice (KTW): około 115 km, około 1,5 godziny samochodem",
+                "en": "Katowice Airport (KTW): about 115 km, about 1.5 hours by car",
+                "it": "aeroporto di Katowice (KTW): circa 115 km, circa 1 ora e mezza in auto",
+                "ko": "카토비체 공항(KTW): 약 115km, 자동차로 약 1시간 30분",
+                "zh": "卡托维兹机场（KTW）：约115公里，车程约1.5小时"
+              },
+              {
+                "pl": "najbliższe miasta: Skoczów (3 km), Bielsko-Biała, Cieszyn",
+                "en": "nearest towns: Skoczów (3 km), Bielsko-Biała, Cieszyn",
+                "it": "città più vicine: Skoczów (3 km), Bielsko-Biała, Cieszyn",
+                "ko": "가까운 도시: 스코추프(3km), 비엘스코비아와, 치에신",
+                "zh": "附近城镇：斯科丘夫（3公里）、别尔斯科-比亚瓦、切申"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "faq",
+        "type": "faq",
+        "visible": true,
+        "faq": [
+          {
+            "q": {
+              "pl": "Jak się zapisać",
+              "en": "How to register",
+              "it": "Come iscriversi",
+              "ko": "신청 방법",
+              "zh": "如何报名"
+            },
+            "a": {
+              "pl": "1. Już teraz zapisz się na listę oczekujących na stronie rejestracji. Powiadomimy Cię o otwarciu zapisów.\n2. Od 16 stycznia 2027, godz. 10:00 (CET), wypełnij formularz: uczestnicy, zakwaterowanie, diety.\n3. Wpłać zadatek BLIKIEM, kartą lub szybkim przelewem. Potwierdzenie i link do swojego zgłoszenia dostaniesz e-mailem.",
+              "en": "1. Join the waiting list on the registration page now. We will let you know when registration opens.\n2. From 16 January 2027, 10:00 (CET), fill in the form: participants, accommodation, diets.\n3. Pay the deposit by card or bank transfer. You will receive a confirmation and a link to your registration by e-mail.",
+              "it": "1. Iscriviti già ora alla lista d'attesa sulla pagina di iscrizione. Ti avviseremo all'apertura delle iscrizioni.\n2. Dal 16 gennaio 2027, ore 10:00 (CET), compila il modulo: partecipanti, alloggio, diete.\n3. Versa la caparra con carta o con bonifico. Riceverai via e-mail la conferma e il link alla tua iscrizione.",
+              "ko": "1. 지금 신청 페이지에서 대기자 명단에 등록하세요. 신청이 시작되면 알려 드립니다.\n2. 2027년 1월 16일 오전 10:00(CET, 한국 시간 18:00)부터 신청서를 작성하세요: 참가자, 숙소, 식단.\n3. 카드 또는 계좌 이체로 계약금을 납부하세요. 확인 메일과 신청 페이지 링크를 이메일로 보내 드립니다.",
+              "zh": "1. 现在就在报名页面登记候补名单，报名开始时我们会通知您。\n2. 自2027年1月16日上午10:00（CET，北京时间17:00）起填写报名表：参加者、住宿、饮食。\n3. 使用银行卡或银行转账支付订金。您将通过电子邮件收到确认信和个人报名页面的链接。"
+            }
+          },
+          {
+            "q": {
+              "pl": "Jak przydzielamy pokoje",
+              "en": "How rooms are assigned",
+              "it": "Come assegniamo le camere",
+              "ko": "방 배정 방법",
+              "zh": "房间如何分配"
+            },
+            "a": {
+              "pl": "W formularzu wybierasz rodzaj zakwaterowania. Konkretny pokój lub domek przydziela organizator.\n\nBierzemy pod uwagę prośby wpisane w formularzu, na przykład z kim chcesz mieszkać.\n\nMałżeństwa nie dzielą pokoju z innymi osobami. Poza rodzinami pokoje są osobne dla kobiet i mężczyzn.",
+              "en": "In the form you choose the type of accommodation. The organisers assign the actual room or cabin.\n\nWe take into account the requests you enter in the form, for example who you would like to stay with.\n\nMarried couples do not share a room with others. Apart from families, rooms are separate for women and men.",
+              "it": "Nel modulo scegli il tipo di alloggio. La camera o la casetta viene assegnata dagli organizzatori.\n\nTeniamo conto delle richieste indicate nel modulo, ad esempio con chi desideri alloggiare.\n\nLe coppie di sposi non condividono la camera con altri. A parte le famiglie, le camere sono separate per donne e uomini.",
+              "ko": "신청서에서는 숙소 종류를 선택합니다. 실제 방이나 오두막은 주최 측이 배정합니다.\n\n함께 지내고 싶은 사람 등 신청서에 적어 주신 요청을 고려합니다.\n\n부부는 다른 사람과 방을 함께 쓰지 않습니다. 가족이 아닌 경우 여성과 남성은 방을 따로 씁니다.",
+              "zh": "报名表中只需选择住宿类型，具体房间或小木屋由主办方分配。\n\n我们会考虑您在报名表中填写的要求，例如希望与谁同住。\n\n夫妇不与他人合住。除家庭外，男女分房。"
+            }
+          },
+          {
+            "q": {
+              "pl": "Najważniejsze terminy",
+              "en": "Key dates",
+              "it": "Date importanti",
+              "ko": "주요 일정",
+              "zh": "重要日期"
+            },
+            "a": {
+              "pl": "16.01.2027, 10:00 CET: start zapisów\n30.04.2027: koniec cen Early bird\n30.06.2027: koniec cen Pre-Summer\n20.04 i 31.07.2027: terminy rat\n22–27.08.2027: rekolekcje\n27–29.08.2027: wspólna ewangelizacja (dla chętnych)",
+              "en": "16 Jan 2027, 10:00 CET: registration opens\n30 Apr 2027: Early bird prices end\n30 Jun 2027: Pre-Summer prices end\n20 Apr and 31 Jul 2027: instalments due\n22–27 Aug 2027: the retreat\n27–29 Aug 2027: evangelising together (optional)",
+              "it": "16.01.2027, ore 10:00 CET: apertura delle iscrizioni\n30.04.2027: fine dei prezzi Early bird\n30.06.2027: fine dei prezzi Pre-Summer\n20.04 e 31.07.2027: scadenze delle rate\n22–27.08.2027: il ritiro\n27–29.08.2027: evangelizzare insieme (facoltativo)",
+              "ko": "2027.1.16, 10:00 CET: 신청 시작\n2027.4.30: Early bird 요금 종료\n2027.6.30: Pre-Summer 요금 종료\n2027.4.20, 7.31: 분할 납부 기한\n2027.8.22–27: 피정\n2027.8.27–29: 함께하는 복음화(선택)",
+              "zh": "2027.1.16，10:00 CET：报名开始\n2027.4.30：Early bird 价格截止\n2027.6.30：Pre-Summer 价格截止\n2027.4.20、7.31：分期付款期限\n2027.8.22–27：避静\n2027.8.27–29：一起福传（自愿参加）"
+            }
+          }
+        ]
+      },
+      {
+        "id": "mission",
+        "type": "note",
+        "visible": true,
+        "title": {
+          "pl": "Po rekolekcjach: wspólna ewangelizacja",
+          "en": "After the retreat: evangelising together",
+          "it": "Dopo il ritiro: evangelizzare insieme",
+          "ko": "피정 후: 함께하는 복음화",
+          "zh": "避静之后：一起福传"
+        },
+        "body": {
+          "pl": "W dniach 27–29 sierpnia 2027 (piątek–niedziela) będzie możliwość wspólnej ewangelizacji w Łodzi, Krakowie lub innym miejscu w Polsce. Więcej informacji wkrótce.",
+          "en": "On 27–29 August 2027 (Friday to Sunday) there will be an opportunity to evangelise together in Łódź, Kraków or another place in Poland. More information soon.",
+          "it": "Dal 27 al 29 agosto 2027 (da venerdì a domenica) sarà possibile evangelizzare insieme a Łódź, a Cracovia o in un'altra località della Polonia. Maggiori informazioni a breve.",
+          "ko": "2027년 8월 27–29일(금–일)에는 우치(Łódź), 크라쿠프 또는 폴란드의 다른 곳에서 함께 복음화에 참여할 수 있습니다. 자세한 내용은 곧 안내해 드립니다.",
+          "zh": "2027年8月27–29日（周五至主日），可以在罗兹（Łódź）、克拉科夫或波兰其他地方一起参与福传。详情稍后公布。"
+        }
+      },
+      {
+        "id": "contact",
+        "type": "contact",
+        "visible": true,
+        "title": {
+          "pl": "Pytania?",
+          "en": "Questions?",
+          "it": "Domande?",
+          "ko": "문의",
+          "zh": "咨询"
+        },
+        "email": "info@icpemission.pl"
+      },
+      {
+        "id": "cta",
+        "type": "cta",
+        "visible": true,
+        "title": {
+          "pl": "United In Mission 2027",
+          "en": "United In Mission 2027",
+          "it": "United In Mission 2027",
+          "ko": "United In Mission 2027",
+          "zh": "United In Mission 2027"
+        },
+        "lead": {
+          "pl": "22–27 sierpnia 2027 · Ośrodek Wypoczynkowo-Konferencyjny h2o · Kiczyce, Polska",
+          "en": "22–27 August 2027 · h2o Conference and Retreat Centre · Kiczyce, Poland",
+          "it": "22–27 agosto 2027 · Centro conferenze e ritiri h2o · Kiczyce, Polonia",
+          "ko": "2027년 8월 22일(일) – 27일(금) · h2o 콘퍼런스·휴양 센터 · 폴란드 키치체(Kiczyce)",
+          "zh": "2027年8月22日（主日）– 27日（周五） · h2o 会议休闲中心 · 波兰 基奇采（Kiczyce）"
+        }
+      }
+    ],
+    "seo": {
+      "title": {
+        "pl": "United In Mission 2027 · Międzynarodowe Rekolekcje ICPE Mission",
+        "en": "United In Mission 2027 · International ICPE Mission Retreat",
+        "it": "United In Mission 2027 · Ritiro internazionale ICPE Mission",
+        "ko": "United In Mission 2027 · ICPE Mission 국제 피정",
+        "zh": "United In Mission 2027 · ICPE Mission 国际避静"
+      },
+      "description": {
+        "pl": "Pięć dni uwielbienia, formacji, wspólnoty i czasu dla rodzin. Cały ośrodek nad jeziorem jest tylko dla nas.",
+        "en": "Five days of worship, formation, fellowship and family time. The whole lakeside centre is reserved for us.",
+        "it": "Cinque giorni di lode, formazione, fraternità e tempo per le famiglie. L'intero centro sul lago è riservato a noi.",
+        "ko": "찬양과 양성, 친교, 그리고 가족과 함께하는 닷새. 호숫가 센터 전체를 우리만 사용합니다.",
+        "zh": "五天的赞美、培育、共融与家庭时光。整个湖畔中心只供我们使用。"
+      },
+      "image": "/events/united-in-mission/main.jpg"
+    }
+  }
+}

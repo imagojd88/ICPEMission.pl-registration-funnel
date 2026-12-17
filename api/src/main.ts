@@ -1,12 +1,16 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { AuthService } from './auth/auth.service';
 
 async function bootstrap() {
   // rawBody: surowe ciało żądania (podpisy HMAC webhooków).
-  const app = await NestFactory.create(AppModule, { rawBody: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
+  // Limit ciała JSON: domyślne 100 kB nie mieści treści „Strony wydarzenia” w pięciu językach
+  // (`PUT /admin/instances/:id/landing`). `useBodyParser` zachowuje `rawBody` (podpisy webhooków).
+  app.useBodyParser('json', { limit: '1mb' });
 
   // Bootstrap admina i tokenu serwisowego z ENV (gdy baza pusta).
   try {

@@ -1,11 +1,11 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react'
 import { notYetOpen } from '../lib/registrationOpens'
 import { useTranslation } from 'react-i18next'
 import { useParams, useSearchParams } from 'react-router-dom'
 import type { EventInstanceDto, CreateRegistrationDto, RegistrationStatus, PaymentMethod } from '@icpe/shared'
 import { computePrice, DEFAULT_PRICING, validateRoomCapacity, roomLabel, hasAccommodation, roomStockShortages, buildSchedule, minDepositPctFor, warsawDate, pricingAt, onlineProvidersFor, isPolishLanguage, normalizeCountryCode, hasDiscountCodes, eventAddons, visibleAddonSelection, validateAddonSelection, addonProblemMessage, pricingFor, registrationCurrency, availableCurrencies, baseCurrency, transferDetailsFor } from '@icpe/shared'
-import type { PricingConfig, OnlineProvider } from '@icpe/shared'
-import { getEventBySlug, getEventConfig, createRegistration, registerGuest, getInvitation, getRegistrationLead, saveRegistrationLead, pickLang, getPaymentsConfig, startManagedPayment, type EventConfig } from '../lib/api'
+import type { PricingConfig, OnlineProvider, LandingConfig } from '@icpe/shared'
+import { getEventBySlug, getEventConfig, createRegistration, registerGuest, getInvitation, getRegistrationLead, saveRegistrationLead, pickLang, getPaymentsConfig, startManagedPayment, getEventLanding, hasValidAdminToken, type EventConfig } from '../lib/api'
 import { funnelPriceInput, isAccommodationOptional, funnelSteps, effectiveStep, showsRoomStep, ROOM_STEP } from '../lib/funnelPrice'
 import { setAnalyticsContext, track } from '../lib/analytics'
 
@@ -38,6 +38,12 @@ import { Skeleton } from '../components/ui/Skeleton'
 import RoomCheckDialog, { type RoomDialog } from '../components/funnel/RoomCheckDialog'
 import ThemeToggle from '../components/ui/ThemeToggle'
 import LanguageSwitch from '../components/ui/LanguageSwitch'
+
+// „Strona wydarzenia” (landing page): osobny kawałek kodu — wczytywany tylko, gdy event ma włączony landing,
+// więc nie obciąża wejścia do formularza.
+const EventLanding = lazy(() => import('../components/landing/EventLanding'))
+/** Kotwica formularza w adresie: `/r/<slug>#rejestracja` otwiera formularz zamiast landingu. */
+const FORM_HASH = '#rejestracja'
 
 // Screen components
 import RsvpScreen from '../components/funnel/RsvpScreen'
@@ -531,6 +537,29 @@ export default function PublicFunnel() {
   const preview = searchParams.get('preview') === '1'
   // Podgląd: szkic z panelu już przyszedł — odpowiedź API (zapisana wersja) go nie nadpisuje.
   const previewApplied = useRef(false)
+  // „Strona wydarzenia” (landing): `/r/<slug>` pokazuje landing, `/r/<slug>#rejestracja` — formularz.
+  // Stan trzymamy w adresie (kotwica), więc „wstecz”, odświeżenie i link bezpośredni działają.
+  const [formMode, setFormMode] = useState(() => typeof window !== 'undefined' && window.location.hash === FORM_HASH)
+  /** Do formularza weszliśmy przyciskiem z landingu (wpis w historii przeglądarki) → „wstecz” wraca na landing. */
+  const enteredFromLanding = useRef(false)
+  useEffect(() => {
+    const sync = () => setFormMode(window.location.hash === FORM_HASH)
+    window.addEventListener('hashchange', sync)
+    window.addEventListener('popstate', sync)
+    return () => {
+      window.removeEventListener('hashchange', sync)
+      window.removeEventListener('popstate', sync)
+    }
+  }, [])
+  // Podgląd landingu z panelu (`?preview=landing`): zapisana wersja, także gdy landing jest wyłączony.
+  // Tylko dla zalogowanego administratora (żądanie z jego tokenem); bez tokenu strona działa jak dla gościa.
+  const landingPreview = searchParams.get('preview') === 'landing'
+  const [previewLanding, setPreviewLanding] = useState<{ config: LandingConfig; enabled: boolean } | null>(null)
+  const [previewLandingState, setPreviewLandingState] = useState<'idle' | 'loading' | 'ready' | 'denied'>('idle')
+  // Przeliczenie stanu zapisów, gdy odliczanie na landingu dojdzie do zera.
+  const [, bumpOpened] = useState(0)
+  const landingActiveRef = useRef(false)
+  const autoStarted = useRef(false)
   const [invite, setInvite] = useState<{
     token: string; firstName: string; lastName: string; email: string; phone: string; invitedByName: string | null
   } | null>(null)
@@ -661,6 +690,23 @@ export default function PublicFunnel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug])
 
+  const eventId = event?.id
+  useEffect(() => {
+    if (!landingPreview || !eventId) return
+    if (!hasValidAdminToken()) { setPreviewLandingState('denied'); return }
+    let alive = true
+    setPreviewLandingState('loading')
+    getEventLanding(eventId)
+      .then((v) => {
+        if (!alive) return
+        // Podgląd pokazuje to, co zobaczy gość po włączeniu: tylko sekcje widoczne.
+        setPreviewLanding({ enabled: v.enabled, config: { ...v.config, sections: v.config.sections.filter((x) => x.visible !== false) } })
+        setPreviewLandingState('ready')
+      })
+      .catch(() => { if (alive) setPreviewLandingState('denied') })
+    return () => { alive = false }
+  }, [landingPreview, eventId])
+
   // Podgląd: odbieramy szkic eventu i wybrany ekran z panelu (ta sama domena).
   // Najświeższe dane trzymamy w refie — nasłuch rejestrujemy raz (inaczej pętla „ready”).
   const previewLatest = useRef({ pricingConfig, eventConfig, event })
@@ -712,12 +758,14 @@ export default function PublicFunnel() {
   }, [preview, i18n])
 
   // Tytuł karty przeglądarki — w języku strony; odświeża się po zmianie języka.
+  // (Gdy widać landing, tytuł, opis i Open Graph ustawia sam landing — patrz `EventLanding`.)
+  const [landingShown, setLandingShown] = useState(false)
   useEffect(() => {
-    if (!event) return
+    if (!event || landingShown) return
     const title = getEventTitle(event.title, lng)
     const suffix = t('common.tab_registration')
     document.title = title ? `${title} — ${suffix}` : `${suffix} — ICPE Mission`
-  }, [event, lng, t])
+  }, [event, lng, t, landingShown])
 
   const patchStepper = (patch: Partial<StepperState>) => {
     setStepper((prev) => ({ ...prev, ...patch }))
@@ -781,11 +829,40 @@ export default function PublicFunnel() {
     setDraft(null)
   }
 
+  /** Wyjście z formularza na landing (gdy event ma landing): „wstecz” w historii albo zdjęcie kotwicy z adresu. */
+  const leaveForm = () => {
+    setScreen('landing')
+    if (enteredFromLanding.current) {
+      enteredFromLanding.current = false
+      window.history.back() // popstate → `formMode` = false
+      return
+    }
+    if (window.location.hash === FORM_HASH) {
+      window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}`)
+    }
+    setFormMode(false)
+    window.scrollTo(0, 0)
+  }
+
+  /** Przycisk „Zarejestruj się” na landingu → formularz pod `#rejestracja` (ten sam adres strony). */
+  const enterForm = (section: string) => {
+    track('landing_cta_clicked', { section, target: 'form' })
+    if (window.location.hash !== FORM_HASH) {
+      window.history.pushState(window.history.state, '', `${window.location.pathname}${window.location.search}${FORM_HASH}`)
+      enteredFromLanding.current = true
+    }
+    setFormMode(true)
+    window.scrollTo(0, 0)
+    // Bez niedokończonego zgłoszenia od razu pierwszy krok; z wersją roboczą — ekran startowy z propozycją powrotu.
+    if (screen === 'landing' && !registrationNotOpenYet && event?.status === 'OPEN' && !loadDraft(draftSlug)) handleStartRegister()
+  }
+
   const handleStepperBack = () => {
     setStepError(null)
     const pos = steps.indexOf(curStep)
     if (pos <= 0) {
-      setScreen('landing')
+      if (landingActiveRef.current) leaveForm()
+      else setScreen('landing')
     } else {
       patchStepper({ step: steps[pos - 1] })
     }
@@ -1140,7 +1217,8 @@ export default function PublicFunnel() {
   }
 
   const handleBackToLanding = () => {
-    setScreen('landing')
+    if (landingActiveRef.current) leaveForm()
+    else setScreen('landing')
   }
 
   const handleCreateAccount = async () => {
@@ -1205,7 +1283,32 @@ export default function PublicFunnel() {
   // Ostatni krok: „Wybierz sposób płatności” tylko, gdy jest z czego wybierać; inaczej „Przejdź do podsumowania”.
   const lastStepLabel = pricingConfig.free || onlyPaymentMethod ? t('stepper.to_summary') : t('stepper.to_payment')
 
-  if (loading) {
+  // ── „Strona wydarzenia” (landing) ──────────────────────────────────────────
+  // Typ eventu jak niżej (seria); landing dotyczy zwykłego lejka — RSVP i „na zaproszenie” zostają bez zmian.
+  const landingEventType = event?.type ?? eventConfig?.type
+  const landingCfg: LandingConfig | null =
+    preview || landingEventType === 'STANDALONE' || landingEventType === 'INVITE'
+      ? null
+      : landingPreview && previewLandingState === 'ready' && previewLanding
+        ? previewLanding.config
+        : eventConfig?.landing ?? null
+  const landingActive = !!landingCfg && landingCfg.sections.length > 0
+  landingActiveRef.current = landingActive
+  // Formularz zamiast landingu: kotwica `#rejestracja` albo link z maila (zaproszenie, przypomnienie) —
+  // ale tylko, gdy zapisy są otwarte; przed startem zapisów i po zamknięciu zawsze landing.
+  const formRequested = formMode || !!invToken || !!leadToken
+  const showLanding = landingActive && !(formRequested && !registrationNotOpenYet && event?.status === 'OPEN')
+  useEffect(() => { setLandingShown(showLanding) }, [showLanding])
+  // Wejście prosto na `/r/<slug>#rejestracja` (link, odświeżenie): bez wersji roboczej od razu pierwszy krok.
+  useEffect(() => {
+    if (loading || !landingActive || autoStarted.current) return
+    if (window.location.hash !== FORM_HASH) return
+    autoStarted.current = true
+    if (screen === 'landing' && !registrationNotOpenYet && event?.status === 'OPEN' && !invToken && !loadDraft(draftSlug)) handleStartRegister()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, landingActive, formMode])
+
+  if (loading || (landingPreview && previewLandingState === 'loading')) {
     return (
       <div className="min-h-screen" style={{ background: 'var(--bg)' }}>
         <FunnelSkeleton />
@@ -1249,6 +1352,32 @@ export default function PublicFunnel() {
     )
   }
 
+  if (showLanding && landingCfg) {
+    return (
+      <div className="min-h-screen relative" style={{ background: 'var(--bg)' }}>
+        <ThemeToggle />
+        <LanguageSwitch locales={eventConfig?.locales} />
+        <Suspense fallback={<div className="min-h-screen" style={{ background: 'var(--bg)' }}><FunnelSkeleton /></div>}>
+          <EventLanding
+            event={event}
+            eventConfig={eventConfig}
+            landing={landingCfg}
+            rawPricing={rawPricing}
+            currency={guestCurrency}
+            multiCurrency={multiCurrency}
+            onRegister={enterForm}
+            onOpened={() => bumpOpened((n) => n + 1)}
+            previewNote={
+              landingPreview && previewLandingState === 'ready'
+                ? `Podgląd strony wydarzenia · ${previewLanding?.enabled ? 'strona jest włączona' : 'strona jest WYŁĄCZONA — goście jej nie widzą'}`
+                : undefined
+            }
+          />
+        </Suspense>
+      </div>
+    )
+  }
+
   return (
     <div
       className="min-h-screen mx-auto relative"
@@ -1256,6 +1385,11 @@ export default function PublicFunnel() {
     >
       <ThemeToggle />
       <LanguageSwitch locales={eventConfig?.locales} />
+      {landingPreview && previewLandingState === 'denied' && (
+        <div className="fixed bottom-2 left-2 right-2 z-50 text-xs font-semibold px-3 py-2 rounded-[10px]" role="status" style={{ background: 'rgba(0,0,0,0.78)', color: '#fff' }}>
+          Podgląd strony wydarzenia jest dostępny tylko po zalogowaniu w panelu (w tej samej przeglądarce). Poniżej strona w wersji dla gości.
+        </div>
+      )}
       {preview && (
         <div
           className="fixed bottom-2 left-2 z-50 text-[10px] font-semibold uppercase tracking-wider px-2 py-1 rounded-full pointer-events-none"

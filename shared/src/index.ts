@@ -16,3 +16,4 @@ export * from './dashboard';
 export * from './currencies';
 export * from './liveScreen';
 export * from './qr';
+export * from './landing';
