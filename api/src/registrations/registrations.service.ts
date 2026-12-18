@@ -17,7 +17,8 @@ import type { MailAccommodation } from '../notifications/notifications.service';
 import { assertRoomStock, instanceRoomAvailability } from './room-stock';
 import { assertAddonStock, lockInstanceStock } from './addon-stock';
 import { LeadsService } from './leads.service';
-import { assertCapacity, closeSpotEntriesAfterRegistration, hasHardCapacity, instanceCapacityState } from '../spots/capacity-guard';
+import { assertCapacity, closeSpotEntriesAfterRegistration, hasHardCapacity, instanceCapacityState, openPriorityAfterRelease, prioritySnapshot, releaseHookOn, type PriorityNotice } from '../spots/capacity-guard';
+import { sendPriorityNoticeLater } from '../spots/priority-notice';
 import { EVENT_FULL_CODE, overLimitBy } from '../shared';
 import { applyDeclarationChoice, cleanDeclarationChoice, declarationOpenForGuest, declaredLines, publicDeclarations, matchParticipants, orderAfterSave, remapRoomIndexes } from '../shared';
 import { declarationsField, guestDeclarationsView, readDeclarationsConfig } from '../declarations/declarations.store';
@@ -481,14 +482,18 @@ export class RegistrationsService {
   }) {
     const reg = await this.prisma.registration.findUnique({
       where: { id },
-      include: { instance: { select: { pricingConfig: true, capacity: true, hardCapacity: true } }, participants: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
+      include: { instance: { select: { pricingConfig: true, capacity: true, hardCapacity: true, waitlistPriority: true } }, participants: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
     });
     if (!reg) throw new NotFoundException('Registration not found');
     // Twardy limit miejsc: liczy się tylko ZWIĘKSZENIE liczby osób w zgłoszeniu, które trzyma miejsce.
-    const capInst = { id: reg.instanceId, ...(((reg as { instance?: unknown }).instance ?? {}) as { capacity?: number | null; hardCapacity?: boolean | null }) };
+    const capInst = { id: reg.instanceId, ...(((reg as { instance?: unknown }).instance ?? {}) as { capacity?: number | null; hardCapacity?: boolean | null; waitlistPriority?: boolean | null }) };
     const peopleBefore = Math.max(1, reg.participants.length);
     const peopleAfter = Math.max(1, dto.participants.length);
     const capacityGrows = hasHardCapacity(capInst) && addonHolding(reg.status) && peopleAfter > peopleBefore;
+    // ZMNIEJSZENIE liczby osób zwalnia miejsca: przy włączonym automacie okna pierwszeństwa listy zapis idzie pod blokadą
+    // eventu, żeby okno otworzyło się w tej samej transakcji (opcja wyłączona / limit miękki → dotychczasowa ścieżka).
+    const capacityShrinks = releaseHookOn(capInst) && addonHolding(reg.status) && peopleAfter < peopleBefore;
+    let priorityNotice: PriorityNotice | null = null;
 
     // Stabilne id uczestników (Karta Uczestnika, etap 0 — docs/24): nowa lista osób jest DOPASOWANA do dotychczasowej
     // (jawne id → pozycja + nazwisko → nazwisko → pozycja przy tej samej liczbie osób). Dopasowane osoby są niżej
@@ -624,13 +629,14 @@ export class RegistrationsService {
       }),
     ];
     const addonsLocked = addonsIncreased && addonHolding(reg.status);
-    if (addonsLocked || capacityGrows) {
+    if (addonsLocked || capacityGrows || capacityShrinks) {
       // Admin dokłada dodatek albo osoby przy twardym limicie miejsc: blokada eventu + przeliczenie zajętości + zapis
       // w jednej transakcji. Ponad limit tylko po wyraźnym potwierdzeniu (`addonsOverLimit: true` / `overCapacity: true`).
-      await this.prisma.$transaction(async (txc: unknown) => {
+      priorityNotice = await this.prisma.$transaction(async (txc: unknown) => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const tx = txc as any;
         await lockInstanceStock(tx, reg.instanceId);
+        const spotsBefore = capacityShrinks ? await prioritySnapshot(tx, capInst) : null;
         if (capacityGrows) {
           const state = await instanceCapacityState(tx, capInst, { excludeRegistrationId: id });
           const overBy = overLimitBy(state, peopleAfter);
@@ -647,10 +653,13 @@ export class RegistrationsService {
           excludeRegistrationId: id, adminOverride: true, ignoreLimit: dto.options?.addonsOverLimit === true,
         });
         for (const op of ops(tx)) await op;
+        // Zwolnione miejsca + ktoś czeka na liście → okno pierwszeństwa (maile po zatwierdzeniu, niżej).
+        return spotsBefore ? openPriorityAfterRelease(tx, capInst, spotsBefore) : null;
       }, { maxWait: 10_000, timeout: 20_000 });
     } else {
       await this.prisma.$transaction(ops(this.prisma));
     }
+    sendPriorityNoticeLater(this.prisma, this.notifications, priorityNotice);
 
     const updated = await this.prisma.registration.findUnique({
       where: { id },

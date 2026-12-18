@@ -3,10 +3,8 @@ import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestj
 import { PrismaService } from '../prisma/prisma.service';
 import { publicAppUrl } from '../invitations/guest-invite-config';
 import { toLocalized } from '../admin/personal-os.mapper';
-import {
-  buildLiveStats, cleanLivePrivacy, countRoomsByType, isLiveKeyFormat, livePhase, liveRooms, roomAvailability, reservedSpots, waitingCount,
-  type LivePayload, type LivePrivacy, type LiveRegRow, type LiveRoom, type PricingConfig,
-} from '../shared';
+import { buildLiveStats, cleanLivePrivacy, countRoomsByType, isLiveKeyFormat, livePhase, liveRooms, roomAvailability, reservedSpots, waitingCount,
+  type LivePayload, type LivePrivacy, type LiveRegRow, type LiveRoom, type PricingConfig, capacityState, priorityWindow, publicCapacityState, spotHolding } from '../shared';
 
 /** Jak długo trzymamy w pamięci odpowiedź / rozpoznanie klucza (na event). */
 export const LIVE_CACHE_MS = 3000;
@@ -151,6 +149,7 @@ export class LiveScreenService {
         select: {
           title: true, startsAt: true, endsAt: true, location: true, capacity: true, status: true,
           registrationOpensAt: true, pricingConfig: true, hardCapacity: true,
+          waitlistPriorityStartedAt: true, waitlistPriorityUntil: true,
         },
       }),
       this.prisma.registration.findMany({
@@ -194,9 +193,22 @@ export class LiveScreenService {
           select: { status: true, inviteExpiresAt: true, adults: true, children: true },
         })) as Array<{ status: string; inviteExpiresAt: Date | null; adults: number; children: number }>)
       : [];
+    // Okno pierwszeństwa listy: wolne miejsca trzymane dla listy doliczamy do „zarezerwowanych” — ekran pokazuje wtedy
+    // komplet z otwartą listą (sama liczba; żadnych danych osób). Okno nieczynne → liczby jak dotąd.
+    let liveReserved = hard ? reservedSpots(spotEntries, now) : 0;
+    if (hard) {
+      const taken = rows.reduce((s, r) => s + (spotHolding(r.status) ? Math.max(1, Math.trunc(Number(r.people) || 0)) : 0), 0);
+      const real = capacityState({ capacity: inst.capacity, hardCapacity: true, taken, reserved: liveReserved });
+      const win = priorityWindow({
+        state: real, waiting: waitingCount(spotEntries, now), now,
+        startedAt: (inst as { waitlistPriorityStartedAt?: Date | null }).waitlistPriorityStartedAt,
+        until: (inst as { waitlistPriorityUntil?: Date | null }).waitlistPriorityUntil,
+      });
+      liveReserved = publicCapacityState(real, win).reserved;
+    }
     const stats = buildLiveStats(rows, {
       now, capacity: inst.capacity, privacy: c.privacy,
-      ...(hard ? { hardCapacity: true, reserved: reservedSpots(spotEntries, now), waitlistCount: waitingCount(spotEntries, now) } : {}),
+      ...(hard ? { hardCapacity: true, reserved: liveReserved, waitlistCount: waitingCount(spotEntries, now) } : {}),
     });
 
     // Stany pokoi — ta sama reguła co `instanceRoomUsage` / `roomAvailability`: pokój trzyma każde

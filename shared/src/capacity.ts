@@ -12,7 +12,9 @@
  *  - do limitu liczą się też REZERWACJE dla osób zaproszonych z listy oczekujących (wpis `INVITED` z nieprzeterminowanym
  *    terminem) — tyle miejsc, ile osób ma wpis;
  *  - żadnego częściowego przyjęcia: zgłoszenie mieści się w całości albo wcale;
- *  - zwolnione miejsce nie przechodzi samo na kolejną osobę — zaprasza admin;
+ *  - zwolnione miejsce nie przechodzi samo na kolejną osobę — zaprasza admin (rezerwacja imienna) ALBO, od 18.12.2026,
+ *    działa „okno pierwszeństwa listy” (sekcja niżej): mail do wszystkich czekających naraz, a miejsce staje się
+ *    publiczne dopiero po N godzinach;
  *  - limit miękki (pole wyboru wyłączone) = wszystko jak dotąd: `capacity` jest tylko licznikiem.
  *
  * Plik samowystarczalny (moduły shared importują między sobą tylko typy).
@@ -251,6 +253,160 @@ export function cleanSpotJoin(raw: unknown, opts: { requireConsent?: boolean } =
   return { ok: true, data: { firstName, lastName, email, countryCode: cc, adults, children, phone: str(r.phone, 40) || null, note: note || null, locale } };
 }
 
+// ── Okno pierwszeństwa listy oczekujących (od 18.12.2026) ──────────────────────────────────
+
+/**
+ * Decyzja właściciela (18.12.2026): gdy przy twardym limicie zwolni się miejsce, a na liście ktoś czeka,
+ * mail dostają WSZYSCY czekający naraz (kto pierwszy się zapisze, ten ma miejsce — to NIE jest rezerwacja),
+ * a zwolnione miejsca są dla zapisu publicznego niedostępne przez N godzin (domyślnie 12).
+ *
+ * Okno to dwa znaczniki czasu na instancji eventu (`waitlistPriorityStartedAt`, `waitlistPriorityUntil`) —
+ * koniec okna wynika z samego czasu (bez crona). Okno jest CZYNNE tylko wtedy, gdy jednocześnie: limit jest twardy,
+ * termin jeszcze nie minął, są wolne miejsca i ktoś czeka na liście. Gdy zabraknie wolnych miejsc albo czekających,
+ * okno przestaje działać samo (nic nie trzeba zapisywać).
+ *
+ * Rezerwacje imienne (ręczne zaproszenia admina) NIE wchodzą do puli okna: `state.free` jest już po ich odjęciu.
+ */
+export const SPOT_PRIORITY_HOURS_DEFAULT = 12;
+export const SPOT_PRIORITY_HOURS_MIN = 1;
+export const SPOT_PRIORITY_HOURS_MAX = 168;
+
+/** Godziny pierwszeństwa listy: liczba całkowita 1–168; wszystko inne → 12. */
+export function cleanPriorityHours(v: unknown): number {
+  const n = Math.trunc(Number(v));
+  if (!Number.isFinite(n) || n < SPOT_PRIORITY_HOURS_MIN) return SPOT_PRIORITY_HOURS_DEFAULT;
+  return Math.min(SPOT_PRIORITY_HOURS_MAX, n);
+}
+
+/** Opcja „Zwolnione miejsca najpierw dla listy oczekujących”: domyślnie WŁĄCZONA (wyłącza ją tylko jawne `false`). */
+export function priorityEnabled(v: unknown): boolean {
+  return v !== false;
+}
+
+export interface PriorityWindow {
+  /** okno czynne: publiczny zapis nie widzi wolnych miejsc */
+  active: boolean;
+  /** początek i koniec okna (ISO) — tylko gdy czynne */
+  startedAt: string | null;
+  until: string | null;
+  /** wolne miejsca dla osób z listy (wchodzących osobistym linkiem) — przy czynnym oknie cała pula */
+  listFree: number;
+  /** wolne miejsca dla zapisu publicznego: 0 przy czynnym oknie, inaczej `state.free` (null = bez limitu) */
+  publicFree: number | null;
+}
+
+/**
+ * Stan okna pierwszeństwa. `waiting` — liczba wpisów czekających na liście (także z wygasłym zaproszeniem).
+ * Limit miękki / brak limitu / brak znacznika → okno nieczynne, `publicFree` = `state.free` (jak przed zmianą).
+ */
+export function priorityWindow(input: {
+  state: CapacityState;
+  waiting: number;
+  startedAt?: string | Date | null;
+  until?: string | Date | null;
+  now: number;
+}): PriorityWindow {
+  const { state } = input;
+  const until = timeOf(input.until);
+  const free = state.free ?? 0;
+  const active = state.hard && Number.isFinite(until) && until > input.now && free > 0 && Math.trunc(Number(input.waiting) || 0) > 0;
+  if (!active) return { active: false, startedAt: null, until: null, listFree: state.hard ? free : 0, publicFree: state.free };
+  const started = timeOf(input.startedAt);
+  return {
+    active: true,
+    startedAt: Number.isFinite(started) ? new Date(started).toISOString() : null,
+    until: new Date(until).toISOString(),
+    listFree: free,
+    publicFree: 0,
+  };
+}
+
+/**
+ * Stan limitu widziany przez zapis PUBLICZNY: przy czynnym oknie wolne miejsca są doliczone do „zarezerwowanych”
+ * (wolne 0, komplet) — strona eventu, lejek i ekran na żywo zachowują się jak przy komplecie z otwartą listą.
+ * Okno nieczynne → ten sam obiekt.
+ */
+export function publicCapacityState(state: CapacityState, win: PriorityWindow): CapacityState {
+  if (!win.active || state.free === null) return state;
+  return { ...state, reserved: state.reserved + state.free, free: 0, full: true };
+}
+
+export type PriorityRelease =
+  /** nic nie robić (opcja wyłączona, nic się nie zwolniło, brak wolnych miejsc albo nikt nie czeka) */
+  | { kind: 'none' }
+  /** nowe okno: mail do WSZYSTKICH czekających */
+  | { kind: 'open'; startedAt: Date; until: Date }
+  /** okno już trwa: zwolnione miejsca dołączają do puli, termin BEZ zmian; mail tylko do tych, którzy w tym oknie go nie dostali */
+  | { kind: 'keep'; startedAt: Date; until: Date };
+
+/**
+ * Co zrobić po operacji, która mogła zwolnić miejsca (wołane pod blokadą eventu, ze stanem sprzed i po operacji).
+ * „Zwolnienie” = liczba wolnych miejsc WZROSŁA (`force` — ręczne „Powiadom listę teraz” — pomija ten warunek
+ * i warunek włączonej opcji).
+ *
+ *  - okno było czynne przed operacją → `keep`: nie przedłużamy i nie skracamy, bez drugiego maila do powiadomionych;
+ *  - inaczej → `open`: nowe okno `teraz + hours` (także gdy poprzednie skończyło się wcześniej z braku miejsc).
+ */
+export function priorityOnRelease(input: {
+  hard: boolean;
+  enabled?: boolean | null;
+  hours?: unknown;
+  before: { free: number; waiting: number };
+  after: { free: number; waiting: number };
+  startedAt?: string | Date | null;
+  until?: string | Date | null;
+  now: number;
+  force?: boolean;
+}): PriorityRelease {
+  if (!input.hard) return { kind: 'none' };
+  if (!input.force && !priorityEnabled(input.enabled)) return { kind: 'none' };
+  if (!(input.after.free > 0) || !(input.after.waiting > 0)) return { kind: 'none' };
+  if (!input.force && !(input.after.free > input.before.free)) return { kind: 'none' };
+  const until = timeOf(input.until);
+  const started = timeOf(input.startedAt);
+  const activeBefore = Number.isFinite(until) && until > input.now && input.before.free > 0 && input.before.waiting > 0;
+  if (activeBefore && !input.force) {
+    return { kind: 'keep', startedAt: new Date(Number.isFinite(started) ? started : input.now), until: new Date(until) };
+  }
+  return { kind: 'open', startedAt: new Date(input.now), until: new Date(input.now + cleanPriorityHours(input.hours) * 3_600_000) };
+}
+
+/**
+ * Kto dostaje mail „zwolniły się miejsca”: wpisy czekające na liście (także z wygasłym zaproszeniem), które w TYM oknie
+ * jeszcze go nie dostały (`priorityNotifiedAt` sprzed początku okna albo puste). Kolejność zgłoszeń (najstarszy pierwszy).
+ * Osoby z ważnym zaproszeniem imiennym mają własną rezerwację — nie dostają tego maila.
+ */
+export function priorityRecipients<T extends SpotEntryLike & { priorityNotifiedAt?: string | Date | null; createdAt?: string | Date | null }>(
+  entries: T[],
+  windowStartedAt: string | Date | null | undefined,
+  now: number,
+): T[] {
+  const start = timeOf(windowStartedAt);
+  return entries
+    .filter((e) => {
+      if (!spotEntryOnList(e, now)) return false;
+      const at = timeOf(e.priorityNotifiedAt);
+      return !(Number.isFinite(at) && Number.isFinite(start) && at >= start);
+    })
+    .sort((a, b) => (timeOf(a.createdAt) || 0) - (timeOf(b.createdAt) || 0));
+}
+
+/** Ilu wpisom (czekającym) wysłano mail w bieżącym oknie — liczba do panelu. */
+export function priorityNotifiedCount(entries: Array<SpotEntryLike & { priorityNotifiedAt?: string | Date | null }>, windowStartedAt: string | Date | null | undefined, now: number): number {
+  const start = timeOf(windowStartedAt);
+  if (!Number.isFinite(start)) return 0;
+  return entries.filter((e) => spotEntryOnList(e, now) && timeOf(e.priorityNotifiedAt) >= start).length;
+}
+
+/** „Okno pierwszeństwa listy do 19.12, 08:15 — wolne 2, powiadomiono 5 osób” (panel, po polsku, czas polski). */
+export function priorityLabel(win: PriorityWindow, notified: number): string {
+  if (!win.active || !win.until) return '';
+  const until = new Date(win.until).toLocaleString('pl-PL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Warsaw' });
+  const n = Math.max(0, Math.trunc(notified));
+  const osob = n === 1 ? 'osobę' : n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) ? 'osoby' : 'osób';
+  return `Okno pierwszeństwa listy do ${until} — wolne ${win.listFree}, powiadomiono ${n} ${osob}`;
+}
+
 // ── Panel: lista i eksport ──────────────────────────────────────────────────────────────────
 
 export interface SpotEntryRow extends SpotEntryLike {
@@ -393,9 +549,17 @@ function spotPeopleLine(lang: SpotLang, adults: number, children: number): strin
  * Mail „Jesteś na liście oczekujących”. Bez numeru na liście (kolejność może się zmieniać).
  * `link` — osobista strona wpisu (stan + wypisanie się).
  */
-export function spotJoinedMail(locale: unknown, d: { firstName: string; eventTitle: string; adults: number; children: number; link: string }): SpotMail {
+export function spotJoinedMail(
+  locale: unknown,
+  d: {
+    firstName: string; eventTitle: string; adults: number; children: number; link: string;
+    /** trwa okno pierwszeństwa listy: liczba wolnych miejsc i termin (sformatowany, czas polski) — dopisek o wolnych miejscach */
+    priority?: { places: number; until: string } | null;
+  },
+): SpotMail {
   const lang = spotMailLang(locale);
   const title = d.eventTitle;
+  const pr = d.priority && d.priority.places > 0 ? d.priority : null;
   return {
     subject: pick(lang, {
       pl: `Jesteś na liście oczekujących — ${title}`,
@@ -431,6 +595,7 @@ export function spotJoinedMail(locale: unknown, d: { firstName: string; eventTit
         zh: '费用将按您报名当天有效的价目表确定。',
       }),
       '',
+      ...(pr ? [spotJoinedPriorityLine(lang, pr), ''] : []),
     ],
     button: {
       label: pick(lang, { pl: 'Mój wpis na liście', en: 'My waiting-list entry', it: 'La mia posizione in lista', ko: '내 대기 등록 보기', zh: '查看我的候补登记' }),
@@ -540,4 +705,96 @@ export function eventFullMessage(locale: unknown, available: number, requested: 
     ko: `남은 자리: ${available}명, 신청 인원: ${requested}명. 인원을 줄이시거나 전체 인원을 대기자 명단에 등록해 주세요.`,
     zh: `剩余名额：${available} 个，而您报名的人数为 ${requested} 人。请减少人数，或将全体成员加入候补名单。`,
   });
+}
+
+// ── Okno pierwszeństwa listy: teksty (na KOŃCU pliku — nowe pozycje katalogu tłumaczeń dostają kolejne numery,
+//    a dotychczasowe `shared:capacity:N` zostają bez zmian) ─────────────────────────────────────────────────
+
+/** Dopisek do maila „Jesteś na liście oczekujących”, gdy trwa okno pierwszeństwa (są wolne miejsca dla listy). */
+function spotJoinedPriorityLine(lang: SpotLang, pr: { places: number; until: string }): string {
+  return pick(lang, {
+    pl: `Uwaga: właśnie teraz są wolne miejsca (${pr.places}) udostępnione najpierw osobom z listy oczekujących — do ${pr.until} (czas polski). To nie jest rezerwacja: decyduje kolejność rejestracji, a cała grupa musi się zmieścić. Formularz rejestracji otworzysz z poniższego linku.`,
+    en: `Please note: right now there are places available (${pr.places}) offered first to people on the waiting list — until ${pr.until} (Polish time). This is not a reservation: places go to whoever registers first, and your whole group must fit. You can open the registration form from the link below.`,
+    it: `Attenzione: proprio ora ci sono posti liberi (${pr.places}) offerti prima a chi è in lista d’attesa — fino a ${pr.until} (ora polacca). Non è una prenotazione: conta l’ordine di iscrizione e tutto il gruppo deve rientrare nei posti liberi. Puoi aprire il modulo di iscrizione dal link qui sotto.`,
+    ko: `안내: 지금 대기자 명단에 계신 분들께 먼저 제공되는 빈자리(${pr.places}명)가 있습니다 — ${pr.until}(폴란드 시간)까지입니다. 이는 예약이 아닙니다. 먼저 신청하시는 분께 자리가 돌아가며, 일행 전체가 빈자리 안에 들어가야 합니다. 아래 링크에서 신청서를 여실 수 있습니다.`,
+    zh: `请注意：目前有空余名额（${pr.places} 个）优先提供给候补名单上的人，截止时间为 ${pr.until}（波兰时间）。这不是保留名额：先报名者先得，并且您的全体成员必须都能安排得下。您可以通过下方链接打开报名表。`,
+  });
+}
+
+/**
+ * Mail „Zwolniły się miejsca” — okno pierwszeństwa listy oczekujących (do WSZYSTKICH czekających naraz).
+ * To NIE jest rezerwacja: kto pierwszy się zarejestruje, ten ma miejsce. `places` — liczba wolnych miejsc w chwili
+ * wysyłki; `until` — koniec pierwszeństwa, już sformatowany w języku gościa (czas polski); `link` — osobisty link
+ * do formularza; `leaveLink` — wypisanie się z listy.
+ */
+export function spotPriorityMail(locale: unknown, d: { firstName: string; eventTitle: string; adults: number; children: number; places: number; until: string; link: string; leaveLink: string }): SpotMail {
+  const lang = spotMailLang(locale);
+  const title = d.eventTitle;
+  const places = Math.max(1, Math.trunc(Number(d.places) || 0));
+  const group = Math.max(1, d.adults + d.children);
+  return {
+    subject: pick(lang, {
+      pl: `Zwolniły się miejsca — ${title}`,
+      en: `Places have become available — ${title}`,
+      it: `Si sono liberati dei posti — ${title}`,
+      ko: `자리가 났습니다 — ${title}`,
+      zh: `有名额空出 — ${title}`,
+    }),
+    intro: [
+      spotGreeting(lang, d.firstName),
+      '',
+      pick(lang, {
+        pl: `Na wydarzenie „${title}” zwolniły się miejsca. Liczba wolnych miejsc w tej chwili: ${places}. Jesteś na liście oczekujących, dlatego dowiadujesz się o tym przed otwarciem tych miejsc dla wszystkich.`,
+        en: `Places have become available for "${title}". Places free at the moment: ${places}. You are on the waiting list, so you are hearing about this before these places are opened to everyone.`,
+        it: `Si sono liberati dei posti per «${title}». Posti liberi in questo momento: ${places}. Sei in lista d’attesa, perciò lo sai prima che questi posti vengano aperti a tutti.`,
+        ko: `「${title}」에 자리가 났습니다. 현재 빈자리: ${places}명. 대기자 명단에 계시므로 이 자리가 모든 분께 공개되기 전에 먼저 알려 드립니다.`,
+        zh: `“${title}”有名额空出。目前空余名额：${places} 个。您在候补名单上，因此在这些名额向所有人开放之前，我们先通知您。`,
+      }),
+      pick(lang, {
+        pl: 'To nie jest rezerwacja. Tę wiadomość dostały jednocześnie wszystkie osoby z listy oczekujących — miejsce otrzymuje ten, kto pierwszy wypełni formularz rejestracji.',
+        en: 'This is not a reservation. Everyone on the waiting list has received this message at the same time — a place goes to whoever completes the registration form first.',
+        it: 'Non è una prenotazione. Questo messaggio è stato inviato contemporaneamente a tutte le persone in lista d’attesa: il posto va a chi compila per primo il modulo di iscrizione.',
+        ko: '이는 예약이 아닙니다. 이 안내는 대기자 명단의 모든 분께 동시에 발송되었으며, 신청서를 먼저 작성하시는 분께 자리가 돌아갑니다.',
+        zh: '这不是保留名额。候补名单上的所有人都同时收到了这封邮件——先填写报名表者先得。',
+      }),
+      '',
+      pick(lang, {
+        pl: `Pierwszeństwo osób z listy oczekujących trwa do: ${d.until} (czas polski). Po tym terminie wolne miejsca będą dostępne dla wszystkich.`,
+        en: `Priority for people on the waiting list lasts until: ${d.until} (Polish time). After that, any places still free will be available to everyone.`,
+        it: `La precedenza per chi è in lista d’attesa dura fino a: ${d.until} (ora polacca). Dopo tale termine i posti ancora liberi saranno disponibili per tutti.`,
+        ko: `대기자 명단에 계신 분들의 우선 신청 기한: ${d.until} (폴란드 시간). 그 이후에는 남은 자리가 모든 분께 공개됩니다.`,
+        zh: `候补名单人员的优先报名截止时间：${d.until}（波兰时间）。此后，剩余名额将向所有人开放。`,
+      }),
+      pick(lang, {
+        pl: `Twój wpis na liście: ${group} os. Zgłoszenie jest przyjmowane tylko w całości — cała grupa musi zmieścić się w wolnych miejscach. Jeśli się nie zmieści, Twój wpis zostaje na liście oczekujących.`,
+        en: `Your waiting-list entry: ${group} people. A registration is accepted only as a whole — your entire group must fit into the free places. If it does not, your entry stays on the waiting list.`,
+        it: `La tua richiesta in lista: ${group} persone. L’iscrizione viene accettata solo per intero: tutto il gruppo deve rientrare nei posti liberi. In caso contrario resti in lista d’attesa.`,
+        ko: `대기 등록 인원: ${group}명. 신청은 전체 인원으로만 접수됩니다 — 일행 전체가 빈자리 안에 들어가야 합니다. 들어가지 않으면 대기자 명단에 그대로 남습니다.`,
+        zh: `您的候补登记人数：${group} 人。报名只能整体受理——您的全体成员必须都能安排在空余名额内。否则您的登记将保留在候补名单上。`,
+      }),
+      pick(lang, {
+        pl: 'Cena zostanie naliczona według cennika obowiązującego w dniu rejestracji, a nie w dniu zapisu na listę oczekujących.',
+        en: 'The price will be calculated according to the price list in force on the day you register, not on the day you joined the waiting list.',
+        it: 'Il prezzo sarà calcolato secondo il listino in vigore il giorno dell’iscrizione, non il giorno in cui ti sei inserito/a in lista d’attesa.',
+        ko: '참가비는 대기자 명단에 등록한 날이 아니라 신청하시는 날에 적용되는 요금표에 따라 계산됩니다.',
+        zh: '费用将按您报名当天有效的价目表计算，而不是按加入候补名单当天的价目表。',
+      }),
+      '',
+    ],
+    button: {
+      label: pick(lang, { pl: 'Zarejestruj się', en: 'Register', it: 'Iscriviti', ko: '신청하기', zh: '立即报名' }),
+      href: d.link,
+    },
+    outro: [
+      pick(lang, {
+        pl: `Jeśli nie chcesz już czekać na miejsce, możesz wypisać się z listy: ${d.leaveLink}`,
+        en: `If you no longer wish to wait for a place, you can leave the list: ${d.leaveLink}`,
+        it: `Se non desideri più attendere un posto, puoi cancellarti dalla lista: ${d.leaveLink}`,
+        ko: `더 이상 자리를 기다리지 않으시려면 대기자 명단에서 나가실 수 있습니다: ${d.leaveLink}`,
+        zh: `如果您不想继续等候名额，可以退出候补名单：${d.leaveLink}`,
+      }),
+      '',
+      ...spotSignature(lang),
+    ],
+  };
 }

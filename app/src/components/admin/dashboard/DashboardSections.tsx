@@ -686,6 +686,7 @@ export function RecentCard({ d, onNavigate }: { d: EventDashboard; onNavigate?: 
         <p className="text-xs mt-3" data-testid="dash-spot-waitlist" style={{ color: 'var(--ink)' }}>
           <strong>Twardy limit miejsc:</strong> {d.people.spotWaitlist.label}. Lista oczekujących (komplet miejsc): <strong>{d.people.spotWaitlist.waiting}</strong> {plural(d.people.spotWaitlist.waiting, 'wpis', 'wpisy', 'wpisów')} ({d.people.spotWaitlist.waitingPeople} os.)
           {d.people.spotWaitlist.invited > 0 ? `, z ważnym zaproszeniem: ${d.people.spotWaitlist.invited}` : ''} — zapraszasz w „Zgłoszenia”.
+          {d.people.spotWaitlist.priorityLabel ? <> <strong data-testid="dash-priority">{d.people.spotWaitlist.priorityLabel}.</strong></> : null}
         </p>
       )}
       {(d.people.waitlistSignups > 0 || d.people.cancelledRegistrations > 0) && (

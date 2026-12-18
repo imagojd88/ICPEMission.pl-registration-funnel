@@ -4,6 +4,8 @@ import {
   capacityDecision, capacityLabel, capacityState, cleanInviteHours, cleanSpotJoin, eventCapacityState, eventFullMessage, inviteExpiry,
   overLimitBy, reservedSpots, sortSpotEntries, spotEntryOnList, spotEntryPeople, spotEntryState, spotHolding, spotInviteMail,
   spotJoinedMail, spotMailLang, spotPeople, spotWaitlistCsv, unpaidHolders, waitingCount, type SpotEntryRow,
+  SPOT_PRIORITY_HOURS_DEFAULT, cleanPriorityHours, priorityEnabled, priorityLabel, priorityNotifiedCount, priorityOnRelease,
+  priorityRecipients, priorityWindow, publicCapacityState, spotPriorityMail,
 } from './capacity.ts';
 import { landingCta } from './landing.ts';
 import { buildLiveStats, liveCapacityNote, type LiveRegRow } from './liveScreen.ts';
@@ -259,4 +261,194 @@ test('dashboard: alarm listy oczekujących (komplet miejsc) — wolne miejsca i 
   const free = buildAlerts({ ...base, spotWaitlist: { waiting: 2, free: 3, invited: 0 } });
   assert.deepEqual(free.map((a) => [a.level, a.code]), [['warn', 'spot_waitlist_free']]);
   assert.match(free[0].text, /Wolne miejsca: 3, a na liście oczekujących \(komplet miejsc\) czekają 2 wpisy — zaproś do rejestracji/);
+});
+
+// ── Okno pierwszeństwa listy oczekujących (18.12.2026) ──────────────────────────────────────
+
+const PH = 3_600_000;
+const PNOW = Date.parse('2026-12-18T12:00:00Z');
+const hardState = (taken: number, reserved = 0, capacity = 10) => capacityState({ capacity, hardCapacity: true, taken, reserved });
+
+test('okno pierwszeństwa: godziny i opcja — domyślnie 12 h, zakres 1–168, opcja domyślnie włączona', () => {
+  assert.equal(SPOT_PRIORITY_HOURS_DEFAULT, 12);
+  assert.equal(cleanPriorityHours(undefined), 12);
+  assert.equal(cleanPriorityHours('abc'), 12);
+  assert.equal(cleanPriorityHours(0), 12);
+  assert.equal(cleanPriorityHours(1), 1);
+  assert.equal(cleanPriorityHours(24.9), 24);
+  assert.equal(cleanPriorityHours(168), 168);
+  assert.equal(cleanPriorityHours(500), 168);
+  assert.equal(priorityEnabled(undefined), true);
+  assert.equal(priorityEnabled(null), true);
+  assert.equal(priorityEnabled(true), true);
+  assert.equal(priorityEnabled(false), false);
+});
+
+test('okno pierwszeństwa: stan — czynne tylko przy twardym limicie, terminie w przyszłości, wolnych miejscach i czekających', () => {
+  const until = new Date(PNOW + 12 * PH);
+  const started = new Date(PNOW - PH);
+  const w = priorityWindow({ state: hardState(8), waiting: 3, startedAt: started, until, now: PNOW });
+  assert.equal(w.active, true);
+  assert.equal(w.publicFree, 0);
+  assert.equal(w.listFree, 2);
+  assert.equal(w.until, until.toISOString());
+  assert.equal(w.startedAt, started.toISOString());
+  // publicznie: jak komplet (wolne doliczone do zarezerwowanych), suma się zgadza
+  const pub = publicCapacityState(hardState(8), w);
+  assert.deepEqual([pub.free, pub.full, pub.reserved, pub.taken, pub.capacity], [0, true, 2, 8, 10]);
+  assert.equal(capacityDecision(pub, 1).ok, false);
+  assert.equal(capacityDecision(hardState(8), 2).ok, true); // osoba z listy: cała pula
+  assert.deepEqual(capacityDecision(hardState(8), 3), { ok: false, reason: 'too_many', available: 2, requested: 3 }); // grupa za duża
+  // termin minął → publicznie dostępne
+  const after = priorityWindow({ state: hardState(8), waiting: 3, startedAt: started, until, now: PNOW + 12 * PH });
+  assert.deepEqual([after.active, after.publicFree, after.listFree, after.until], [false, 2, 2, null]);
+  assert.equal(publicCapacityState(hardState(8), after).free, 2);
+  // nikt nie czeka → okno kończy się wcześniej
+  assert.equal(priorityWindow({ state: hardState(8), waiting: 0, until, now: PNOW }).active, false);
+  assert.equal(priorityWindow({ state: hardState(8), waiting: 0, until, now: PNOW }).publicFree, 2);
+  // brak wolnych miejsc → okno kończy się wcześniej
+  assert.equal(priorityWindow({ state: hardState(10), waiting: 4, until, now: PNOW }).active, false);
+  // rezerwacje imienne nie wchodzą do puli
+  const withInv = priorityWindow({ state: hardState(6, 3), waiting: 2, until, now: PNOW });
+  assert.deepEqual([withInv.active, withInv.listFree], [true, 1]);
+  assert.equal(priorityWindow({ state: hardState(7, 3), waiting: 2, until, now: PNOW }).active, false);
+  // brak znacznika → nic
+  assert.equal(priorityWindow({ state: hardState(8), waiting: 3, until: null, now: PNOW }).active, false);
+  // limit miękki / bez limitu: nigdy czynne, wolne jak dotąd
+  const soft = capacityState({ capacity: 10, hardCapacity: false, taken: 8 });
+  const ws = priorityWindow({ state: soft, waiting: 3, until, now: PNOW });
+  assert.deepEqual([ws.active, ws.publicFree, ws.listFree], [false, 2, 0]);
+  assert.equal(publicCapacityState(soft, ws), soft);
+  const none = capacityState({ capacity: null, taken: 8 });
+  const wn = priorityWindow({ state: none, waiting: 3, until, now: PNOW });
+  assert.deepEqual([wn.active, wn.publicFree], [false, null]);
+  assert.equal(publicCapacityState(none, wn), none);
+});
+
+test('okno pierwszeństwa: decyzja po zwolnieniu miejsca', () => {
+  const base = { hard: true, enabled: true, hours: 12, now: PNOW };
+  // zwolnienie + ktoś czeka → nowe okno teraz + 12 h
+  const o = priorityOnRelease({ ...base, before: { free: 0, waiting: 3 }, after: { free: 1, waiting: 3 } });
+  assert.equal(o.kind, 'open');
+  if (o.kind === 'open') {
+    assert.equal(o.startedAt.getTime(), PNOW);
+    assert.equal(o.until.getTime(), PNOW + 12 * PH);
+  }
+  // godziny z ustawień (i wartość spoza zakresu → 12)
+  const o5 = priorityOnRelease({ ...base, hours: 5, before: { free: 0, waiting: 1 }, after: { free: 2, waiting: 1 } });
+  assert.equal(o5.kind === 'open' && o5.until.getTime(), PNOW + 5 * PH);
+  const oBad = priorityOnRelease({ ...base, hours: -3, before: { free: 0, waiting: 1 }, after: { free: 2, waiting: 1 } });
+  assert.equal(oBad.kind === 'open' && oBad.until.getTime(), PNOW + 12 * PH);
+  // nikt nie czeka / brak wolnych / nic się nie zwolniło → nic
+  assert.deepEqual(priorityOnRelease({ ...base, before: { free: 0, waiting: 0 }, after: { free: 1, waiting: 0 } }), { kind: 'none' });
+  assert.deepEqual(priorityOnRelease({ ...base, before: { free: 0, waiting: 2 }, after: { free: 0, waiting: 2 } }), { kind: 'none' });
+  assert.deepEqual(priorityOnRelease({ ...base, before: { free: 2, waiting: 2 }, after: { free: 2, waiting: 2 } }), { kind: 'none' });
+  assert.deepEqual(priorityOnRelease({ ...base, before: { free: 3, waiting: 2 }, after: { free: 2, waiting: 2 } }), { kind: 'none' });
+  // opcja wyłączona albo limit miękki → nic (zachowanie jak przed zmianą)
+  assert.deepEqual(priorityOnRelease({ ...base, enabled: false, before: { free: 0, waiting: 3 }, after: { free: 1, waiting: 3 } }), { kind: 'none' });
+  assert.deepEqual(priorityOnRelease({ ...base, hard: false, before: { free: 0, waiting: 3 }, after: { free: 1, waiting: 3 } }), { kind: 'none' });
+  // kolejne zwolnienie w trakcie czynnego okna → ten sam termin (bez przedłużania i skracania)
+  const started = new Date(PNOW - 2 * PH);
+  const until = new Date(PNOW + 10 * PH);
+  const k = priorityOnRelease({ ...base, before: { free: 1, waiting: 3 }, after: { free: 2, waiting: 3 }, startedAt: started, until });
+  assert.deepEqual(k, { kind: 'keep', startedAt: started, until });
+  // termin jeszcze nie minął, ale okno skończyło się wcześniej (brak wolnych) → NOWE okno i nowy mail do wszystkich
+  const again = priorityOnRelease({ ...base, before: { free: 0, waiting: 3 }, after: { free: 1, waiting: 3 }, startedAt: started, until });
+  assert.equal(again.kind, 'open');
+  assert.equal(again.kind === 'open' && again.until.getTime(), PNOW + 12 * PH);
+  // termin minął (miejsca były już publiczne), kolejne zwolnienie → nowe okno
+  const late = priorityOnRelease({ ...base, before: { free: 1, waiting: 3 }, after: { free: 2, waiting: 3 }, startedAt: started, until: new Date(PNOW - 1) });
+  assert.equal(late.kind, 'open');
+  // ręczne „Powiadom listę teraz”: bez zwolnienia i przy wyłączonej opcji — nowe okno; nadal wymaga wolnych miejsc i czekających
+  const f = priorityOnRelease({ ...base, enabled: false, force: true, before: { free: 2, waiting: 3 }, after: { free: 2, waiting: 3 } });
+  assert.equal(f.kind, 'open');
+  assert.deepEqual(priorityOnRelease({ ...base, force: true, before: { free: 0, waiting: 3 }, after: { free: 0, waiting: 3 } }), { kind: 'none' });
+  assert.deepEqual(priorityOnRelease({ ...base, force: true, before: { free: 2, waiting: 0 }, after: { free: 2, waiting: 0 } }), { kind: 'none' });
+  assert.deepEqual(priorityOnRelease({ ...base, hard: false, force: true, before: { free: 2, waiting: 3 }, after: { free: 2, waiting: 3 } }), { kind: 'none' });
+});
+
+test('okno pierwszeństwa: kto dostaje mail — wszyscy czekający, bez powtórki w tym samym oknie', () => {
+  const start = new Date(PNOW);
+  const e = (id: string, over: Record<string, unknown> = {}) => ({ id, status: 'WAITING', adults: 1, children: 0, createdAt: new Date(PNOW - Number(id) * PH), inviteExpiresAt: null, priorityNotifiedAt: null, ...over });
+  const entries = [
+    e('1'),
+    e('5'), // najstarszy
+    e('2', { status: 'INVITED', inviteExpiresAt: new Date(PNOW + 5 * PH) }), // ważne zaproszenie imienne — ma rezerwację, bez maila
+    e('3', { status: 'INVITED', inviteExpiresAt: new Date(PNOW - PH) }), // zaproszenie wygasło — czeka
+    e('4', { status: 'LEFT' }),
+    e('6', { status: 'REGISTERED' }),
+    e('7', { priorityNotifiedAt: new Date(PNOW - 30 * PH) }), // powiadomiony w POPRZEDNIM oknie — dostaje znowu
+  ];
+  assert.deepEqual(priorityRecipients(entries, start, PNOW).map((x) => x.id), ['7', '5', '3', '1']);
+  // po wysyłce (znacznik = początek okna albo później) nikt nie dostaje drugi raz
+  const sent = entries.map((x) => ({ ...x, priorityNotifiedAt: x.status === 'WAITING' || x.id === '3' ? new Date(PNOW) : x.priorityNotifiedAt }));
+  assert.deepEqual(priorityRecipients(sent, start, PNOW + PH), []);
+  assert.equal(priorityNotifiedCount(sent, start, PNOW + PH), 4);
+  // osoba dopisana w trakcie okna (bez znacznika) — tylko ona
+  const withNew = [...sent, e('0', { createdAt: new Date(PNOW + PH / 2) })];
+  assert.deepEqual(priorityRecipients(withNew, start, PNOW + PH).map((x) => x.id), ['0']);
+  // nowe okno (późniejszy początek) → znowu wszyscy czekający
+  // (5: do czterech czekających dochodzi wpis '2', którego zaproszenie imienne do tego czasu wygasło)
+  assert.equal(priorityRecipients(sent, new Date(PNOW + 20 * PH), PNOW + 20 * PH).length, 5);
+  assert.equal(priorityNotifiedCount(sent, null, PNOW), 0);
+});
+
+test('okno pierwszeństwa: etykieta panelu', () => {
+  const w = priorityWindow({ state: hardState(8), waiting: 5, startedAt: new Date(PNOW), until: new Date('2026-12-19T07:15:00Z'), now: PNOW });
+  assert.equal(priorityLabel(w, 5), 'Okno pierwszeństwa listy do 19.12, 08:15 — wolne 2, powiadomiono 5 osób');
+  assert.match(priorityLabel(w, 1), /powiadomiono 1 osobę$/);
+  assert.match(priorityLabel(w, 2), /powiadomiono 2 osoby$/);
+  assert.match(priorityLabel(w, 12), /powiadomiono 12 osób$/);
+  assert.match(priorityLabel(w, 23), /powiadomiono 23 osoby$/);
+  assert.match(priorityLabel(w, 0), /powiadomiono 0 osób$/);
+  assert.equal(priorityLabel(priorityWindow({ state: hardState(10), waiting: 5, until: new Date(PNOW + PH), now: PNOW }), 5), '');
+});
+
+test('okno pierwszeństwa: mail „Zwolniły się miejsca” — 5 języków, bez rezerwacji, termin, linki', () => {
+  for (const lang of ['pl', 'en', 'it', 'ko', 'zh'] as const) {
+    const m = spotPriorityMail(lang, { firstName: 'Anna', eventTitle: 'United In Mission', adults: 2, children: 1, places: 4, until: 'U-N-T-I-L', link: 'https://x/r/uim?wl=T&go=1', leaveLink: 'https://x/r/uim?wl=T&leave=1' });
+    const body = [...m.intro, ...m.outro].join('\n');
+    assert.match(m.subject, /United In Mission/);
+    assert.match(body, /4/);
+    assert.match(body, /3/); // liczba osób wpisu
+    assert.match(body, /U-N-T-I-L/);
+    assert.equal(m.button.href, 'https://x/r/uim?wl=T&go=1');
+    assert.match(body, /wl=T&leave=1/);
+    assert.ok(m.intro.length >= 8, lang);
+  }
+  const pl = spotPriorityMail('pl', { firstName: '', eventTitle: 'E', adults: 1, children: 0, places: 1, until: 'U', link: 'L', leaveLink: 'X' });
+  const text = pl.intro.join(' ');
+  assert.match(text, /To nie jest rezerwacja/);
+  assert.match(text, /czas polski/);
+  assert.match(text, /dostępne dla wszystkich/);
+  assert.match(text, /cała grupa musi zmieścić się/);
+  assert.equal(pl.outro.slice(-2).join('|'), 'Szczęść Boże,|ICPE Mission Polska');
+  // nieznany język → polski (jak pozostałe maile listy)
+  assert.equal(spotPriorityMail('xx', { firstName: '', eventTitle: 'E', adults: 1, children: 0, places: 1, until: 'U', link: 'L', leaveLink: 'X' }).subject, pl.subject);
+});
+
+test('okno pierwszeństwa: mail o zapisie na listę — dopisek o wolnych miejscach tylko w trakcie okna', () => {
+  const d = { firstName: 'A', eventTitle: 'E', adults: 1, children: 0, link: 'L' };
+  const plain = spotJoinedMail('pl', d);
+  const same = spotJoinedMail('pl', { ...d, priority: null });
+  assert.deepEqual(same, plain); // bez okna: treść identyczna jak przed zmianą
+  assert.deepEqual(spotJoinedMail('pl', { ...d, priority: { places: 0, until: 'U' } }), plain);
+  for (const lang of ['pl', 'en', 'it', 'ko', 'zh'] as const) {
+    const base = spotJoinedMail(lang, d);
+    const withP = spotJoinedMail(lang, { ...d, priority: { places: 2, until: 'UNTIL-X' } });
+    assert.equal(withP.intro.length, base.intro.length + 2);
+    assert.match(withP.intro.join(' '), /UNTIL-X/);
+  }
+});
+
+test('dashboard: w trakcie okna pierwszeństwa alarm jest informacją, nie zadaniem', () => {
+  const base = {
+    overdueCount: 0, overdueAmount: 0, currency: 'PLN', staleAwaitingTransfer: 0, unassignedRooms: 0, daysToEvent: 100,
+    waitlistRegistrations: 0, abandonedLeads: 0, soldOut: [], almostSoldOut: [], overCapacity: 0, pace: null, registrationOpen: true,
+  };
+  const a = buildAlerts({ ...base, spotWaitlist: { waiting: 2, free: 3, invited: 0, priorityLabel: 'Okno pierwszeństwa listy do 19.12, 08:15 — wolne 3, powiadomiono 2 osób' } });
+  assert.deepEqual(a.map((x) => [x.level, x.code, x.count]), [['info', 'spot_waitlist_priority', 2]]);
+  assert.match(a[0].text, /^Okno pierwszeństwa listy do/);
+  // bez okna: ostrzeżenie jak dotąd
+  assert.equal(buildAlerts({ ...base, spotWaitlist: { waiting: 2, free: 3, invited: 0, priorityLabel: null } })[0].code, 'spot_waitlist_free');
 });

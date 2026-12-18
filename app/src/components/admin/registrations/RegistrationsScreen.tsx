@@ -1000,9 +1000,9 @@ export default function RegistrationsScreen() {
             className="text-sm font-medium px-3 py-2 rounded-[12px]"
             title={spotWl.capacity.label}
             style={{
-              background: spotOpen ? 'var(--brand-soft)' : spotWl.counts.waiting > 0 && (spotWl.capacity.free ?? 0) > 0 ? 'var(--warn-soft)' : 'var(--surface)',
+              background: spotOpen ? 'var(--brand-soft)' : spotWl.counts.waiting > 0 && (spotWl.capacity.free ?? 0) > 0 && !spotWl.priority?.active ? 'var(--warn-soft)' : 'var(--surface)',
               color: spotOpen ? 'var(--brand)' : 'var(--ink)',
-              border: `1px solid ${spotOpen ? 'var(--brand)' : spotWl.counts.waiting > 0 && (spotWl.capacity.free ?? 0) > 0 ? 'var(--warn)' : 'var(--border)'}`,
+              border: `1px solid ${spotOpen ? 'var(--brand)' : spotWl.counts.waiting > 0 && (spotWl.capacity.free ?? 0) > 0 && !spotWl.priority?.active ? 'var(--warn)' : 'var(--border)'}`,
               cursor: 'pointer',
             }}
           >
@@ -1051,7 +1051,9 @@ export default function RegistrationsScreen() {
           <strong>Twardy limit miejsc:</strong>
           <span>{spotWl.capacity.label}</span>
           {spotWl.counts.waiting > 0 && <span style={{ color: 'var(--muted)' }}>· na liście oczekujących: {spotWl.counts.waiting} ({spotWl.counts.waitingPeople} os.)</span>}
-          {spotWl.counts.waiting > 0 && (spotWl.capacity.free ?? 0) > 0 && <span style={{ color: 'var(--warn)' }}>· są wolne miejsca — możesz zaprosić z listy</span>}
+          {spotWl.priority?.active
+            ? <span data-testid="priority-strip" style={{ color: 'var(--brand)' }}>· {spotWl.priority.label} (publicznie: komplet)</span>
+            : spotWl.counts.waiting > 0 && (spotWl.capacity.free ?? 0) > 0 && <span style={{ color: 'var(--warn)' }}>· są wolne miejsca dostępne publicznie, a na liście ktoś czeka — zaproś albo powiadom listę</span>}
         </div>
       )}
 

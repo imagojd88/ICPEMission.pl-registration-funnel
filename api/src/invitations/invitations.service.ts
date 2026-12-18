@@ -1,3 +1,5 @@
+import { releaseInstanceOfRegistration, withSpotRelease } from '../spots/capacity-guard';
+import { sendPriorityNoticeLater } from '../spots/priority-notice';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CourseAccessService } from '../courses/course-access.service';
@@ -506,10 +508,20 @@ export class InvitationsService {
   private async cancelRegistration(inv: InvitationRecord): Promise<void> {
     if (!inv.registrationId) return;
     try {
-      await this.prisma.registration.update({
-        where: { id: inv.registrationId },
+      const regId = inv.registrationId;
+      const write = (db: { registration: { update: (a: never) => Promise<unknown> } }) => db.registration.update({
+        where: { id: regId },
         data: { status: 'CANCELLED' } as never,
-      });
+      } as never);
+      // Twardy limit z automatem okna pierwszeństwa listy: anulowanie zwalnia miejsca → blokada eventu, okno w tej samej
+      // transakcji, maile do czekających po zatwierdzeniu. W pozostałych przypadkach zapis dokładnie jak dotąd.
+      const releaseInst = await releaseInstanceOfRegistration(this.prisma, regId);
+      if (releaseInst) {
+        const { notice } = await withSpotRelease(this.prisma, releaseInst, (tx) => write(tx));
+        sendPriorityNoticeLater(this.prisma, this.notifications, notice);
+      } else {
+        await write(this.prisma as never);
+      }
       this.courseAccess.syncRegistrationSafe(inv.registrationId);
     } catch (e) {
       // Zgłoszenie mogło zostać usunięte ręcznie — nie blokujemy operacji na zaproszeniu.

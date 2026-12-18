@@ -2,13 +2,17 @@ import { BadRequestException, ConflictException, Injectable, Logger, NotFoundExc
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { publicAppUrl } from '../invitations/guest-invite-config';
 import { lockInstanceStock } from '../registrations/addon-stock';
 import {
-  SPOTS_AVAILABLE_CODE, capacityDecision, capacityLabel, cleanInviteHours, cleanSpotJoin, inviteExpiry, overLimitBy,
-  spotEntryPeople, spotEntryState, spotInviteMail, spotJoinedMail, spotMailLang, type SpotLang,
+  SPOTS_AVAILABLE_CODE, capacityDecision, capacityLabel, cleanInviteHours, cleanPriorityHours, cleanSpotJoin, inviteExpiry, overLimitBy,
+  priorityEnabled, priorityLabel, priorityNotifiedCount, spotEntryPeople, spotEntryState, spotInviteMail, spotJoinedMail,
+  spotMailLang, type PriorityWindow,
 } from '../shared';
-import { hasHardCapacity, instanceCapacityState } from './capacity-guard';
+import {
+  hasHardCapacity, instanceCapacityState, instancePriorityState, openPriorityAfterRelease, prioritySnapshot, releaseHookOn, withSpotRelease,
+  type PriorityNotice,
+} from './capacity-guard';
+import { sendPriorityNoticeLater, spotEntryLink, spotTitleIn as titleIn, spotUntilText as untilText } from './priority-notice';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
@@ -17,17 +21,19 @@ interface EntryRow {
   id: string; instanceId: string; firstName: string; lastName: string; email: string; countryCode: string | null;
   phone: string | null; note: string | null; adults: number; children: number; locale: string; token: string; status: string;
   invitedAt: Date | null; inviteExpiresAt: Date | null; inviteCount: number; invitedBy: string | null; registrationId: string | null;
-  source: string; mailStatus: string | null; closedAt: Date | null; createdAt: Date;
+  source: string; mailStatus: string | null; closedAt: Date | null; createdAt: Date; priorityNotifiedAt?: Date | null;
 }
 
 interface InstRow {
   id: string; status: string; capacity: number | null; hardCapacity?: boolean | null; waitlistInviteHours?: number | null;
+  waitlistPriority?: boolean | null; waitlistPriorityHours?: number | null;
   registrationOpensAt: Date | null; title: unknown;
   series?: { type?: string | null; page?: { slug?: string | null } | null } | null;
 }
 
 const INSTANCE_SELECT = {
-  id: true, status: true, capacity: true, hardCapacity: true, waitlistInviteHours: true, registrationOpensAt: true, title: true,
+  id: true, status: true, capacity: true, hardCapacity: true, waitlistInviteHours: true, waitlistPriority: true, waitlistPriorityHours: true,
+  registrationOpensAt: true, title: true,
   series: { select: { type: true, page: { select: { slug: true } } } },
 };
 
@@ -39,27 +45,16 @@ const JOIN_ERRORS: Record<string, string> = {
   consent: 'Potrzebna jest zgoda na przetwarzanie danych osobowych.',
 };
 
-/** Tytuł eventu w języku maila; brak → EN, potem PL. */
-function titleIn(title: unknown, lang: SpotLang): string {
-  if (typeof title === 'string') return title;
-  const m = (title ?? {}) as Record<string, string>;
-  const order = lang === 'pl' ? ['pl', 'en'] : [lang, 'en', 'pl'];
-  for (const k of order) if (typeof m[k] === 'string' && m[k].trim()) return m[k];
-  return Object.values(m).find((v) => typeof v === 'string' && v.trim()) ?? 'Event';
-}
-
-/** „18 stycznia 2027, 10:00” w czasie polskim, w języku gościa. */
-function untilText(d: Date, lang: SpotLang): string {
-  const loc = { pl: 'pl-PL', en: 'en-GB', it: 'it-IT', ko: 'ko-KR', zh: 'zh-CN' }[lang];
-  return d.toLocaleString(loc, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Warsaw' });
-}
-
 /**
  * „Lista oczekujących (komplet miejsc)” — działa tylko przy TWARDYM limicie miejsc (`EventInstance.hardCapacity`).
  *
  *  - gość zapisuje się, gdy jego grupa nie mieści się w wolnych miejscach (komplet albo grupa większa niż wolne);
- *  - zwolnione miejsce NIE przechodzi samo: admin klika „Zaproś do rejestracji” → mail z osobistym linkiem,
+ *  - zaproszenie IMIENNE: admin klika „Zaproś do rejestracji” → mail z osobistym linkiem,
  *    a na czas ważności zaproszenia liczba osób wpisu jest REZERWOWANA (liczy się do limitu);
+ *  - OKNO PIERWSZEŃSTWA LISTY (18.12.2026, opcja eventu, domyślnie włączona): gdy zwolni się miejsce i ktoś czeka,
+ *    mail idzie automatycznie do WSZYSTKICH czekających naraz (bez rezerwacji — kto pierwszy, ten lepszy), a miejsca
+ *    są publicznie niedostępne przez `waitlistPriorityHours` godzin; okno to dwa znaczniki czasu na instancji,
+ *    koniec wynika z samego czasu (`priorityWindow` w shared/src/capacity.ts, `openPriorityAfterRelease` w capacity-guard);
  *  - wygaśnięcie nie wymaga automatu: wpis `INVITED` z terminem w przeszłości jest traktowany jak „czeka,
  *    zaproszenie wygasło” (`spotEntryState`), a jego rezerwacja przestaje się liczyć;
  *  - zaproszenie i rejestracja z linku biorą tę samą blokadę eventu co pokoje i dodatki (`lockInstanceStock`).
@@ -80,7 +75,12 @@ export class SpotWaitlistService {
   }
 
   private entryLink(slug: string, token: string, extra = ''): string {
-    return `${publicAppUrl()}/r/${encodeURIComponent(slug)}?wl=${encodeURIComponent(token)}${extra}`;
+    return spotEntryLink(slug, token, extra);
+  }
+
+  /** Maile „zwolniły się miejsca” — po zatwierdzeniu transakcji, w tle. */
+  private notify(notice: PriorityNotice | null | undefined): void {
+    sendPriorityNoticeLater(this.db, this.mail, notice);
   }
 
   private async instance(instanceId: string): Promise<InstRow> {
@@ -111,7 +111,8 @@ export class SpotWaitlistService {
     const data = clean.data;
     const people = data.adults + data.children;
     // Lista jest dla tych, którzy się NIE mieszczą: komplet albo grupa większa niż liczba wolnych miejsc.
-    const state = await instanceCapacityState(this.db, inst);
+    // W trakcie okna pierwszeństwa listy publicznie wolnych miejsc jest 0 — zapis na listę jest wtedy zawsze możliwy.
+    const { publicState: state, window } = await instancePriorityState(this.db, inst);
     if (capacityDecision(state, people).ok) {
       throw new ConflictException({
         statusCode: 409, error: 'Conflict', code: SPOTS_AVAILABLE_CODE, available: state.free ?? 0,
@@ -149,14 +150,22 @@ export class SpotWaitlistService {
           : { ...fields, status: 'WAITING', createdAt: new Date(), consentAt: new Date(), invitedAt: null, inviteExpiresAt: null, registrationId: null, closedAt: null, source: 'GUEST' },
       })) as EntryRow;
     }
-    void this.sendJoined(entry, inst);
+    void this.sendJoined(entry, inst, window);
     return { ok: true as const };
   }
 
-  private async sendJoined(entry: EntryRow, inst: InstRow): Promise<void> {
+  private async sendJoined(entry: EntryRow, inst: InstRow, window?: PriorityWindow): Promise<void> {
     const slug = inst.series?.page?.slug;
     if (!slug) return;
     const lang = spotMailLang(entry.locale);
+    // Trwa okno pierwszeństwa listy: nowa osoba dowiaduje się o wolnych miejscach od razu w mailu potwierdzającym zapis
+    // (i na stronie swojego linku); znacznik sprawia, że w tym oknie nie dostanie już osobnego maila.
+    const priority = window?.active && window.until && window.listFree > 0
+      ? { places: window.listFree, until: untilText(new Date(window.until), lang) }
+      : null;
+    if (priority) {
+      await this.db.spotWaitlistEntry.update({ where: { id: entry.id }, data: { priorityNotifiedAt: new Date() } }).catch(() => undefined);
+    }
     let status: string;
     try {
       status = await this.mail.sendMail({
@@ -166,7 +175,8 @@ export class SpotWaitlistService {
         data: {
           mail: spotJoinedMail(lang, {
             firstName: entry.firstName, eventTitle: titleIn(inst.title, lang), adults: entry.adults, children: entry.children,
-            link: this.entryLink(slug, entry.token),
+            link: this.entryLink(slug, entry.token, priority ? '&go=1' : ''),
+            ...(priority ? { priority } : {}),
           }),
         },
       });
@@ -183,8 +193,15 @@ export class SpotWaitlistService {
     if (!entry) throw new NotFoundException('Nie znaleziono wpisu.');
     const inst = await this.instance(entry.instanceId);
     const state = spotEntryState(entry, Date.now());
+    // Okno pierwszeństwa listy: wpis czekający może teraz zarejestrować się z puli wolnych miejsc (same liczby i termin).
+    let priority: { free: number; until: string } | null = null;
+    if ((state === 'waiting' || state === 'expired') && hasHardCapacity(inst) && inst.status === 'OPEN') {
+      const { window } = await instancePriorityState(this.db, inst);
+      if (window.active && window.until) priority = { free: window.listFree, until: window.until };
+    }
     return {
       state,
+      priority,
       instanceId: entry.instanceId,
       slug: inst.series?.page?.slug ?? null,
       eventTitle: inst.title,
@@ -208,13 +225,31 @@ export class SpotWaitlistService {
     const entry = (await this.db.spotWaitlistEntry.findUnique({ where: { token: String(token ?? '') } })) as EntryRow | null;
     if (!entry) throw new NotFoundException('Nie znaleziono wpisu.');
     if (entry.status === 'WAITING' || entry.status === 'INVITED') {
-      await this.db.spotWaitlistEntry.updateMany({
+      const write = (db: Db) => db.spotWaitlistEntry.updateMany({
         where: { id: entry.id, status: { in: ['WAITING', 'INVITED'] } },
         data: { status: 'LEFT', inviteExpiresAt: null, closedAt: new Date() },
       });
+      // Wypisanie się z ważnym zaproszeniem zwalnia rezerwację → przy włączonym automacie okno pierwszeństwa dla pozostałych.
+      await this.releasing(entry.instanceId, entry.status === 'INVITED', write);
       return { ok: true as const, state: 'left' as const };
     }
     return { ok: true as const, state: spotEntryState(entry, Date.now()) };
+  }
+
+  /**
+   * Zapis, który może zwolnić rezerwację imienną (`mayRelease`): przy twardym limicie z włączonym automatem idzie
+   * przez `withSpotRelease` (blokada eventu → zapis → ewentualne okno pierwszeństwa → maile po zatwierdzeniu).
+   * W pozostałych przypadkach — dokładnie dotychczasowy zapis bez transakcji.
+   */
+  private async releasing<T>(instanceId: string, mayRelease: boolean, write: (db: Db) => Promise<T>): Promise<T> {
+    if (!mayRelease) return write(this.db);
+    const inst = (await this.db.eventInstance.findUnique({
+      where: { id: instanceId }, select: { id: true, capacity: true, hardCapacity: true, waitlistPriority: true },
+    })) as { id: string; capacity: number | null; hardCapacity?: boolean | null; waitlistPriority?: boolean | null } | null;
+    if (!releaseHookOn(inst)) return write(this.db);
+    const { result, notice } = await withSpotRelease(this.prisma, inst, write);
+    this.notify(notice);
+    return result;
   }
 
   // ── Panel ─────────────────────────────────────────────────────────────────
@@ -226,10 +261,12 @@ export class SpotWaitlistService {
   async list(instanceId: string, withLinks: boolean) {
     const inst = await this.instance(instanceId);
     const now = Date.now();
-    const [state, rows] = await Promise.all([
-      instanceCapacityState(this.db, inst, { now }),
+    const [ps, rows] = await Promise.all([
+      instancePriorityState(this.db, inst, { now }),
       this.db.spotWaitlistEntry.findMany({ where: { instanceId }, orderBy: { createdAt: 'asc' } }) as Promise<EntryRow[]>,
     ]);
+    const { state, window } = ps;
+    const notified = window.active ? priorityNotifiedCount(rows, window.startedAt, now) : 0;
     const slug = inst.series?.page?.slug ?? null;
     const entries = rows.map((e) => {
       const st = spotEntryState(e, now);
@@ -241,6 +278,8 @@ export class SpotWaitlistService {
         invitedAt: e.invitedAt ? e.invitedAt.toISOString() : null,
         inviteExpiresAt: e.inviteExpiresAt ? e.inviteExpiresAt.toISOString() : null,
         inviteCount: e.inviteCount, invitedBy: e.invitedBy, registrationId: e.registrationId, mailStatus: e.mailStatus,
+        // mail „zwolniły się miejsca” wysłany w BIEŻĄCYM oknie pierwszeństwa
+        priorityNotified: window.active && !!window.startedAt && !!e.priorityNotifiedAt && e.priorityNotifiedAt.getTime() >= new Date(window.startedAt).getTime(),
         closedAt: e.closedAt ? e.closedAt.toISOString() : null,
         ...(withLinks && slug && (st === 'waiting' || st === 'expired' || st === 'invited') ? { link: this.entryLink(slug, e.token) } : {}),
       };
@@ -252,6 +291,21 @@ export class SpotWaitlistService {
       hardCapacity: hasHardCapacity(inst),
       inviteHours: cleanInviteHours(inst.waitlistInviteHours),
       capacity: { ...state, label: capacityLabel(state) },
+      /**
+       * Okno pierwszeństwa listy: ustawienia eventu (`enabled`, `hours`) i stan bieżący. `active` — miejsca są teraz
+       * tylko dla listy; `canStart` — można ręcznie powiadomić listę (są wolne miejsca, ktoś czeka, okno nie trwa).
+       */
+      priority: {
+        enabled: priorityEnabled(inst.waitlistPriority),
+        hours: cleanPriorityHours(inst.waitlistPriorityHours),
+        active: window.active,
+        startedAt: window.startedAt,
+        until: window.until,
+        free: window.active ? window.listFree : 0,
+        notified,
+        label: priorityLabel(window, notified),
+        canStart: hasHardCapacity(inst) && inst.status === 'OPEN' && !window.active && (state.free ?? 0) > 0 && state.waiting > 0,
+      },
       counts: {
         waiting: onList.length,
         waitingPeople: onList.reduce((s, e) => s + e.people, 0),
@@ -362,10 +416,13 @@ export class SpotWaitlistService {
 
   /** `POST /admin/spot-waitlist/:id/revoke` — cofa zaproszenie: rezerwacja znika, wpis wraca na listę (bez maila do gościa). */
   async revoke(entryId: string) {
-    const upd = (await this.db.spotWaitlistEntry.updateMany({
+    const cur = (await this.db.spotWaitlistEntry.findUnique({ where: { id: entryId }, select: { instanceId: true, status: true } })) as { instanceId: string; status: string } | null;
+    const write = (db: Db) => db.spotWaitlistEntry.updateMany({
       where: { id: entryId, status: 'INVITED' },
       data: { status: 'WAITING', inviteExpiresAt: null },
-    })) as { count: number };
+    }) as Promise<{ count: number }>;
+    // Cofnięcie zaproszenia zwalnia rezerwację → przy włączonym automacie okno pierwszeństwa (mail do wszystkich czekających).
+    const upd = cur ? await this.releasing(cur.instanceId, cur.status === 'INVITED', write) : await write(this.db);
     if (!upd.count) {
       const e = await this.db.spotWaitlistEntry.findUnique({ where: { id: entryId }, select: { id: true } });
       if (!e) throw new NotFoundException('Nie znaleziono wpisu.');
@@ -376,15 +433,58 @@ export class SpotWaitlistService {
 
   /** `POST /admin/spot-waitlist/:id/remove` — usuwa wpis z listy (zostaje w historii jako „usunięty”; bez maila do gościa). */
   async remove(entryId: string) {
-    const upd = (await this.db.spotWaitlistEntry.updateMany({
+    const cur = (await this.db.spotWaitlistEntry.findUnique({ where: { id: entryId }, select: { instanceId: true, status: true } })) as { instanceId: string; status: string } | null;
+    const write = (db: Db) => db.spotWaitlistEntry.updateMany({
       where: { id: entryId, status: { in: ['WAITING', 'INVITED'] } },
       data: { status: 'REMOVED', inviteExpiresAt: null, closedAt: new Date() },
-    })) as { count: number };
+    }) as Promise<{ count: number }>;
+    // Usunięcie wpisu z ważnym zaproszeniem zwalnia rezerwację → jak wyżej.
+    const upd = cur ? await this.releasing(cur.instanceId, cur.status === 'INVITED', write) : await write(this.db);
     if (!upd.count) {
       const e = await this.db.spotWaitlistEntry.findUnique({ where: { id: entryId }, select: { id: true } });
       if (!e) throw new NotFoundException('Nie znaleziono wpisu.');
       throw new BadRequestException('Tego wpisu nie ma już na liście oczekujących.');
     }
     return { ok: true as const };
+  }
+
+  /**
+   * `POST /admin/instances/:id/spot-waitlist/priority/start` — „Powiadom listę teraz”: ręcznie otwiera okno
+   * pierwszeństwa (nowy termin `teraz + waitlistPriorityHours`) i wysyła mail do WSZYSTKICH czekających.
+   * Działa także przy wyłączonym automacie. Wymaga wolnych miejsc i co najmniej jednego czekającego wpisu.
+   */
+  async startPriority(instanceId: string, actor: string) {
+    const inst = await this.instance(instanceId);
+    if (!hasHardCapacity(inst)) throw new BadRequestException('Okno pierwszeństwa listy działa tylko przy włączonym twardym limicie miejsc.');
+    if (inst.status !== 'OPEN') throw new BadRequestException('Zapisy na to wydarzenie są zamknięte — powiadomienie nie pozwoliłoby się zarejestrować.');
+    if (!inst.series?.page?.slug) throw new BadRequestException('Wydarzenie nie ma strony zapisów (adresu).');
+    const notice = (await this.prisma.$transaction(async (txc: unknown) => {
+      const tx = txc as Db;
+      await lockInstanceStock(tx, inst.id);
+      const before = await prioritySnapshot(tx, inst);
+      return openPriorityAfterRelease(tx, inst, before, { force: true });
+    }, { maxWait: 10_000, timeout: 15_000 })) as PriorityNotice | null;
+    if (!notice) throw new BadRequestException('Nie ma kogo powiadomić: brak wolnych miejsc albo nikt nie czeka na liście.');
+    this.logger.log(`Okno pierwszeństwa listy ${instanceId}: uruchomione ręcznie przez ${actor} (do ${notice.until.toISOString()}, adresatów ${notice.entryIds.length})`);
+    this.notify(notice);
+    return { ok: true as const, until: notice.until.toISOString(), notified: notice.entryIds.length };
+  }
+
+  /**
+   * `POST /admin/instances/:id/spot-waitlist/priority/end` — „Zakończ okno teraz”: wolne miejsca stają się od razu
+   * publicznie dostępne (termin okna = teraz). Bez maila. Idempotentne.
+   */
+  async endPriority(instanceId: string, actor: string) {
+    const inst = await this.instance(instanceId);
+    const ended = (await this.prisma.$transaction(async (txc: unknown) => {
+      const tx = txc as Db;
+      await lockInstanceStock(tx, inst.id);
+      const { window } = await instancePriorityState(tx, inst);
+      if (!window.active) return false;
+      await tx.eventInstance.update({ where: { id: inst.id }, data: { waitlistPriorityUntil: new Date() } });
+      return true;
+    }, { maxWait: 10_000, timeout: 15_000 })) as boolean;
+    if (ended) this.logger.log(`Okno pierwszeństwa listy ${instanceId}: zakończone ręcznie przez ${actor}`);
+    return { ok: true as const, ended };
   }
 }

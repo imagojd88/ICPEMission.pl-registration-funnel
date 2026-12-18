@@ -877,6 +877,10 @@
     "leave_yes": "Yes, remove me",
     "leave_no": "I will stay on the list",
     "left_done": "We have removed you from the waiting list. Thank you for letting us know.",
+    "priority_info": "Places have become available — free at the moment: {{free}}. This is not a reservation: everyone on the waiting list has received this information, and a place goes to whoever completes the registration form first. Your whole group must fit into the free places. Priority for people on the waiting list lasts until: {{date}} — after that, any free places will be available to everyone.",
+    "priority_register": "Register now",
+    "priority_banner": "You are registering from the waiting list. Places free at the moment: {{free}} — this is not a reservation; places go to whoever registers first. Priority for people on the waiting list lasts until: {{date}}.",
+    "priority_missed": "The free places have already been taken, or the priority period for the waiting list has ended. Your entry stays on the waiting list — we will let you know when a place becomes available again.",
     "to_event": "Event page"
   }
 }

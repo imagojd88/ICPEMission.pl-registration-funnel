@@ -882,6 +882,10 @@
     "leave_yes": "Sì, cancellami",
     "leave_no": "Resto in lista",
     "left_done": "Ti abbiamo cancellato dalla lista d’attesa. Grazie per avercelo comunicato.",
+    "priority_info": "Si sono liberati dei posti — liberi in questo momento: {{free}}. Non è una prenotazione: questa informazione è arrivata a tutte le persone in lista d’attesa e il posto va a chi compila per primo il modulo di iscrizione. Tutto il gruppo deve rientrare nei posti liberi. La precedenza per chi è in lista d’attesa dura fino a: {{date}} — dopo, i posti liberi saranno disponibili per tutti.",
+    "priority_register": "Iscriviti ora",
+    "priority_banner": "Ti stai iscrivendo dalla lista d’attesa. Posti liberi in questo momento: {{free}} — non è una prenotazione, conta l’ordine di iscrizione. La precedenza per chi è in lista d’attesa dura fino a: {{date}}.",
+    "priority_missed": "I posti liberi sono già stati occupati oppure il periodo di precedenza per la lista d’attesa è terminato. Resti in lista d’attesa: ti avviseremo quando si libererà di nuovo un posto.",
     "to_event": "Pagina dell’evento"
   }
 }

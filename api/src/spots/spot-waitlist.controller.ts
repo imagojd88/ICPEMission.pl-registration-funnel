@@ -64,6 +64,24 @@ export class SpotWaitlistController {
 
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
+  @Post('admin/instances/:id/spot-waitlist/priority/start')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Okno pierwszeństwa listy: „Powiadom listę teraz” — mail do wszystkich czekających, miejsca publicznie niedostępne przez N godzin' })
+  startPriority(@Param('id') id: string, @Req() req: AuthedReq) {
+    return this.spots.startPriority(id, this.adminActor(req, 'Powiadamianie listy oczekujących'));
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Post('admin/instances/:id/spot-waitlist/priority/end')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Okno pierwszeństwa listy: „Zakończ okno teraz” — wolne miejsca od razu publicznie dostępne' })
+  endPriority(@Param('id') id: string, @Req() req: AuthedReq) {
+    return this.spots.endPriority(id, this.adminActor(req, 'Kończenie okna pierwszeństwa listy'));
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @Post('admin/spot-waitlist/:entryId/invite')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Zaproś do rejestracji: mail z osobistym linkiem + rezerwacja miejsc na czas ważności (force: true = ponad limit)' })

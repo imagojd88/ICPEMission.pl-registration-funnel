@@ -46,7 +46,7 @@ import {
   type Place,
 } from '@/lib/api'
 import { SUPERTITLE_PRESETS, isPresetSupertitle } from '@/lib/supertitles'
-import { DEFAULT_PRICING, mergePricingConfig, overlayKnown, PAYMENT_INFO_MANAGED, cleanInviteHours } from '@icpe/shared'
+import { DEFAULT_PRICING, mergePricingConfig, overlayKnown, PAYMENT_INFO_MANAGED, cleanInviteHours, cleanPriorityHours, priorityEnabled } from '@icpe/shared'
 import type { PricingConfig } from '@icpe/shared'
 
 /** Języki dodatkowe eventu (PL i EN są zawsze). */
@@ -154,6 +154,9 @@ export default function EventEditForm({
   // Twardy limit miejsc (po komplecie zapis publiczny → lista oczekujących) i czas ważności zaproszenia z tej listy (godziny).
   const [hardCapacity, setHardCapacity] = useState(false)
   const [inviteHours, setInviteHours] = useState('72')
+  // Okno pierwszeństwa listy oczekujących: opcja domyślnie włączona, 12 godz.
+  const [wlPriority, setWlPriority] = useState(true)
+  const [wlPriorityHours, setWlPriorityHours] = useState('12')
   const [payOnline, setPayOnline] = useState(false)
   const [payTransfer, setPayTransfer] = useState(false)
   const [payCash, setPayCash] = useState(false)
@@ -332,6 +335,8 @@ export default function EventEditForm({
         setCapacity(cfg.capacity != null ? String(cfg.capacity) : '')
         setHardCapacity(cfg.hardCapacity === true)
         setInviteHours(String(cleanInviteHours(cfg.waitlistInviteHours)))
+        setWlPriority(priorityEnabled(cfg.waitlistPriority))
+        setWlPriorityHours(String(cleanPriorityHours(cfg.waitlistPriorityHours)))
         setShareIcpeGo(cfg.shareWithIcpeGo === true)
         setUnlisted(cfg.unlisted === true)
         const pm = cfg.paymentMethods ?? []
@@ -620,6 +625,8 @@ export default function EventEditForm({
         // Twardy limit ma sens tylko z limitem miejsc; bez limitu zapisujemy „wyłączony”.
         hardCapacity: hardCapacity && !!capacity && parseInt(capacity) > 0,
         waitlistInviteHours: cleanInviteHours(inviteHours),
+        waitlistPriority: wlPriority,
+        waitlistPriorityHours: cleanPriorityHours(wlPriorityHours),
         paymentMethods,
         pricingConfig: pricingToSave,
         shareWithIcpeGo: shareIcpeGo,
@@ -815,8 +822,8 @@ export default function EventEditForm({
           <p className="text-xs" style={{ color: 'var(--faint)' }}>
             Wyłączony (domyślnie): limit jest tylko licznikiem — zapisy działają także po jego przekroczeniu. Włączony: gdy zajęte
             będą wszystkie miejsca (liczone są osoby, razem z dziećmi; zgłoszenia nieopłacone też trzymają miejsce), formularz zamienia
-            się w zapis na listę oczekujących, a zwolnione miejsce nie przechodzi samo na kolejną osobę — zapraszasz z listy w
-            „Zgłoszenia” ▸ „Lista oczekujących (komplet miejsc)”. {!(capacity && parseInt(capacity) > 0) ? 'Najpierw wpisz limit miejsc.' : 'Zmiana działa po kliknięciu „Zapisz”.'}
+            się w zapis na listę oczekujących. Co dzieje się ze zwolnionym miejscem, ustawiasz niżej; imienne zaproszenia z rezerwacją
+            wysyłasz w „Zgłoszenia” ▸ „Lista oczekujących (komplet miejsc)”. {!(capacity && parseInt(capacity) > 0) ? 'Najpierw wpisz limit miejsc.' : 'Zmiana działa po kliknięciu „Zapisz”.'}
           </p>
           {hardCapacity && !!capacity && parseInt(capacity) > 0 && (
             <label className="flex items-center gap-2 text-sm flex-wrap" style={{ color: 'var(--ink)' }}>
@@ -833,6 +840,41 @@ export default function EventEditForm({
               />
               godz. (na ten czas rezerwuje miejsca; domyślnie 72)
             </label>
+          )}
+          {hardCapacity && !!capacity && parseInt(capacity) > 0 && (
+            <div className="flex flex-col gap-1.5 pt-2" style={{ borderTop: '1px solid var(--border)' }}>
+              <label className="flex items-center gap-2 text-sm font-medium" style={{ color: 'var(--ink)' }}>
+                <input
+                  type="checkbox"
+                  checked={wlPriority}
+                  onChange={(e) => setWlPriority(e.target.checked)}
+                  className="accent-[var(--brand)] w-4 h-4"
+                  data-testid="waitlist-priority"
+                />
+                Zwolnione miejsca najpierw dla listy oczekujących
+              </label>
+              <label className="flex items-center gap-2 text-sm flex-wrap" style={{ color: 'var(--ink)', opacity: wlPriority ? 1 : 0.55 }}>
+                Pierwszeństwo listy trwa
+                <input
+                  value={wlPriorityHours}
+                  disabled={!wlPriority}
+                  onChange={(e) => setWlPriorityHours(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+                  onBlur={() => setWlPriorityHours(String(cleanPriorityHours(wlPriorityHours)))}
+                  inputMode="numeric"
+                  aria-label="Czas pierwszeństwa listy oczekujących w godzinach"
+                  className="rounded-[8px] px-2 py-1 text-sm text-center"
+                  style={{ width: 64, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--ink)' }}
+                  data-testid="waitlist-priority-hours"
+                />
+                godz. (1–168; domyślnie 12)
+              </label>
+              <p className="text-xs" style={{ color: 'var(--faint)' }}>
+                Włączone (domyślnie): gdy zwolni się miejsce, a na liście oczekujących ktoś czeka, system sam wysyła mail do WSZYSTKICH
+                czekających naraz (bez rezerwacji — miejsce dostaje ten, kto pierwszy się zarejestruje), a przez podaną liczbę godzin
+                zwolnione miejsca nie są dostępne w publicznym zapisie. Po tym czasie pozostałe miejsca stają się publiczne. Wyłączone:
+                zwolnione miejsce jest od razu publiczne, a z listy zapraszasz ręcznie.
+              </p>
+            </div>
           )}
         </div>
         <Field label={`Lokalizacja${multi ? ` — ${LANG_LABEL[editLang]}` : ''}`}>

@@ -889,6 +889,10 @@
     "leave_yes": "Tak, wypisz mnie",
     "leave_no": "Zostaję na liście",
     "left_done": "Wypisaliśmy Cię z listy oczekujących. Dziękujemy za informację.",
+    "priority_info": "Zwolniły się miejsca — wolne w tej chwili: {{free}}. To nie jest rezerwacja: tę informację dostały wszystkie osoby z listy oczekujących, a miejsce otrzymuje ten, kto pierwszy wypełni formularz rejestracji. Cała grupa musi zmieścić się w wolnych miejscach. Pierwszeństwo osób z listy trwa do: {{date}} — potem wolne miejsca będą dostępne dla wszystkich.",
+    "priority_register": "Zarejestruj się teraz",
+    "priority_banner": "Rejestrujesz się z listy oczekujących. Wolne miejsca w tej chwili: {{free}} — to nie jest rezerwacja, decyduje kolejność rejestracji. Pierwszeństwo osób z listy trwa do: {{date}}.",
+    "priority_missed": "Wolne miejsca zostały już zajęte albo czas pierwszeństwa listy minął. Twój wpis pozostaje na liście oczekujących — damy znać, gdy znów zwolni się miejsce.",
     "to_event": "Strona wydarzenia"
   }
 }

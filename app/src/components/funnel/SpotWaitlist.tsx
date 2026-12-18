@@ -309,6 +309,9 @@ export function SpotEntryStatus({
   notFound,
   askLeave,
   onChanged,
+  priority,
+  priorityMissed,
+  onRegister,
 }: {
   token: string
   entry: SpotEntryView | null
@@ -316,8 +319,13 @@ export function SpotEntryStatus({
   /** link „wypisz się” z maila (`&leave=1`) — od razu pytanie o potwierdzenie */
   askLeave: boolean
   onChanged: (state: SpotEntryView['state']) => void
+  /** trwa okno pierwszeństwa listy: wolne miejsca (bez rezerwacji) i termin — przycisk „Zarejestruj się” */
+  priority?: { free: number; until: string } | null
+  /** gość przyszedł z maila „zwolniły się miejsca”, ale miejsc już nie ma */
+  priorityMissed?: boolean
+  onRegister?: () => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [confirming, setConfirming] = useState(askLeave)
   const [busy, setBusy] = useState(false)
   const [left, setLeft] = useState(false)
@@ -356,6 +364,22 @@ export function SpotEntryStatus({
     <div className="flex flex-col gap-4 px-[22px] py-6" data-testid="spotwl-status">
       <h2 className="text-base font-semibold" style={{ color: 'var(--ink)' }}>{t('spotwl.title')}</h2>
       <p className="text-sm leading-relaxed rounded-[14px] px-4 py-3" role="status" style={{ ...card, color: 'var(--ink)' }}>{text}</p>
+      {!left && priority && onRegister && (
+        <div className="flex flex-col gap-3 rounded-[14px] p-4" data-testid="spotwl-priority" style={{ background: 'var(--brand-soft)', border: '1px solid var(--brand)' }}>
+          <p className="text-sm leading-relaxed" style={{ color: 'var(--ink)' }}>
+            {t('spotwl.priority_info', {
+              free: priority.free,
+              date: new Date(priority.until).toLocaleString(i18n.language, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+            })}
+          </p>
+          <button type="button" onClick={onRegister} className="w-full text-white text-sm font-semibold rounded-[14px] py-3" style={{ background: 'var(--accent)', border: 'none', cursor: 'pointer' }}>
+            {t('spotwl.priority_register')}
+          </button>
+        </div>
+      )}
+      {!left && !priority && priorityMissed && (
+        <p className="text-sm leading-relaxed rounded-[14px] px-4 py-3" role="status" data-testid="spotwl-priority-missed" style={{ ...card, color: 'var(--ink)' }}>{t('spotwl.priority_missed')}</p>
+      )}
       {failed && <p className="text-sm font-medium" role="alert" style={{ color: 'var(--err)' }}>{t('spotwl.err_generic')}</p>}
       {canLeave && !confirming && (
         <button type="button" onClick={() => setConfirming(true)} className="w-full text-sm font-medium rounded-[14px] py-3" style={{ background: 'transparent', color: 'var(--muted)', border: '1px solid var(--border)', cursor: 'pointer' }}>

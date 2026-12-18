@@ -15,8 +15,11 @@ import { resumeUptimeMonitor } from '../integrations/uptime-keepalive';
 import { netPaidByPayment } from '../payments/refund-ledger';
 import { readPublicLanding } from '../landing/landing.service';
 import { readPublicDeclarations } from '../declarations/declarations.store';
-import { hasHardCapacity, publicSpotsReserved } from '../spots/capacity-guard';
-import { cleanInviteHours } from '../shared';
+import { hasHardCapacity, openPriorityAfterRelease, publicSpotsReserved, takenSpots as countTakenSpots, openSpotEntries, releaseHookOn, type PriorityNotice } from '../spots/capacity-guard';
+import { sendPriorityNoticeLater } from '../spots/priority-notice';
+import { lockInstanceStock } from '../registrations/addon-stock';
+import { NotificationsService } from '../notifications/notifications.service';
+import { capacityState, cleanInviteHours, cleanPriorityHours, priorityEnabled, reservedSpots, spotEntryOnList } from '../shared';
 
 /** Po ilu dniach od końca eventu automat przełącza go na CLOSED (→ zakładka „Poprzednie"). */
 export const AUTO_CLOSE_DAYS = 7;
@@ -49,7 +52,10 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
   private timer: NodeJS.Timeout | null = null;
   private lastAutoClose = 0;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   onModuleInit() {
     if (process.env.NODE_ENV === 'test') return;
@@ -204,7 +210,9 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       type: (page.series as { type?: string }).type ?? 'ONE_TIME',
       slug: page.slug,
       registeredCount,
-      ...(hard ? { spotsReserved: await publicSpotsReserved(this.prisma, raw as { id: string; capacity?: number | null; hardCapacity?: boolean | null }) } : {}),
+      // W trakcie okna pierwszeństwa listy oczekujących liczba zawiera też wolne miejsca trzymane dla listy —
+      // publicznie event wygląda wtedy jak komplet (zapis na listę), bez żadnego nowego pola w odpowiedzi.
+      ...(hard ? { spotsReserved: await publicSpotsReserved(this.prisma, raw as { id: string; capacity?: number | null; hardCapacity?: boolean | null }, registeredCount) } : {}),
     };
     return { page, instance };
   }
@@ -418,6 +426,9 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       // Twardy limit miejsc + czas ważności zaproszenia z listy oczekujących (edycja eventu w panelu).
       hardCapacity: (instance as { hardCapacity?: boolean }).hardCapacity === true,
       waitlistInviteHours: cleanInviteHours((instance as { waitlistInviteHours?: number }).waitlistInviteHours),
+      // Okno pierwszeństwa listy oczekujących: opcja (domyślnie włączona) i liczba godzin (1–168, domyślnie 12).
+      waitlistPriority: priorityEnabled((instance as { waitlistPriority?: boolean | null }).waitlistPriority),
+      waitlistPriorityHours: cleanPriorityHours((instance as { waitlistPriorityHours?: number }).waitlistPriorityHours),
       // Przełącznik „Udostępniaj dane ICPE Go" (edycja eventu w panelu).
       shareWithIcpeGo: (instance as { shareWithIcpeGo?: boolean }).shareWithIcpeGo === true,
       // Ukryty event: publiczny lejek dokłada <meta name="robots" content="noindex">, panel — przełącznik.
@@ -692,6 +703,9 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       hardCapacity?: boolean;
       /** Czas ważności zaproszenia z listy oczekujących w godzinach (1–720; domyślnie 72); brak pola = bez zmian. */
       waitlistInviteHours?: number;
+      /** „Zwolnione miejsca najpierw dla listy oczekujących” (domyślnie włączone) i liczba godzin pierwszeństwa (1–168; domyślnie 12); brak pola = bez zmian. */
+      waitlistPriority?: boolean;
+      waitlistPriorityHours?: number;
       paymentMethods?: string[];
       pricingConfig?: unknown;
       registrationOpensAt?: string;
@@ -722,6 +736,12 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     if (dto.capacity !== undefined) data.capacity = dto.capacity ?? null;
     if (dto.hardCapacity !== undefined) data.hardCapacity = dto.hardCapacity === true;
     if (dto.waitlistInviteHours !== undefined) data.waitlistInviteHours = cleanInviteHours(dto.waitlistInviteHours);
+    if (dto.waitlistPriority !== undefined) data.waitlistPriority = dto.waitlistPriority !== false;
+    if (dto.waitlistPriorityHours !== undefined) data.waitlistPriorityHours = cleanPriorityHours(dto.waitlistPriorityHours);
+    // Podniesienie limitu miejsc przy twardym limicie zwalnia miejsca — zapamiętujemy limit sprzed zapisu (patrz niżej).
+    const capBefore = dto.capacity !== undefined
+      ? ((await this.anyDb.eventInstance.findUnique({ where: { id: instanceId }, select: { capacity: true, hardCapacity: true } })) as { capacity: number | null; hardCapacity?: boolean | null } | null)
+      : null;
     if (dto.paymentMethods !== undefined) data.paymentMethods = dto.paymentMethods as any;
     if (dto.pricingConfig !== undefined) data.pricingConfig = dto.pricingConfig as any;
     if (dto.registrationOpensAt !== undefined) data.registrationOpensAt = new Date(dto.registrationOpensAt);
@@ -748,6 +768,37 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     } else {
       await this.prisma.eventInstance.update({ where: { id: instanceId }, data });
     }
+    if (capBefore && hasHardCapacity(capBefore)) await this.priorityAfterCapacityRaise(instanceId, Number(capBefore.capacity));
     return this.getInstanceContract(instanceId);
+  }
+
+  /**
+   * OKNO PIERWSZEŃSTWA LISTY po podniesieniu limitu miejsc (twardy limit przed i po zapisie, automat włączony):
+   * osobna transakcja z blokadą eventu, wołana zaraz PO zapisie ustawień — stan „przed” jest odtwarzany z limitu
+   * sprzed zapisu. (Zapis ustawień ma własną ochronę `configRev` i nie biegnie pod blokadą eventu; między nim a tą
+   * transakcją jest chwila, w której miejsca z podniesionego limitu są publiczne — sam limit nigdy nie jest przekraczany.)
+   * Samo włączenie twardego limitu albo opcji NIE uruchamia okna — od tego jest „Powiadom listę teraz” w panelu.
+   * Błąd nie psuje zapisu ustawień.
+   */
+  private async priorityAfterCapacityRaise(instanceId: string, oldCapacity: number): Promise<void> {
+    try {
+      const inst = (await this.anyDb.eventInstance.findUnique({
+        where: { id: instanceId }, select: { id: true, capacity: true, hardCapacity: true, waitlistPriority: true },
+      })) as { id: string; capacity: number | null; hardCapacity?: boolean | null; waitlistPriority?: boolean | null } | null;
+      if (!releaseHookOn(inst) || !(Number(inst.capacity) > oldCapacity)) return;
+      const notice = (await this.prisma.$transaction(async (txc: unknown) => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const tx = txc as any;
+        await lockInstanceStock(tx, inst.id);
+        const now = Date.now();
+        const [taken, entries] = await Promise.all([countTakenSpots(tx, inst.id), openSpotEntries(tx, inst.id)]);
+        const old = capacityState({ capacity: oldCapacity, hardCapacity: true, taken, reserved: reservedSpots(entries, now) });
+        const before = { free: old.free ?? 0, waiting: entries.filter((e) => spotEntryOnList(e, now)).length };
+        return openPriorityAfterRelease(tx, inst, before, { now });
+      }, { maxWait: 10_000, timeout: 15_000 })) as PriorityNotice | null;
+      sendPriorityNoticeLater(this.prisma, this.notifications, notice);
+    } catch (e) {
+      this.logger.warn(`Okno pierwszeństwa po podniesieniu limitu (${instanceId}): ${(e as Error).message}`);
+    }
   }
 }

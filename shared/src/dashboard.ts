@@ -182,7 +182,11 @@ export interface AlertInput {
    * Twardy limit miejsc — „Lista oczekujących (komplet miejsc)”: ile wpisów czeka i ile jest wolnych miejsc.
    * Brak pola = limit nie jest twardy (alarmy jak dotąd).
    */
-  spotWaitlist?: { waiting: number; free: number; invited: number };
+  spotWaitlist?: {
+    waiting: number; free: number; invited: number;
+    /** trwa okno pierwszeństwa listy (mail poszedł do czekających, miejsca nie są jeszcze publiczne) — opis do alarmu */
+    priorityLabel?: string | null;
+  };
   /** tempo do celu frekwencji */
   pace: PaceToTarget | null;
   /** zapisy otwarte (do komunikatów o tempie) */
@@ -238,9 +242,13 @@ export function buildAlerts(a: AlertInput): DashboardAlert[] {
   if (a.spotWaitlist && a.spotWaitlist.waiting > 0) {
     const w = a.spotWaitlist;
     // Zwolnione miejsce nie przechodzi samo na kolejną osobę — gdy są wolne miejsca i ktoś czeka, to zadanie dla admina.
-    out.push(w.free > 0
+    // Okno pierwszeństwa listy trwa: lista została powiadomiona automatycznie — to informacja, nie zadanie.
+    out.push(w.free > 0 && w.priorityLabel
+      ? { level: 'info', code: 'spot_waitlist_priority', count: w.waiting, screen: 'registrations', text: w.priorityLabel }
+      : w.free > 0
+      // Wolne miejsca są publiczne, a ktoś czeka (automat wyłączony, okno minęło albo wygasło zaproszenie imienne).
       ? { level: 'warn', code: 'spot_waitlist_free', count: w.waiting, screen: 'registrations',
-          text: `Wolne miejsca: ${w.free}, a na liście oczekujących (komplet miejsc) ${plural(w.waiting, 'czeka', 'czekają', 'czeka')} ${w.waiting} ${plural(w.waiting, 'wpis', 'wpisy', 'wpisów')} — zaproś do rejestracji` }
+          text: `Wolne miejsca: ${w.free}, a na liście oczekujących (komplet miejsc) ${plural(w.waiting, 'czeka', 'czekają', 'czeka')} ${w.waiting} ${plural(w.waiting, 'wpis', 'wpisy', 'wpisów')} — zaproś do rejestracji albo użyj „Powiadom listę teraz”` }
       : { level: 'info', code: 'spot_waitlist', count: w.waiting, screen: 'registrations',
           text: `${w.waiting} ${plural(w.waiting, 'wpis', 'wpisy', 'wpisów')} na liście oczekujących (komplet miejsc)` });
   }

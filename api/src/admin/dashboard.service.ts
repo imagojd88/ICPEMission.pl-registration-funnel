@@ -3,8 +3,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { PaymentPlanService } from '../registrations/payment-plan.service';
 import { instanceRoomUsage } from '../registrations/room-stock';
 import { netPaidByPayment } from '../payments/refund-ledger';
-import { hasHardCapacity, openSpotEntries } from '../spots/capacity-guard';
-import { capacityLabel, capacityState, reservedSpots, spotEntryOnList, spotEntryPeople, spotEntryState } from '../shared';
+import { hasHardCapacity, openSpotEntries, priorityFields } from '../spots/capacity-guard';
+import { capacityLabel, capacityState, reservedSpots, spotEntryOnList, spotEntryPeople, spotEntryState, priorityLabel, priorityNotifiedCount, priorityWindow } from '../shared';
 import {
   addonAvailability, addonLabel, addonUsage, buildAlerts, contactCountry, dailySeries, daysBetween, eventAddons,
   holdsSpot, paceToTarget, roomAvailability, sortedTiers, summarizeDiets, warsawDate,
@@ -284,13 +284,20 @@ export class DashboardService {
     // Twardy limit miejsc: stan limitu (zajęte / zarezerwowane dla zaproszonych / wolne) i „Lista oczekujących (komplet miejsc)”.
     // Limit miękki → `spotWaitlist: null`, alarmy i liczby jak dotąd.
     const hardCapacity = hasHardCapacity(inst);
-    let spotWaitlist: { waiting: number; waitingPeople: number; invited: number; reservedSpots: number; free: number; label: string } | null = null;
+    let spotWaitlist: {
+      waiting: number; waitingPeople: number; invited: number; reservedSpots: number; free: number; label: string;
+      /** okno pierwszeństwa listy trwa: opis „do <godzina> — wolne X, powiadomiono Y osób”; inaczej null */
+      priorityLabel: string | null; priorityUntil: string | null;
+    } | null = null;
     if (hardCapacity) {
       const nowMs = Date.now();
-      const entries = await openSpotEntries(this.db, instanceId);
+      const [entries, pf] = await Promise.all([openSpotEntries(this.db, instanceId), priorityFields(this.db, instanceId)]);
       const cap = capacityState({ capacity: inst.capacity, hardCapacity: true, taken: people, reserved: reservedSpots(entries, nowMs) });
       const onList = entries.filter((e) => spotEntryOnList(e, nowMs));
+      const win = priorityWindow({ state: cap, waiting: onList.length, startedAt: pf.waitlistPriorityStartedAt, until: pf.waitlistPriorityUntil, now: nowMs });
       spotWaitlist = {
+        priorityLabel: win.active ? priorityLabel(win, priorityNotifiedCount(entries, win.startedAt, nowMs)) : null,
+        priorityUntil: win.until,
         waiting: onList.length,
         waitingPeople: onList.reduce((s2, e) => s2 + spotEntryPeople(e), 0),
         invited: entries.filter((e) => spotEntryState(e, nowMs) === 'invited').length,
@@ -300,7 +307,7 @@ export class DashboardService {
       };
     }
     const alerts: DashboardAlert[] = buildAlerts({
-      ...(spotWaitlist ? { spotWaitlist: { waiting: spotWaitlist.waiting, free: spotWaitlist.free, invited: spotWaitlist.invited } } : {}),
+      ...(spotWaitlist ? { spotWaitlist: { waiting: spotWaitlist.waiting, free: spotWaitlist.free, invited: spotWaitlist.invited, priorityLabel: spotWaitlist.priorityLabel } } : {}),
       // Zaległości ze WSZYSTKICH walut: liczba zgłoszeń łącznie, kwoty osobno per waluta.
       overdueCount: finance.byCurrency.reduce((s2, g) => s2 + g.overdueCount, 0),
       overdueAmount: finance.overdue,

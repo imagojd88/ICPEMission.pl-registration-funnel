@@ -18,7 +18,9 @@ import { netPaidByPayment } from '../payments/refund-ledger';
 import { expireOpenOnlineAttempts } from '../payments/online-attempts';
 import { declarationsField } from '../declarations/declarations.store';
 import { lockInstanceStock } from '../registrations/addon-stock';
-import { hasHardCapacity, instanceCapacityState } from '../spots/capacity-guard';
+import { hasHardCapacity, instanceCapacityState, releaseInstanceOfRegistration, withSpotRelease } from '../spots/capacity-guard';
+import { sendPriorityNoticeLater } from '../spots/priority-notice';
+import { NotificationsService } from '../notifications/notifications.service';
 import { EVENT_FULL_CODE, overLimitBy, spotHolding } from '../shared';
 
 interface RegRow { totalPrice: { toString(): string }; currency?: string | null }
@@ -30,6 +32,7 @@ export class AdminService {
     private readonly prisma: PrismaService,
     private readonly rooms: RoomsService,
     private readonly courseAccess: CourseAccessService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async getSummary(): Promise<AdminSummaryDto> {
@@ -127,10 +130,20 @@ export class AdminService {
       next === 'CANCELLED'
         ? current.status !== 'CANCELLED' ? { statusBeforeCancel: current.status } : {}
         : { statusBeforeCancel: null };
-    await this.prisma.registration.update({
+    const write = (db: { registration: { update: (a: never) => Promise<unknown> } }) => db.registration.update({
       where: { id },
       data: { status: next, ...(remember as object) } as never,
-    });
+    } as never);
+    // OKNO PIERWSZEŃSTWA LISTY: zmiana, po której zgłoszenie PRZESTAJE trzymać miejsce (anulowanie, lista rezerwowa),
+    // przy twardym limicie z włączonym automatem idzie pod blokadą eventu — w tej samej transakcji otwiera się okno,
+    // a maile do czekających wychodzą po zatwierdzeniu. Limit miękki / opcja wyłączona → zapis dokładnie jak dotąd.
+    const releaseInst = spotHolding(current.status) && !spotHolding(next) ? await releaseInstanceOfRegistration(this.prisma, id) : null;
+    if (releaseInst) {
+      const { notice } = await withSpotRelease(this.prisma, releaseInst, (tx) => write(tx));
+      sendPriorityNoticeLater(this.prisma, this.notifications, notice);
+    } else {
+      await write(this.prisma as never);
+    }
     // PUNKT ZACZEPIENIA „wygaś próby online”: anulowane zgłoszenie nie powinno mieć otwartej strony płatności
     // (sesja Stripe jest wygaszana u operatora; Tpay — tylko status próby). Błąd nie blokuje anulowania;
     // gdyby wpłata mimo to przyszła, zostanie zaksięgowana z alertem CANCELLED_REGISTRATION.

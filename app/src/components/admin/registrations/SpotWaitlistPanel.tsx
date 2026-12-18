@@ -7,7 +7,7 @@ import ConfirmDialog from '@/components/admin/ConfirmDialog'
 import { countryName, countryOptions } from '@/lib/countries'
 import { copyText, downloadCsv, registrationsCsvFilename } from '@/lib/registrationsExport'
 import {
-  addSpotWaitlistEntry, inviteSpotEntry, removeSpotEntry, revokeSpotEntry,
+  addSpotWaitlistEntry, endSpotPriority, inviteSpotEntry, removeSpotEntry, revokeSpotEntry, startSpotPriority,
   type SpotWaitlistAdmin, type SpotWaitlistAdminEntry,
 } from '@/lib/api'
 
@@ -44,6 +44,8 @@ type Ask =
   | { kind: 'invite'; entry: SpotWaitlistAdminEntry; warning?: string; overBy?: number }
   | { kind: 'revoke'; entry: SpotWaitlistAdminEntry }
   | { kind: 'remove'; entry: SpotWaitlistAdminEntry }
+  | { kind: 'priority-start' }
+  | { kind: 'priority-end' }
   | null
 
 export default function SpotWaitlistPanel({
@@ -129,6 +131,21 @@ export default function SpotWaitlistPanel({
     onReload()
   })
 
+  // Okno pierwszeństwa listy: ręczne uruchomienie („Powiadom listę teraz”) i wcześniejsze zakończenie.
+  const doPriorityStart = () => run(async () => {
+    const res = await startSpotPriority(instanceId)
+    setAsk(null)
+    setNotice({ tone: 'ok', text: `Lista powiadomiona: mail „zwolniły się miejsca” idzie do ${res.notified} os. Pierwszeństwo listy trwa do ${fmt(res.until)} — do tego czasu publiczny zapis widzi komplet.` })
+    onReload()
+  })
+
+  const doPriorityEnd = () => run(async () => {
+    const res = await endSpotPriority(instanceId)
+    setAsk(null)
+    setNotice({ tone: 'ok', text: res.ended ? 'Okno pierwszeństwa zakończone — wolne miejsca są od razu dostępne w publicznym zapisie. Nikt nie dostał maila.' : 'Okno pierwszeństwa już nie trwało — nic się nie zmieniło.' })
+    onReload()
+  })
+
   async function submitAdd() {
     setAddError(null)
     setBusy(true)
@@ -151,6 +168,9 @@ export default function SpotWaitlistPanel({
   const inputCls = 'rounded-[10px] border px-3 py-2 text-sm'
   const inputStyle = { borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--ink)' } as const
   const cap = data?.capacity
+  const pr = data?.priority
+  const waitingNow = data?.counts.waiting ?? 0
+  const freeNow = cap?.free ?? 0
 
   return (
     <section className="rounded-[16px] border p-4 flex flex-col gap-3" data-testid="spot-waitlist-panel" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
@@ -158,8 +178,10 @@ export default function SpotWaitlistPanel({
         <div className="flex flex-col gap-1 flex-1" style={{ minWidth: 260 }}>
           <h3 className="text-base font-semibold" style={{ color: 'var(--ink)' }}>Lista oczekujących (komplet miejsc)</h3>
           <p className="text-xs" style={{ color: 'var(--muted)' }}>
-            Osoby, które zapisały się, gdy zabrakło miejsc. Zwolnione miejsce nie przechodzi samo na kolejną osobę — to Ty klikasz
-            „Zaproś do rejestracji”. Zaproszenie rezerwuje tyle miejsc, ile osób ma wpis{data ? `, na ${data.inviteHours} godz.` : '.'} To inna lista niż
+            Osoby, które zapisały się, gdy zabrakło miejsc. {pr?.enabled
+              ? `Gdy zwolni się miejsce, system sam wysyła mail do wszystkich czekających (bez rezerwacji — kto pierwszy, ten lepszy), a przez ${pr.hours} godz. miejsce nie jest dostępne publicznie. `
+              : 'Zwolnione miejsce jest od razu dostępne publicznie — automatyczne powiadamianie listy jest wyłączone („Edytuj event”). '}
+            „Zaproś do rejestracji” to zaproszenie imienne: rezerwuje tyle miejsc, ile osób ma wpis{data ? `, na ${data.inviteHours} godz.` : '.'} To inna lista niż
             „Lista zainteresowanych przed otwarciem” (w „Edytuj event”) i niż status „Lista rezerwowa”.
           </p>
         </div>
@@ -186,6 +208,26 @@ export default function SpotWaitlistPanel({
               na liście: <strong style={{ color: 'var(--ink)' }}>{data.counts.waiting}</strong> ({data.counts.waitingPeople} os.) · z ważnym zaproszeniem: <strong style={{ color: 'var(--ink)' }}>{data.counts.invited}</strong>
             </span>
           )}
+        </div>
+      )}
+
+      {pr?.active && (
+        <div className="px-4 py-3 rounded-[12px] text-sm flex items-center gap-3 flex-wrap" role="status" data-testid="priority-window" style={{ background: 'var(--brand-soft)', color: 'var(--ink)', border: '1px solid var(--brand)' }}>
+          <span className="flex-1" style={{ minWidth: 240 }}>
+            <strong>{pr.label}.</strong> Do tego czasu wolne miejsca są tylko dla osób z listy (wchodzą swoim osobistym linkiem; decyduje kolejność
+            rejestracji), a publiczny zapis, strona eventu i ekran na żywo pokazują komplet. Potem pozostałe miejsca staną się publiczne same.
+          </span>
+          <Button size="sm" variant="outline" onClick={() => { setDialogError(null); setAsk({ kind: 'priority-end' }) }}>Zakończ okno teraz (udostępnij miejsca publicznie)</Button>
+        </div>
+      )}
+      {pr && !pr.active && data?.hardCapacity && waitingNow > 0 && freeNow > 0 && (
+        <div className="px-4 py-3 rounded-[12px] text-sm flex items-center gap-3 flex-wrap" role="status" data-testid="priority-idle" style={{ background: 'var(--warn-soft)', color: 'var(--ink)', border: '1px solid var(--warn)' }}>
+          <span className="flex-1" style={{ minWidth: 240 }}>
+            <strong>Wolne miejsca: {freeNow}, a na liście ktoś czeka.</strong> Te miejsca są teraz dostępne w publicznym zapisie
+            ({pr.enabled ? 'okno pierwszeństwa minęło albo miejsca zwolniły się bez niego, np. wygasło zaproszenie imienne' : 'automatyczne powiadamianie listy jest wyłączone'}).
+            Możesz powiadomić całą listę naraz albo zaprosić wybraną osobę imiennie.
+          </span>
+          {pr.canStart && <Button size="sm" onClick={() => { setDialogError(null); setAsk({ kind: 'priority-start' }) }}>Powiadom listę teraz</Button>}
         </div>
       )}
 
@@ -279,6 +321,7 @@ export default function SpotWaitlistPanel({
                     <td className="px-2 py-2">
                       {stateBadge(e)}
                       {(e.inviteCount ?? 0) > 1 && <div className="text-xs" style={{ color: 'var(--muted)' }}>zaproszeń: {e.inviteCount}</div>}
+                      {e.priorityNotified && isActive && <div className="text-xs" style={{ color: 'var(--muted)' }}>powiadomiony o wolnych miejscach</div>}
                       {bad && <div className="text-xs" style={{ color: 'var(--err)' }}>{bad}</div>}
                     </td>
                     <td className="px-2 py-2">
@@ -290,7 +333,7 @@ export default function SpotWaitlistPanel({
                           <Button size="sm" variant="outline" onClick={() => { setDialogError(null); setAsk({ kind: 'revoke', entry: e }) }}>Cofnij zaproszenie</Button>
                         )}
                         {isActive && e.link && (
-                          <Button size="sm" variant="outline" onClick={() => { void copyText(e.link ?? '').then(() => setNotice({ tone: 'ok', text: `Skopiowano osobisty link: ${e.firstName} ${e.lastName}.${e.state === 'invited' ? '' : ' Bez zaproszenia link pokazuje tylko stan wpisu i pozwala się wypisać.'}` })) }}>Kopiuj link</Button>
+                          <Button size="sm" variant="outline" onClick={() => { void copyText(e.link ?? '').then(() => setNotice({ tone: 'ok', text: `Skopiowano osobisty link: ${e.firstName} ${e.lastName}.${e.state === 'invited' ? '' : ' Bez zaproszenia link pokazuje stan wpisu i pozwala się wypisać, a w trakcie okna pierwszeństwa — także zarejestrować się z puli wolnych miejsc.'}` })) }}>Kopiuj link</Button>
                         )}
                         {isActive && (
                           <Button size="sm" variant="outline" onClick={() => { setDialogError(null); setAsk({ kind: 'remove', entry: e }) }}>Usuń</Button>
@@ -327,7 +370,7 @@ export default function SpotWaitlistPanel({
         </div>
         <p className="text-xs" style={{ color: 'var(--muted)' }}>
           Zgłoszenie trzyma miejsce od chwili zapisu, także bez zadatku. System niczego nie wygasza sam: miejsce zwalnia dopiero „Anuluj zgłoszenie”
-          (otwórz zgłoszenie ▸ „Anuluj zgłoszenie”). Zwolnione miejsce nie trafia samo do nikogo z listy oczekujących.
+          (otwórz zgłoszenie ▸ „Anuluj zgłoszenie”). {pr?.enabled ? 'Po anulowaniu, jeśli na liście ktoś czeka, system sam powiadomi całą listę (okno pierwszeństwa).' : 'Zwolnione miejsce nie trafia samo do nikogo z listy oczekujących.'}
         </p>
         {holders.length > 0 && (
           <ul className="flex flex-col gap-1">
@@ -367,12 +410,29 @@ export default function SpotWaitlistPanel({
       )}
       {ask?.kind === 'revoke' && (
         <ConfirmDialog title="Cofnąć zaproszenie?" confirmLabel="Cofnij zaproszenie" busy={busy} error={dialogError} onClose={() => setAsk(null)} onConfirm={() => { void doRevoke(ask.entry) }}>
-          <p><strong>{ask.entry.firstName} {ask.entry.lastName}</strong> — rezerwacja {ask.entry.people} os. zniknie, a wpis wróci na listę. Link z maila przestanie dawać pierwszeństwo. Gość nie dostanie żadnej wiadomości.</p>
+          <p><strong>{ask.entry.firstName} {ask.entry.lastName}</strong> — rezerwacja {ask.entry.people} os. zniknie, a wpis wróci na listę. Link z maila przestanie dawać rezerwację. {pr?.enabled
+            ? 'Uwaga: zwolnione w ten sposób miejsca uruchomią okno pierwszeństwa — wszyscy czekający (także ta osoba) dostaną mail „zwolniły się miejsca”.'
+            : 'Gość nie dostanie żadnej wiadomości.'}</p>
+        </ConfirmDialog>
+      )}
+      {ask?.kind === 'priority-start' && (
+        <ConfirmDialog title="Powiadomić listę oczekujących teraz?" confirmLabel="Powiadom listę i wstrzymaj publiczny zapis" busy={busy} error={dialogError} onClose={() => setAsk(null)} onConfirm={() => { void doPriorityStart() }}>
+          <ul className="list-disc pl-5 flex flex-col gap-1">
+            <li>Mail „zwolniły się miejsca” dostaną wszyscy czekający na liście: <strong>{waitingNow}</strong> (każdy w swoim języku, z osobistym linkiem).</li>
+            <li>To nie jest rezerwacja: wolne miejsca ({freeNow}) dostaje ten, kto pierwszy wypełni formularz; grupa musi zmieścić się w całości.</li>
+            <li>Przez {pr?.hours ?? 12} godz. te miejsca nie będą dostępne w publicznym zapisie (strona eventu pokaże komplet). Potem staną się publiczne same.</li>
+            <li>Okno możesz zakończyć wcześniej przyciskiem „Zakończ okno teraz”.</li>
+          </ul>
+        </ConfirmDialog>
+      )}
+      {ask?.kind === 'priority-end' && (
+        <ConfirmDialog title="Zakończyć okno pierwszeństwa teraz?" confirmLabel="Zakończ okno — udostępnij miejsca publicznie" tone="danger" busy={busy} error={dialogError} onClose={() => setAsk(null)} onConfirm={() => { void doPriorityEnd() }}>
+          <p>Wolne miejsca ({pr?.free ?? freeNow}) staną się od razu dostępne w publicznym zapisie — osoby z listy stracą pierwszeństwo, które miały mieć do {fmt(pr?.until)}. Nikt nie dostanie maila; linki z wysłanych maili dalej prowadzą do formularza, ale na równych zasadach z resztą.</p>
         </ConfirmDialog>
       )}
       {ask?.kind === 'remove' && (
         <ConfirmDialog title="Usunąć z listy oczekujących?" confirmLabel="Usuń z listy" tone="danger" busy={busy} error={dialogError} onClose={() => setAsk(null)} onConfirm={() => { void doRemove(ask.entry) }}>
-          <p><strong>{ask.entry.firstName} {ask.entry.lastName}</strong> ({ask.entry.people} os.) zniknie z listy{ask.entry.state === 'invited' ? ', a zarezerwowane dla niego miejsca wrócą do puli' : ''}. Wpis zostanie w historii jako „usunięty przez organizatora”. Gość nie dostanie żadnej wiadomości.</p>
+          <p><strong>{ask.entry.firstName} {ask.entry.lastName}</strong> ({ask.entry.people} os.) zniknie z listy{ask.entry.state === 'invited' ? `, a zarezerwowane dla niego miejsca wrócą do puli${pr?.enabled ? ' (jeśli ktoś jeszcze czeka — system powiadomi listę)' : ''}` : ''}. Wpis zostanie w historii jako „usunięty przez organizatora”. Gość nie dostanie żadnej wiadomości.</p>
         </ConfirmDialog>
       )}
     </section>

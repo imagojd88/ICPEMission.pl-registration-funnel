@@ -15,6 +15,8 @@ interface Props {
   onRegister: () => void
   /** miejsca zarezerwowane dla TEGO gościa (ważne zaproszenie z listy oczekujących) — przy komplecie przycisk nadal prowadzi do rejestracji */
   reservedForGuest?: number
+  /** okno pierwszeństwa listy oczekujących: wolne miejsca dostępne dla TEGO gościa (wchodzi osobistym linkiem z listy) — publiczne liczby pokazują wtedy komplet */
+  freeForGuest?: number
   pricingConfig?: PricingConfig
   content?: EventContent | null
   /** Event ma cenniki w kilku walutach — dopisek, że waluta zależy od kraju zamieszkania. */
@@ -57,7 +59,7 @@ function MetaRow({
   )
 }
 
-export default function LandingScreen({ event, onRegister, pricingConfig, content, currencyNote, reservedForGuest }: Props) {
+export default function LandingScreen({ event, onRegister, pricingConfig, content, currencyNote, reservedForGuest, freeForGuest }: Props) {
   const { t, i18n } = useTranslation()
   const lng = i18n.language
   const [showProgram, setShowProgram] = useState(false)
@@ -71,7 +73,7 @@ export default function LandingScreen({ event, onRegister, pricingConfig, conten
   // Limit miękki: liczby jak dotąd.
   const cap = eventCapacityState(event)
   const spotsTaken = (event.registeredCount ?? 0) + cap.reserved
-  const free = Math.max(0, capacity - spotsTaken)
+  const free = Math.max(0, capacity - spotsTaken, freeForGuest ?? 0)
   const filledPct = capacity > 0 ? Math.min(100, Math.round((spotsTaken / capacity) * 100)) : 0
   /** komplet przy twardym limicie → przycisk prowadzi do zapisu na listę oczekujących */
   const spotsFull = cap.hard && cap.full && !((reservedForGuest ?? 0) > 0)

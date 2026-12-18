@@ -1814,9 +1814,10 @@ export class NotificationsService {
       return { subject, text, html };
     }
 
-    if (payload.type === 'SPOT_WAITLIST_JOINED' || payload.type === 'SPOT_WAITLIST_INVITE') {
+    if (payload.type === 'SPOT_WAITLIST_JOINED' || payload.type === 'SPOT_WAITLIST_INVITE' || payload.type === 'SPOT_WAITLIST_PRIORITY') {
       // „Lista oczekujących (komplet miejsc)” — twardy limit miejsc. Temat i treść (5 języków) składa
-      // `spotJoinedMail` / `spotInviteMail` w shared/src/capacity.ts; tu tylko wspólny układ z przyciskiem.
+      // `spotJoinedMail` / `spotInviteMail` / `spotPriorityMail` (okno pierwszeństwa listy: „zwolniły się miejsca”,
+      // do wszystkich czekających naraz) w shared/src/capacity.ts; tu tylko wspólny układ z przyciskiem.
       const m = (d.mail ?? {}) as { subject?: string; intro?: string[]; button?: { label: string; href: string } | null; outro?: string[] };
       const { text, html } = buttonMail(m.intro ?? [], m.button ?? null, m.outro ?? [], mailLangOf(payload.locale));
       return { subject: String(m.subject ?? 'ICPE Mission'), text, html };

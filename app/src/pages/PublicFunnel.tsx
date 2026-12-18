@@ -608,6 +608,15 @@ export default function PublicFunnel() {
   }, [wlToken])
   /** Zaproszenie z listy oczekujących jest ważne — formularz działa z rezerwacją dla tej liczby osób. */
   const wlInvite = wlToken && wlEntry?.state === 'invited' ? wlEntry : null
+  // OKNO PIERWSZEŃSTWA LISTY: wpis czeka, a serwer zgłasza wolne miejsca tylko dla listy (bez rezerwacji — kto pierwszy,
+  // ten lepszy). `&go=1` (link z maila „zwolniły się miejsca”) albo przycisk na stronie wpisu otwiera formularz.
+  const wlOnList = !!wlToken && (wlEntry?.state === 'waiting' || wlEntry?.state === 'expired')
+  const wlPriority = wlOnList && wlEntry?.priority && wlEntry.priority.free > 0 ? wlEntry.priority : null
+  const [wlGo, setWlGo] = useState(searchParams.get('go') === '1')
+  const reloadWlEntry = async (): Promise<void> => {
+    if (!wlToken) return
+    try { setWlEntry(await getSpotWaitlistEntry(wlToken)) } catch { /* zostaje dotychczasowy stan */ }
+  }
   /** Okno po odmowie limitu miejsc („zostały 3 miejsca, a zgłaszasz 5”). Dane formularza zostają. */
   const [fullDialog, setFullDialog] = useState<{ available: number; requested: number } | null>(null)
   /** Otwarty formularz zapisu na listę oczekujących (zamiast formularza rejestracji). */
@@ -836,7 +845,10 @@ export default function PublicFunnel() {
   // Stan limitu z publicznych liczb eventu (te same reguły co serwer: `capacityState`). Limit miękki → `hard: false`.
   const capState = eventCapacityState(event)
   /** Ile osób zmieści się w zgłoszeniu tego gościa: wolne miejsca + jego własna rezerwacja z zaproszenia. */
-  const spotsForMe = capState.hard ? (capState.free ?? 0) + (wlInvite ? wlInvite.people : 0) : null
+  // W trakcie okna pierwszeństwa publiczne liczby pokazują komplet; osoba z listy widzi pulę okna (`wlPriority.free`).
+  const spotsForMe = capState.hard ? Math.max((capState.free ?? 0) + (wlInvite ? wlInvite.people : 0), wlPriority ? wlPriority.free : 0) : null
+  /** Osoba z listy (bez zaproszenia imiennego) przechodzi do formularza: trwa okno pierwszeństwa albo są miejsca publiczne. */
+  const wlFormOpen = wlOnList && wlGo && !wlAskLeave && (spotsForMe ?? 0) > 0
   /** Twardy limit i komplet (a gość nie ma ważnego zaproszenia) → zamiast formularza zapis na listę oczekujących. */
   const spotsFull = !preview && capState.hard && event?.status === 'OPEN' && !registrationNotOpenYet && (spotsForMe ?? 1) <= 0
 
@@ -878,13 +890,14 @@ export default function PublicFunnel() {
     }
     track('registration_started', { invited: !!invite, had_draft: !!draft })
     const base = buildInitialStepper(lng)
-    if (wlInvite) {
-      // Zaproszenie z listy oczekujących: dane z wpisu trafiają do formularza (gość może je poprawić).
+    // Zaproszenie imienne albo okno pierwszeństwa listy: dane z wpisu trafiają do formularza (gość może je poprawić).
+    const wlSource = wlInvite ?? (wlFormOpen ? wlEntry : null)
+    if (wlSource) {
       base.applicant = {
-        ...base.applicant, firstName: wlInvite.firstName, lastName: wlInvite.lastName, email: wlInvite.email, phone: wlInvite.phone ?? '',
-        countryCode: normalizeCountryCode(wlInvite.countryCode) ?? base.applicant.countryCode,
+        ...base.applicant, firstName: wlSource.firstName, lastName: wlSource.lastName, email: wlSource.email, phone: wlSource.phone ?? '',
+        countryCode: normalizeCountryCode(wlSource.countryCode) ?? base.applicant.countryCode,
       }
-      base.participants = [{ ...base.participants[0], name: `${wlInvite.firstName} ${wlInvite.lastName}`.trim() }]
+      base.participants = [{ ...base.participants[0], name: `${wlSource.firstName} ${wlSource.lastName}`.trim() }]
     } else if (invite) {
       base.applicant = { ...base.applicant, firstName: invite.firstName, lastName: invite.lastName, email: invite.email, phone: invite.phone }
       base.participants = [{ ...base.participants[0], name: `${invite.firstName} ${invite.lastName}`.trim() }]
@@ -1284,6 +1297,7 @@ export default function PublicFunnel() {
         const info = e as { available?: number; requested?: number }
         track('registration_submit_failed', { reason: 'event_full', payment_method: stepper.paymentMethod })
         void refreshSpots()
+        void reloadWlEntry()
         setSubmitNetworkError(false)
         setSubmitError(null)
         setFullDialog({ available: Math.max(0, Number(info.available) || 0), requested: Number(info.requested) || stepper.participants.length })
@@ -1474,7 +1488,7 @@ export default function PublicFunnel() {
       </div>
     )
   }
-  if (wlToken && screen !== 'success' && (wlAskLeave || (!wlInvite && (wlState === 'missing' || wlEntry?.state !== 'registered')))) {
+  if (wlToken && screen !== 'success' && !wlFormOpen && (wlAskLeave || (!wlInvite && (wlState === 'missing' || wlEntry?.state !== 'registered')))) {
     return (
       <div className="min-h-screen mx-auto relative" style={{ maxWidth: 452, background: 'var(--bg)' }}>
         <ThemeToggle />
@@ -1485,7 +1499,10 @@ export default function PublicFunnel() {
           entry={wlEntry}
           notFound={wlState === 'missing'}
           askLeave={wlAskLeave}
-          onChanged={(state) => setWlEntry((prev) => (prev ? { ...prev, state, inviteExpiresAt: null } : prev))}
+          onChanged={(state) => setWlEntry((prev) => (prev ? { ...prev, state, inviteExpiresAt: null, priority: null } : prev))}
+          priority={wlAskLeave ? null : wlPriority}
+          priorityMissed={wlOnList && wlGo && !wlAskLeave && !wlPriority}
+          onRegister={() => { setWlGo(true); window.scrollTo(0, 0) }}
         />
         <div className="px-[22px] pb-8">
           <a href={`/r/${encodeURIComponent(slug ?? '')}`} className="block w-full text-center text-sm font-medium rounded-[14px] py-3" style={{ color: 'var(--brand)', border: '1px solid var(--border)', textDecoration: 'none' }}>
@@ -1579,10 +1596,19 @@ export default function PublicFunnel() {
         />
       )}
       {wlInvite && screen !== 'success' && (
-        <div className="mx-[22px] mt-4 px-4 py-3 rounded-[12px] text-sm" data-testid="spotwl-invite-banner" style={{ background: 'var(--brand-soft)', color: 'var(--ink)', border: '1px solid var(--brand)' }}>
+        <div className="mx-[22px] mt-16 px-4 py-3 rounded-[12px] text-sm" data-testid="spotwl-invite-banner" style={{ background: 'var(--brand-soft)', color: 'var(--ink)', border: '1px solid var(--brand)' }}>
           {t('spotwl.invite_banner', {
             people: wlInvite.people,
             date: wlInvite.inviteExpiresAt ? new Date(wlInvite.inviteExpiresAt).toLocaleString(lng, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '',
+          })}{' '}
+          {t('spotwl.invite_price')}
+        </div>
+      )}
+      {wlFormOpen && wlPriority && screen !== 'success' && (
+        <div className="mx-[22px] mt-16 px-4 py-3 rounded-[12px] text-sm" data-testid="spotwl-priority-banner" style={{ background: 'var(--brand-soft)', color: 'var(--ink)', border: '1px solid var(--brand)' }}>
+          {t('spotwl.priority_banner', {
+            free: wlPriority.free,
+            date: new Date(wlPriority.until).toLocaleString(lng, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
           })}{' '}
           {t('spotwl.invite_price')}
         </div>
@@ -1627,7 +1653,7 @@ export default function PublicFunnel() {
               onDiscard={handleDiscardDraft}
             />
           )}
-          <LandingScreen event={event} onRegister={() => handleStartRegister()} reservedForGuest={wlInvite?.people} pricingConfig={pricingConfig} content={eventConfig?.customFields} currencyNote={multiCurrency} />
+          <LandingScreen event={event} onRegister={() => handleStartRegister()} reservedForGuest={wlInvite?.people ?? (wlFormOpen && wlPriority ? wlPriority.free : undefined)} freeForGuest={wlFormOpen && wlPriority ? wlPriority.free : undefined} pricingConfig={pricingConfig} content={eventConfig?.customFields} currencyNote={multiCurrency} />
         </>
       )}
 

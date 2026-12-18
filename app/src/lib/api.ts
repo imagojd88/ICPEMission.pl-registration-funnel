@@ -1307,6 +1307,11 @@ export interface SpotEntryView {
   people: number
   locale: string
   inviteExpiresAt: string | null
+  /**
+   * Okno pierwszeństwa listy oczekujących trwa, a wpis czeka: liczba wolnych miejsc (kto pierwszy, ten lepszy — to nie
+   * rezerwacja) i koniec pierwszeństwa (ISO). Inaczej null / brak pola (starsze API).
+   */
+  priority?: { free: number; until: string } | null
   serverTime: string
 }
 
@@ -1331,6 +1336,24 @@ export interface SpotWaitlistAdminEntry extends SpotEntryRow {
   closedAt: string | null
   /** osobisty link wpisu (tylko zalogowany admin, tylko wpisy aktywne) */
   link?: string
+  /** mail „zwolniły się miejsca” wysłany w bieżącym oknie pierwszeństwa listy */
+  priorityNotified?: boolean
+}
+
+/** Okno pierwszeństwa listy oczekujących — ustawienia eventu i stan bieżący (panel). */
+export interface SpotPriorityAdmin {
+  enabled: boolean
+  hours: number
+  /** miejsca są teraz tylko dla osób z listy (publiczny zapis widzi komplet) */
+  active: boolean
+  startedAt: string | null
+  until: string | null
+  free: number
+  notified: number
+  /** „Okno pierwszeństwa listy do 19.12, 08:15 — wolne 2, powiadomiono 5 osób” albo pusty napis */
+  label: string
+  /** można ręcznie powiadomić listę: są wolne miejsca, ktoś czeka, okno nie trwa */
+  canStart: boolean
 }
 
 export interface SpotWaitlistAdmin {
@@ -1338,6 +1361,8 @@ export interface SpotWaitlistAdmin {
   hardCapacity: boolean
   inviteHours: number
   capacity: CapacityState & { waiting: number; label: string }
+  /** brak pola = starsze API (bez okna pierwszeństwa) */
+  priority?: SpotPriorityAdmin
   counts: { waiting: number; waitingPeople: number; invited: number; reservedSpots: number }
   entries: SpotWaitlistAdminEntry[]
   serverTime: string
@@ -1370,6 +1395,16 @@ export interface SpotInviteResult {
 /** „Zaproś do rejestracji”: mail z osobistym linkiem + rezerwacja miejsc na czas ważności zaproszenia. */
 export async function inviteSpotEntry(entryId: string, force = false, token?: string): Promise<SpotInviteResult> {
   return apiFetch<SpotInviteResult>(`/admin/spot-waitlist/${encodeURIComponent(entryId)}/invite`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ force }) })
+}
+
+/** „Powiadom listę teraz”: ręczne otwarcie okna pierwszeństwa — mail do wszystkich czekających. */
+export async function startSpotPriority(instanceId: string, token?: string): Promise<{ ok: boolean; until: string; notified: number }> {
+  return apiFetch(`/admin/instances/${encodeURIComponent(instanceId)}/spot-waitlist/priority/start`, { method: 'POST', headers: authHeaders(token), body: '{}' })
+}
+
+/** „Zakończ okno teraz”: wolne miejsca od razu publicznie dostępne. */
+export async function endSpotPriority(instanceId: string, token?: string): Promise<{ ok: boolean; ended: boolean }> {
+  return apiFetch(`/admin/instances/${encodeURIComponent(instanceId)}/spot-waitlist/priority/end`, { method: 'POST', headers: authHeaders(token), body: '{}' })
 }
 
 export async function revokeSpotEntry(entryId: string, token?: string): Promise<{ ok: boolean }> {
@@ -1616,6 +1651,9 @@ export interface UpdateInstancePayload {
   hardCapacity?: boolean
   /** Czas ważności zaproszenia z listy oczekujących (godziny, 1–720). */
   waitlistInviteHours?: number
+  /** „Zwolnione miejsca najpierw dla listy oczekujących” (domyślnie włączone) i liczba godzin pierwszeństwa (1–168). */
+  waitlistPriority?: boolean
+  waitlistPriorityHours?: number
   paymentMethods?: string[]
   pricingConfig?: PricingConfig
   /** „Udostępniaj dane ICPE Go" — event widoczny w GET /icpe-go/events. */
@@ -1802,6 +1840,9 @@ export interface EventEditConfig {
   /** Twardy limit miejsc (EventInstance.hardCapacity) i czas ważności zaproszeń z listy oczekujących w godzinach. */
   hardCapacity?: boolean
   waitlistInviteHours?: number
+  /** Okno pierwszeństwa listy oczekujących: opcja (domyślnie włączona) i liczba godzin (domyślnie 12). */
+  waitlistPriority?: boolean
+  waitlistPriorityHours?: number
   /** „Udostępniaj dane ICPE Go" (EventInstance.shareWithIcpeGo). */
   shareWithIcpeGo?: boolean
   /** Ukryty event (EventInstance.unlisted). */
@@ -2440,7 +2481,7 @@ export interface EventDashboard {
     cancelledPeople: number
     waitlistRegistrations: number
     /** „Lista oczekujących (komplet miejsc)” przy twardym limicie; null / brak = limit nie jest twardy */
-    spotWaitlist?: { waiting: number; waitingPeople: number; invited: number; reservedSpots: number; free: number; label: string } | null
+    spotWaitlist?: { waiting: number; waitingPeople: number; invited: number; reservedSpots: number; free: number; label: string; priorityLabel?: string | null; priorityUntil?: string | null } | null
     waitlistSignups: number
     waitlistNotified: number
     leadsOpen: number

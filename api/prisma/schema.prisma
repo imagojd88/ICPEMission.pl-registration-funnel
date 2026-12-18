@@ -205,6 +205,13 @@ model EventInstance {
   hardCapacity         Boolean         @default(false)
   // Ile godzin ważne jest zaproszenie z listy oczekujących (na ten czas rezerwuje miejsca). Domyślnie 72.
   waitlistInviteHours  Int             @default(72)
+  /// Okno pierwszeństwa listy oczekujących (18.12.2026; ma znaczenie tylko przy twardym limicie): gdy zwolni się miejsce,
+  /// a ktoś czeka, mail idzie do WSZYSTKICH czekających naraz, a miejsce jest publicznie niedostępne przez N godzin.
+  waitlistPriority          Boolean   @default(true)
+  waitlistPriorityHours     Int       @default(12)
+  /// Bieżące / ostatnie okno: początek i koniec. Koniec wynika z samego czasu (bez crona); puste = okna nie było.
+  waitlistPriorityStartedAt DateTime?
+  waitlistPriorityUntil     DateTime?
   // Cel frekwencji na dashboardzie (np. minimum osób z umowy z ośrodkiem) — tylko informacja dla panelu,
   // nic nie blokuje. null = bez celu (dashboard porównuje wtedy z limitem miejsc).
   targetPeople         Int?
@@ -1013,6 +1020,9 @@ model SpotWaitlistEntry {
   consentAt       DateTime?
   /// status ostatniego maila: SENT | FAILED | LOGGED
   mailStatus      String?
+  /// Kiedy wpis dostał mail „zwolniły się miejsca” (okno pierwszeństwa listy). Znacznik sprzed początku bieżącego okna
+  /// (`EventInstance.waitlistPriorityStartedAt`) = w tym oknie jeszcze nie powiadomiony.
+  priorityNotifiedAt DateTime?
   closedAt        DateTime?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
