@@ -56,6 +56,18 @@ cd "/Users/jacekdudzic/Documents/Claude/Projects/ICPEMission.pl registration fun
 
 ## Dziennik prac — panel admina (kreator eventów)
 
+### 18.12.2026 — Karta Uczestnika, ETAP 0: stabilne id uczestników (edycja nie kasuje osób)
+- **Problem:** `adminUpdate()` (panel ▸ „Edytuj zgłoszenie”, też Personal OS) i sync potwierdzonego zaproszenia kasowały wszystkich uczestników i tworzyły ich od nowa → wszystko przypięte do `Participant.id` (paszport, status diety, odcinki podróży karty, przydział łóżka z planu 17) znikałoby po każdej edycji.
+- **Rozwiązanie:** `shared/src/participants.ts` (+ lustro): `matchParticipants` (jawne id → pozycja + imię i nazwisko → imię i nazwisko → pozycja przy tej samej liczbie osób; kroki 2–4 = dotychczasowa reguła przenoszenia deklaracji, test porównawczy), `orderAfterSave`, `remapRoomIndexes`. Testy 4/4.
+  - `registrations.service.ts` `adminUpdate`: dopasowane osoby `participant.update` w miejscu (age/dietary jawnie `null`), nowe `create` z rosnącym `createdAt`, usunięte `deleteMany … id notIn keptIds`; `roomsJson` przeliczony na kolejność po zapisie (pokoje wskazują osoby indeksami); deklaracje idą za dopasowaną osobą; odpowiedź z uczestnikami posortowanymi. `RoomAssignment` czyszczone jak dotąd.
+  - `invitations.service.ts` (ponowne potwierdzenie zaproszenia): ta sama zasada, bez jawnych id; deklaracje nietknięte (zostają przy osobie).
+  - Panel: `RegistrationEditForm.tsx` wysyła `id` zapisanej osoby (`dbId`); `AdminEditRegistrationDto.participants[].id` w `app/src/lib/api.ts`.
+  - `shared/src/index.ts` i `api/src/_shared/index.ts`: eksport `participants` i `card`.
+- **Weryfikacja:** testy shared (participants + card + declarations) 28/28; `tsc` app czysto; `tsc -p api` — błędy tylko w starych plikach (`courses/*`, `book-newsletter`), żadnego w zmienionych.
+- **NIE sprawdzone na prawdziwej bazie:** transakcja z update/create/delete na Postgresie, kolejność `createdAt` przy tworzeniu kilku osób naraz.
+- **Wdrożenie:** push → **Manual Deploy `icpe-api`**. Kolejność dowolna: stary backend ignoruje pole `id`, nowy bez niego dopasowuje po nazwisku. Bez zmian schematu bazy.
+- Równolegle pracuje agent tłumaczeń (7 jego plików niewypchniętych: addons/pricing ×2, notifications.service, zh.json, deploy/translation-catalog.cjs) — NIE wchodzą do tego commita.
+
 ### 18.12.2026 — chiński (zh-CN): poprawki jakości naniesione na kod (główna sesja „rejestracja / Stripe / landing”)
 - Źródło: audyt agenta `docs/23-zh-*` (5 plików). Naniesione skryptem, każda pozycja sprawdzona „było = stan repo” i zgodność zmiennych `{{…}}`: 82 poprawki w `app/src/locales/zh.json` (m.in. etykiety imienia / nazwiska „拼音或英文” — zapis łaciński; 订金 → 定金; 嘉宾 → 亲友 dla osoby towarzyszącej), 11 w tekstach `zh` maili (`notifications.service.ts`), 3 w `shared/src/pricing.ts` i `addons.ts` (+ lustra).
 - NIE zrobione (lista w `docs/23-zh-audyt.md`): maile „Zaproś gościa” / zaproszenia tylko po polsku (`locale: 'pl'` na sztywno), błędy API po polsku, linki zgód `/rodo` i `/regulamin` bez tras, CSS czcionek dla `html:lang(zh)`, `formatDateRange` dla zh, 22 poprawki landingu UIM (dane w bazie — do naniesienia w panelu), chińska treść eventu (`docs/23-zh-tresc-eventu-uim.md`), włączenie ZH w evencie.

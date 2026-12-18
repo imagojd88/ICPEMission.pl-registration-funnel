@@ -13,6 +13,8 @@ import { countryOptions } from '@/lib/countries'
 
 interface EditParticipant {
   id: string
+  /** id osoby w bazie (brak = dodana w tym formularzu) — serwer aktualizuje ją w miejscu, nie tworzy od nowa */
+  dbId?: string
   firstName: string
   lastName: string
   type: 'adult' | 'child'
@@ -77,6 +79,7 @@ export default function RegistrationEditForm({
   const [participants, setParticipants] = useState<EditParticipant[]>(
     registration.participants.map((p, i) => ({
       id: `p${i}`,
+      dbId: p.id,
       firstName: p.firstName ?? '',
       lastName: p.lastName ?? '',
       type: p.type === 'child' ? 'child' : 'adult',
@@ -238,6 +241,7 @@ export default function RegistrationEditForm({
           countryCode: contact.countryCode,
         },
         participants: participants.map((p) => ({
+          ...(p.dbId ? { id: p.dbId } : {}),
           type: p.type,
           firstName: p.firstName.trim(),
           lastName: p.lastName.trim() || undefined,

@@ -3,7 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CourseAccessService } from '../courses/course-access.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { guestInviteConfig, guestInvitePageLink, personalInviteLink } from './guest-invite-config';
-import { matchPreviousDeclarations } from '../shared';
+import { matchParticipants } from '../shared';
 
 /** Personalizacja maila z zaproszeniem — ustawiana w panelu per osoba. */
 export interface MailPersonalization {
@@ -948,31 +948,45 @@ export class InvitationsService {
     }
 
     if (registrationId) {
-      // „Deklaracje udziału” (np. ewangelizacja po rekolekcjach) zapisane przy dotychczasowych uczestnikach —
-      // przenosimy na odtwarzane osoby (dopasowanie po pozycji i nazwisku), żeby ponowne potwierdzenie ich nie skasowało.
-      try {
-        const before = (await this.prisma.participant.findMany({
-          where: { registrationId },
-          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-        })) as unknown as Array<{ firstName: string; lastName: string; declarations?: unknown }>;
-        if (before.some((b) => b.declarations)) {
-          const kept = matchPreviousDeclarations(before, participantsData as Array<{ firstName?: string; lastName?: string }>);
-          kept.forEach((d, i) => {
-            if (d && typeof d === 'object') (participantsData[i] as Record<string, unknown>).declarations = d;
-          });
-        }
-      } catch (e) {
-        console.warn(`[zaproszenie ${rec.id}] przeniesienie deklaracji udziału nieudane: ${(e as Error).message}`);
-      }
-      // Uczestnicy są odtwarzani od zera — najpierw odczepiamy ewentualne przypisania
-      // pokoju per-osoba (RoomAssignment.participantId), żeby kasowanie Participant nie
-      // wywaliło się na FK. Sam przydział pokoju do RODZINY (registrationId) zostaje.
+      // Stabilne id uczestników (Karta Uczestnika, etap 0 — docs/24): skład z zaproszenia DOPASOWUJEMY do dotychczasowych
+      // osób (pozycja + nazwisko → nazwisko → pozycja przy tej samej liczbie osób). Dopasowane są aktualizowane w miejscu,
+      // więc zostaje wszystko, co jest przypięte do ich id (m.in. „Deklaracje udziału”, później dane karty); nowe są
+      // tworzone, usunięte kasowane. Deklaracje nie są tu nadpisywane — zaproszenie ich nie zna.
+      const before = (await this.prisma.participant.findMany({
+        where: { registrationId },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: { id: true, firstName: true, lastName: true },
+      })) as Array<{ id: string; firstName: string; lastName: string }>;
+      const personMatch = matchParticipants(before, participantsData as Array<{ firstName?: string; lastName?: string }>);
+      const keptIds = personMatch.filter((j): j is number => j !== null).map((j) => before[j].id);
+      const asUpdate = (d: Record<string, unknown>) => ({
+        ...d,
+        // null (a nie undefined) — przy aktualizacji w miejscu undefined zostawiłby starą wartość
+        age: (d.age as number | undefined) ?? null,
+        dietary: (d.dietary as string | undefined) ?? null,
+      });
+      const createdBase = Date.now();
+      let fresh = 0;
+      // Przydziały pokoju per-osoba (RoomAssignment.participantId) odczepiamy jak dotąd — sam przydział
+      // do RODZINY (registrationId) zostaje.
       await this.prisma.$transaction([
         this.prisma.roomAssignment.updateMany({
           where: { registrationId, participantId: { not: null } },
           data: { participantId: null },
         }),
-        this.prisma.participant.deleteMany({ where: { registrationId } }),
+        this.prisma.participant.deleteMany({ where: { registrationId, id: { notIn: keptIds } } }),
+        ...personMatch.map((j, i) =>
+          j === null
+            ? this.prisma.participant.create({
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                data: { ...(participantsData[i] as any), registrationId, createdAt: new Date(createdBase + fresh++) },
+              })
+            : this.prisma.participant.update({
+                where: { id: before[j].id },
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                data: asUpdate(participantsData[i] as Record<string, unknown>) as any,
+              }),
+        ),
         this.prisma.registration.update({
           where: { id: registrationId },
           data: {
@@ -982,7 +996,6 @@ export class InvitationsService {
             totalPrice: 0,
             currency,
             dietaryNotes,
-            participants: { create: participantsData },
           } as any, // eslint-disable-line @typescript-eslint/no-explicit-any
         }),
       ]);

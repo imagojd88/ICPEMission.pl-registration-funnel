@@ -1206,6 +1206,8 @@ export interface AdminEditRegistrationDto {
   /** `countryCode`: kod ISO alpha-2 kraju zamieszkania; '' = usuń zapisany kraj (decyduje wtedy język zgłoszenia). */
   contact?: { firstName: string; lastName: string; email: string; phone?: string; countryCode?: string }
   participants: Array<{
+    /** id zapisanej osoby — serwer aktualizuje ją w miejscu (stabilne id, Karta Uczestnika); brak = osoba nowa */
+    id?: string
     type: 'adult' | 'child'; firstName: string; lastName?: string; age?: number; gender?: string; dietary?: string
     /** deklaracje udziału: id → tak / nie; brak pola = deklaracje tej osoby zostają bez zmian */
     declarations?: Record<string, boolean>

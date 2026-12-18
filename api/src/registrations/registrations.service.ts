@@ -16,7 +16,7 @@ import type { MailAccommodation } from '../notifications/notifications.service';
 import { assertRoomStock, instanceRoomAvailability } from './room-stock';
 import { assertAddonStock, lockInstanceStock } from './addon-stock';
 import { LeadsService } from './leads.service';
-import { applyDeclarationChoice, cleanDeclarationChoice, declarationOpenForGuest, declaredLines, matchPreviousDeclarations, publicDeclarations } from '../shared';
+import { applyDeclarationChoice, cleanDeclarationChoice, declarationOpenForGuest, declaredLines, publicDeclarations, matchParticipants, orderAfterSave, remapRoomIndexes } from '../shared';
 import { declarationsField, guestDeclarationsView, readDeclarationsConfig } from '../declarations/declarations.store';
 
 type RoomsInput = Array<{ roomId: string; participantIndexes: number[] }>;
@@ -431,6 +431,8 @@ export class RegistrationsService {
   async adminUpdate(id: string, dto: {
     contact?: Record<string, unknown>;
     participants: Array<{
+      /** id dotychczasowej osoby (panel je przysyła) — osoba jest aktualizowana w miejscu, nie tworzona od nowa */
+      id?: string;
       type: 'adult' | 'child'; firstName: string; lastName?: string; age?: number; gender?: string; dietary?: string;
       /** deklaracje udziału: id → tak / nie. Brak pola = deklaracje tej osoby zostają bez zmian (np. Personal OS). */
       declarations?: Record<string, boolean>;
@@ -462,12 +464,20 @@ export class RegistrationsService {
     });
     if (!reg) throw new NotFoundException('Registration not found');
 
-    // „Deklaracje udziału”: uczestnicy są niżej tworzeni od nowa, więc dotychczasowe wpisy przenosimy na nowe osoby
-    // (dopasowanie po pozycji i nazwisku). Admin może je zmienić polem `declarations` przy osobie — wtedy wpis
+    // Stabilne id uczestników (Karta Uczestnika, etap 0 — docs/24): nowa lista osób jest DOPASOWANA do dotychczasowej
+    // (jawne id → pozycja + nazwisko → nazwisko → pozycja przy tej samej liczbie osób). Dopasowane osoby są niżej
+    // aktualizowane w miejscu (id zostaje, a z nim wszystko, co jest do niego przypięte), nowe tworzone, usunięte kasowane.
+    // „Deklaracje udziału” idą za dopasowaną osobą. Admin może je zmienić polem `declarations` przy osobie — wtedy wpis
     // dostaje źródło „admin”. Klient, który pola nie przysyła, niczego nie zmienia.
-    const prevPeople = (reg.participants as unknown as Array<{ firstName: string; lastName: string; declarations?: unknown }>)
-      .map((p) => ({ firstName: p.firstName, lastName: p.lastName, declarations: p.declarations }));
-    const prevDecl = matchPreviousDeclarations(prevPeople, dto.participants.map((pp) => ({ firstName: pp.firstName, lastName: pp.lastName ?? '' })));
+    const prevPeople = (reg.participants as unknown as Array<{ id: string; firstName: string; lastName: string; declarations?: unknown }>)
+      .map((p) => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, declarations: p.declarations }));
+    const personMatch = matchParticipants(prevPeople, dto.participants.map((pp) => ({
+      id: typeof pp.id === 'string' ? pp.id : null, firstName: pp.firstName, lastName: pp.lastName ?? '',
+    })));
+    const prevDecl = personMatch.map((j) => (j === null ? null : prevPeople[j].declarations ?? null));
+    const keptIds = personMatch.filter((j): j is number => j !== null).map((j) => prevPeople[j].id);
+    // Kolejność w bazie po zapisie (dopasowani w dotychczasowej kolejności, potem nowi) — pokoje wskazują osoby indeksami.
+    const savedOrder = orderAfterSave(personMatch);
     const declSent = dto.participants.some((pp) => pp.declarations !== undefined && pp.declarations !== null);
     // Admin może zmieniać także deklaracje wyłączone (cała lista z konfiguracji), bez terminu.
     const declAll = declSent ? (await readDeclarationsConfig(this.prisma, reg.instanceId)).items : [];
@@ -540,11 +550,32 @@ export class RegistrationsService {
     // Poziom cen z dnia zapisu — edycja zgłoszenia nie przenosi go na droższy próg.
     const priceResult = await this.pricing.quote(priceInput, reg.instanceId, reg.createdAt, regCurrency);
 
+    const personData = (pp: (typeof dto.participants)[number], i: number) => ({
+      type: (pp.type === 'adult' ? 'ADULT' : 'CHILD') as 'ADULT' | 'CHILD',
+      firstName: pp.firstName,
+      lastName: pp.lastName ?? '',
+      // null (a nie undefined) — przy aktualizacji w miejscu undefined zostawiłby starą wartość
+      age: pp.age ?? null,
+      gender: (pp.gender === 'F' ? 'FEMALE' : pp.gender === 'M' ? 'MALE' : 'OTHER') as 'MALE' | 'FEMALE' | 'OTHER',
+      dietary: pp.dietary ?? null,
+      ...(declNext[i] ? { declarations: declNext[i] as object } : {}),
+    });
+    // Nowe osoby dostają rosnące `createdAt` (później niż dotychczasowe) — kolejność w bazie = `savedOrder`.
+    const createdBase = Date.now();
+    const freshIdx = personMatch.map((j, i) => (j === null ? i : -1)).filter((i) => i >= 0);
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const ops = (p: any) => [
-      // Fizyczne przydziały pokoi i uczestnicy są tworzeni od nowa.
+      // Fizyczne przydziały pokoi (RoomAssignment, praktycznie nieużywane) jak dotąd czyścimy przy edycji.
       p.roomAssignment.deleteMany({ where: { registrationId: id } }),
-      p.participant.deleteMany({ where: { registrationId: id } }),
+      // Usunięte osoby; dopasowane zostają (aktualizacja w miejscu niżej).
+      p.participant.deleteMany({ where: { registrationId: id, id: { notIn: keptIds } } }),
+      ...personMatch.flatMap((j, i) => (j === null ? [] : [
+        p.participant.update({ where: { id: prevPeople[j].id }, data: personData(dto.participants[i], i) }),
+      ])),
+      ...freshIdx.map((i, k) => p.participant.create({
+        data: { registrationId: id, createdAt: new Date(createdBase + k), ...personData(dto.participants[i], i) },
+      })),
       p.payment.updateMany({
         where: { registrationId: id, status: 'PENDING' },
         data: { amount: priceResult.total, currency: priceResult.currency },
@@ -556,24 +587,13 @@ export class RegistrationsService {
           // (adres, parafia, wspólnota zostają).
           ...(dto.contact ? { contact: mergeContact(reg.contact, dto.contact) } : {}),
           ...(dto.locale ? { locale: dto.locale } : {}),
-          roomsJson: rooms as unknown,
+          roomsJson: remapRoomIndexes(rooms, savedOrder) as unknown,
           ...(typeof dto.roomsReserved === 'boolean' ? { roomsReserved: dto.roomsReserved } : {}),
           optionsJson: adminOptions as unknown,
           discountCode: dto.discountCode ?? null,
           dietaryNotes: dto.dietaryNotes ?? null,
           totalPrice: priceResult.total,
           currency: priceResult.currency,
-          participants: {
-            create: dto.participants.map((pp, i) => ({
-              type: (pp.type === 'adult' ? 'ADULT' : 'CHILD') as 'ADULT' | 'CHILD',
-              firstName: pp.firstName,
-              lastName: pp.lastName ?? '',
-              age: pp.age,
-              gender: (pp.gender === 'F' ? 'FEMALE' : pp.gender === 'M' ? 'MALE' : 'OTHER') as 'MALE' | 'FEMALE' | 'OTHER',
-              dietary: pp.dietary,
-              ...(declNext[i] ? { declarations: declNext[i] as object } : {}),
-            })),
-          },
         },
       }),
     ];
@@ -595,7 +615,10 @@ export class RegistrationsService {
       await this.prisma.$transaction(ops(this.prisma));
     }
 
-    const updated = await this.prisma.registration.findUnique({ where: { id }, include: { participants: true } });
+    const updated = await this.prisma.registration.findUnique({
+      where: { id },
+      include: { participants: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
+    });
     if (!updated) throw new NotFoundException('Registration not found');
     this.courseAccess.syncRegistrationSafe(id); // mógł się zmienić e-mail
     return { registration: this.mapToDto(updated), summary: priceResult };
