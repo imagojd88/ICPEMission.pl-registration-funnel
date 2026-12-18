@@ -8,6 +8,7 @@ import {
   fetchTranslatorOthers, fetchTranslatorView, reopenTranslator, saveTranslatorItem, saveTranslatorNote, submitTranslatorRound,
   type TranslatorItem, type TranslatorRow, type TranslatorView,
 } from '../lib/translationsApi'
+import { translatorGroupName } from '../lib/translatorGroupNames'
 
 /**
  * Strona tłumacza: `/tlumaczenia/<klucz>` — bez logowania, tajny klucz w adresie (zły / wyłączony → „niedostępne”).
@@ -135,6 +136,8 @@ export default function TranslatorPage() {
   const [showStaff, setShowStaff] = useState(false)
   const [others, setOthers] = useState<{ langs: string[]; values: Record<string, Record<string, string>> } | null>(null)
   const [showOthers, setShowOthers] = useState(false)
+  // Polski (oryginał) jest domyślnie schowany — dla tłumaczy z Włoch, Korei czy Chin to egzotyczny język.
+  const [showPl, setShowPl] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
   const [banner, setBanner] = useState<string | null>(null)
@@ -458,7 +461,7 @@ export default function TranslatorPage() {
         {isOpen && (
           <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 10 }} data-testid="tr-editor">
             <div className="tr-muted" style={{ fontSize: 13 }}>
-              <b>Where:</b> {view.groups[it.group]?.en} <span className="tr-faint">/ {view.groups[it.group]?.pl}</span>
+              <b>Where:</b> {view.groups[it.group]?.en}{translatorGroupName(it.group, lang) ? <span className="tr-faint" lang={lang}> / {translatorGroupName(it.group, lang)}</span> : null}
               {it.occ ? <> — this text appears {it.occ} times; your change will apply to all of them.</> : null}
             </div>
             {it.attention !== undefined && (
@@ -466,9 +469,9 @@ export default function TranslatorPage() {
                 <b>Please look at this one carefully.</b>{it.attention ? ` ${it.attention}` : ''}
               </div>
             )}
-            <div className="tr-grid2">
+            <div className={showPl || it.en == null ? 'tr-grid2' : undefined}>
               <div><div className="tr-lab">English (pattern)</div><div className="tr-box" lang="en">{it.en ?? '—'}</div></div>
-              <div><div className="tr-lab">Polish (original)</div><div className="tr-box" lang="pl">{it.pl ?? '—'}</div></div>
+              {(showPl || it.en == null) && <div data-testid="tr-pl"><div className="tr-lab">Polish (original)</div><div className="tr-box" lang="pl">{it.pl ?? '—'}</div></div>}
             </div>
             {showOthers && others && others.values[it.id] && (
               <div className="tr-grid2">
@@ -601,7 +604,7 @@ export default function TranslatorPage() {
         )}
 
         <div className="tr-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <input className="tr-input" type="search" placeholder="Search in English, Polish or your language…" value={query} onChange={(e) => setQuery(e.target.value)} data-testid="tr-search" />
+          <input className="tr-input" type="search" placeholder="Search in English or your language…" value={query} onChange={(e) => setQuery(e.target.value)} data-testid="tr-search" />
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {filters.map(([id, label]) => (
               <button key={id} className={`tr-btn ${filter === id ? 'tr-btn--on' : ''}`} style={{ minHeight: 34, fontSize: 13 }} onClick={() => setFilter(id)} data-testid={`tr-filter-${id}`}>{label}</button>
@@ -609,6 +612,7 @@ export default function TranslatorPage() {
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 13 }} className="tr-muted">
             <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={showOthers} onChange={toggleOthers} data-testid="tr-others" /> Show the other languages too (IT / KO / ZH)</label>
+            <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={showPl} onChange={() => setShowPl((v) => !v)} data-testid="tr-show-pl" /> Show the Polish original</label>
             {items.some((i) => i.staff) && (
               <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={showStaff} onChange={() => setShowStaff((v) => !v)} data-testid="tr-staff" /> Show staff-only screens (out of scope)</label>
             )}
@@ -639,7 +643,7 @@ export default function TranslatorPage() {
                 <button className="tr-ghead" onClick={() => setOpenGroups((s) => { const n = new Set(s); if (n.has(g)) n.delete(g); else n.add(g); return n })}>
                   <span>
                     <span style={{ fontWeight: 700 }}>{view.groups[g]?.en}</span>
-                    <span className="tr-faint" style={{ display: 'block', fontSize: 12 }}>{view.groups[g]?.pl}</span>
+                    {translatorGroupName(g, lang) && <span className="tr-faint" lang={lang} style={{ display: 'block', fontSize: 12 }}>{translatorGroupName(g, lang)}</span>}
                   </span>
                   <span style={{ whiteSpace: 'nowrap', fontSize: 13 }} className={done === list.length ? '' : 'tr-muted'}>
                     {done === list.length ? <Chip bg="--ok-soft" fg="--ok">✓ {done}/{list.length}</Chip> : `${done}/${list.length}`} {isOpen ? '▾' : '▸'}

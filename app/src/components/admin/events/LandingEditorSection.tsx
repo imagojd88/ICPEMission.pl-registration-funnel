@@ -447,7 +447,7 @@ function LinkPreviewBlock({ config, enabled, lang, slug, locales, eventInfo, dir
       <div className="flex flex-col gap-2">
         <span className={label} style={{ color: 'var(--faint)' }}>Podgląd (przybliżony){dirty ? ' — z niezapisanymi zmianami' : ''}</span>
         {skip ? (
-          <p className="text-sm" style={{ color: 'var(--warn)' }}>Ten event nie dostanie własnego podglądu ({skip}) — link pokaże ogólny podgląd „ICPE Mission — Rejestracja”.</p>
+          <p className="text-sm" style={{ color: 'var(--warn)' }}>Ten event nie dostanie własnego podglądu ({skip}) — link pokaże ogólny podgląd „ICPE Mission — Event registration”.</p>
         ) : (
           <div className="rounded-[12px] overflow-hidden" style={{ border: '1px solid var(--border)', background: 'var(--surface)', maxWidth: 420 }}>
             {preview.image && <img src={preview.image} alt="" style={{ width: '100%', aspectRatio: '1200 / 630', objectFit: 'cover', display: 'block', background: 'var(--surface-3)' }} />}

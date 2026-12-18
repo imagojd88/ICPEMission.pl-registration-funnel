@@ -302,16 +302,16 @@ export function buildLinkPreview(ev: LinkPreviewEvent, opts: { siteUrl?: string;
 export function genericLinkPreview(siteUrl: string = LINK_PREVIEW_SITE_URL): LinkPreview {
   return {
     slug: null,
-    lang: 'pl',
-    altLangs: ['en', 'it', 'ko', 'zh'],
-    title: 'ICPE Mission — Rejestracja',
-    description: 'Rejestracja na wydarzenia ICPE Mission: rekolekcje, konferencje i spotkania. Event registration — ICPE Mission Poland.',
+    lang: 'en',
+    altLangs: ['pl', 'it', 'ko', 'zh'],
+    title: 'ICPE Mission — Event registration',
+    description: 'Registration for ICPE Mission events: retreats, conferences and gatherings.',
     url: '',
     image: absolutePreviewUrl(LINK_PREVIEW_DEFAULT_IMAGE, siteUrl),
     imageWidth: LINK_PREVIEW_IMAGE_SPEC.w,
     imageHeight: LINK_PREVIEW_IMAGE_SPEC.h,
     imageType: 'image/jpeg',
-    imageAlt: 'ICPE Mission — rejestracja na wydarzenia',
+    imageAlt: 'ICPE Mission — event registration',
   };
 }
 

@@ -205,7 +205,7 @@ test('podmiana w index.html: stare znaczniki znikają, skrypty i style bez zmian
   assert.equal((out.match(/property="og:title"/g) ?? []).length, 1);
   assert.equal((out.match(/name="description"/g) ?? []).length, 1);
   assert.equal(out.includes('og-default.jpg'), false);
-  assert.equal(out.includes('ICPE Mission — Rejestracja'), false);
+  assert.equal(out.includes('ICPE Mission — Event registration'), false);
   for (const keep of ['<meta charset="UTF-8" />', '<link rel="icon" href="/favicon.svg" type="image/svg+xml" />', '<link rel="preconnect" href="https://fonts.googleapis.com" />', '<script type="module" crossorigin src="/assets/index-AbC123.js"></script>', '<link rel="stylesheet" crossorigin href="/assets/index-XyZ.css">', '<div id="root"></div>']) {
     assert.ok(out.includes(keep), keep);
   }

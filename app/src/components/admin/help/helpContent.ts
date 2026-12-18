@@ -798,7 +798,7 @@ export const HELP_SECTIONS: HelpSection[] = [
             ['Telegram', 'Wyślij adres do bota @WebpageBot — odświeża podgląd.'],
           ] },
           { type: 'list', items: [
-            'Własnego podglądu NIE mają: eventy ukryte (w tym testowe), szkice, zamknięte i zarchiwizowane, spotkania RSVP oraz eventy „na zaproszenie”. Ich link pokazuje ogólną kartę „ICPE Mission — Rejestracja”.',
+            'Własnego podglądu NIE mają: eventy ukryte (w tym testowe), szkice, zamknięte i zarchiwizowane, spotkania RSVP oraz eventy „na zaproszenie”. Ich link pokazuje ogólną kartę „ICPE Mission — Event registration”.',
             'Adresy stron osobistych (`/z/…`, `/i/…`, `/g/…`), panelu, recepcji i „Ekranu na żywo” też pokazują kartę ogólną.',
             'Link z oznaczeniem źródła (`?utm_source=…`) i z kotwicą `#rejestracja` ma ten sam podgląd co adres wydarzenia.',
             'Gość, który otworzy link, widzi stronę w swoim języku — język podglądu dotyczy tylko karty w komunikatorze.',
