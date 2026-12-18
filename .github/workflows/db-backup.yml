@@ -1,0 +1,72 @@
+# Cotygodniowa kopia bazy ICPE → Cloudflare R2 (zaszyfrowana).
+# Opis, sekrety i odtwarzanie: docs/26-kopie-zapasowe-bazy.md
+# Ręczne uruchomienie: GitHub ▸ Actions ▸ „Kopia bazy” ▸ Run workflow.
+name: Kopia bazy
+
+on:
+  schedule:
+    - cron: "23 2 * * 0"   # niedziela 02:23 UTC (03:23 zimą / 04:23 latem w Polsce)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    # nie uruchamiaj w forkach (nie mają sekretów)
+    if: github.repository == 'imagojd88/ICPEMission.pl-registration-funnel'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: deploy/backup
+          persist-credentials: false
+
+      - name: Sprawdź sekrety
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+          R2_ACCOUNT_ID: ${{ secrets.BACKUP_R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.BACKUP_R2_BUCKET }}
+        run: |
+          missing=""
+          for v in DATABASE_URL BACKUP_AGE_RECIPIENT R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Brakuje sekretów:$missing — patrz docs/26-kopie-zapasowe-bazy.md"
+            exit 1
+          fi
+
+      - name: Zainstaluj age i klienta PostgreSQL w wersji serwera
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq age postgresql-common >/dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq postgresql-client >/dev/null
+          URL="$DATABASE_URL"; case "$URL" in *sslmode=*) ;; *\?*) URL="$URL&sslmode=require";; *) URL="$URL?sslmode=require";; esac
+          NUM=$(psql "$URL" -XAtc 'show server_version_num')
+          MAJOR=$(( NUM / 10000 ))
+          sudo apt-get install -y -qq "postgresql-client-$MAJOR" >/dev/null
+          echo "PG_BIN=/usr/lib/postgresql/$MAJOR/bin" >> "$GITHUB_ENV"
+          echo "Serwer PostgreSQL $MAJOR"
+
+      - name: Zrzut, próbne odtworzenie, szyfrowanie, wysyłka do R2
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+          R2_ACCOUNT_ID: ${{ secrets.BACKUP_R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.BACKUP_R2_BUCKET }}
+          R2_ENDPOINT: ${{ secrets.BACKUP_R2_ENDPOINT }}
+        run: bash deploy/backup/backup.sh

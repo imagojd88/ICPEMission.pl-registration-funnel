@@ -26,3 +26,11 @@ Claude outputs/
 .api-src.tgz
 .newsletter.tgz
 .app-src.tgz
+
+# kopie bazy — nigdy do repo (docs/26-kopie-zapasowe-bazy.md)
+*.dump
+*.dump.age
+*backup-key*.txt
+
+# katalog fraz systemowych — generowany w buildzie API (deploy/build-translation-catalog.cjs)
+api/translation-catalog.json
