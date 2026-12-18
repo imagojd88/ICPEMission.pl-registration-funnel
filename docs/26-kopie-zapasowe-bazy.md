@@ -32,7 +32,7 @@ Plik w R2: `icpe-db/<rok>/icpe-RRRR-MM-DD_GGMMZ.dump.age` (czas UTC).
 ### 2.1. Klucz szyfrujący (na Macu)
 
 ```bash
-brew install age libpq
+brew install age libpq   # age musi być 1.3+ (klucz postkwantowy age1pq1…)
 age-keygen -o ~/icpe-backup-key.txt
 ```
 

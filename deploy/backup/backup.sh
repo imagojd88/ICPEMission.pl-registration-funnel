@@ -50,6 +50,33 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# ── 0. age ≥ 1.3 dla kluczy postkwantowych (age1pq1…) ────────
+# Ubuntu ma age 1.1, które nie zna kluczy age1pq1 (domyślnych w nowym age-keygen na Macu).
+# Na runnerze GitHuba pobieramy oficjalne wydanie z przypiętą sumą SHA-256.
+AGE_VERSION="v1.3.1"
+AGE_SHA256_LINUX_AMD64="bdc69c09cbdd6cf8b1f333d372a1f58247b3a33146406333e30c0f26e8f51377"
+AGE_BIN="age"
+age_supports_pq() { grep -Eq '^v?(1\.([3-9]|[1-9][0-9])|[2-9])' <<<"$("$1" --version 2>/dev/null)"; }
+case "$BACKUP_AGE_RECIPIENT" in
+  age1pq1*)
+    if ! age_supports_pq age; then
+      if [ "${GITHUB_ACTIONS:-}" = "true" ] && [ "$(uname -sm)" = "Linux x86_64" ]; then
+        AGE_DIR="$WORK/age-dl"; mkdir -p "$AGE_DIR"
+        curl -fsSL --retry 3 -o "$AGE_DIR/age.tgz" \
+          "https://github.com/FiloSottile/age/releases/download/$AGE_VERSION/age-$AGE_VERSION-linux-amd64.tar.gz" \
+          || fail "nie udało się pobrać age $AGE_VERSION"
+        echo "$AGE_SHA256_LINUX_AMD64  $AGE_DIR/age.tgz" | sha256sum -c --quiet - || fail "zła suma kontrolna pobranego age — przerwano"
+        tar -xzf "$AGE_DIR/age.tgz" -C "$AGE_DIR"
+        AGE_BIN="$AGE_DIR/age/age"
+      else
+        fail "klucz age1pq1… wymaga age w wersji 1.3 lub nowszej (Mac: brew upgrade age)"
+      fi
+    fi
+    age_supports_pq "$AGE_BIN" || fail "age $("$AGE_BIN" --version) nie obsługuje kluczy age1pq1…"
+    ;;
+esac
+log "age $("$AGE_BIN" --version)"
+
 # ── 1. Wersje ────────────────────────────────────────────────
 SERVER_NUM="$(psql "$DATABASE_URL" -XAtc 'show server_version_num')" || fail "nie mogę połączyć się z bazą (adres, hasło albo Access Control w Renderze)"
 SERVER_MAJOR=$(( SERVER_NUM / 10000 ))
@@ -118,7 +145,7 @@ fi
 
 # ── 4. Szyfrowanie ───────────────────────────────────────────
 ENC="$DUMP.age"
-age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" --output "$ENC" "$DUMP"
+"$AGE_BIN" --encrypt --recipient "$BACKUP_AGE_RECIPIENT" --output "$ENC" "$DUMP"
 rm -f "$DUMP"
 ENC_BYTES=$(stat -c %s "$ENC" 2>/dev/null || stat -f %z "$ENC")
 KEY="$PREFIX/${STAMP:0:4}/$NAME.age"
