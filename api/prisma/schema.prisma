@@ -253,6 +253,19 @@ model EventLiveScreen {
 // Osobna tabela (nie pole EventInstance ani RegistrationPage): wiersz instancji i strona serii wracają w całości
 // w publicznym GET /r/:slug, trafiają do historii konfiguracji i do klonu, a zapis strony serii nie ma ochrony wersji.
 // `rev` rośnie przy każdym zapisie — zapis ze starej karty panelu (inne `rev`) dostaje 409.
+// „Deklaracje udziału” — konfiguracja per event (lista 0..n pól wyboru przy uczestniku, etykiety w 5 językach,
+// termin samodzielnych zmian). Osobna tabela (jak EventLanding): poza `pricingConfig`, poza wierszem instancji
+// zwracanym publicznie i poza ochroną zapisu cennika; własna ochrona wersji (`rev`).
+// Kształt `config`: DeclarationsConfig z shared/src/declarations.ts.
+model EventDeclarations {
+  instanceId String   @id
+  config     Json
+  rev        Int      @default(0)
+  updatedBy  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
 model EventLanding {
   instanceId String   @id
   enabled    Boolean  @default(false)
@@ -374,6 +387,10 @@ model Participant {
   age            Int?
   gender         Gender
   dietary        String?
+  // „Deklaracje udziału” w wydarzeniach towarzyszących (np. ewangelizacja po rekolekcjach):
+  // { [id deklaracji]: { on: boolean, at: ISO, by: 'guest' | 'admin' } }; null = brak deklaracji.
+  // Nie wpływa na cenę ani miejsca. Dane wrażliwe (przekonania religijne) — nigdy do analityki ani publicznie.
+  declarations   Json?
   assignment     RoomAssignment?
   createdAt      DateTime        @default(now())
 }

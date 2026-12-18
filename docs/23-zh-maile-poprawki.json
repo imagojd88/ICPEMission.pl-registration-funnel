@@ -1,0 +1,478 @@
+{
+  "_opis": "Poprawki tekstów zh w mailach i w komunikatach API / shared pokazywanych gościowi. Klucz = plik:linia (stan repozytorium z 18.12.2026) — identyfikator. „bylo” to dokładny fragment do znalezienia w pliku, „ma_byc” — fragment na jego miejsce. Klucze „_…” to opis i szablony do dodania. Pliki shared/src/* mają lustro w api/src/_shared/* — poprawiać oba.",
+  "_bez_zmian_sprawdzone": [
+    "signature (愿天主祝福您！/ ICPE Mission 波兰)",
+    "greetingLine (${n}，您好！)",
+    "addonMailLines",
+    "accommodationLines",
+    "paymentLines: LEADER_DEPOSIT, BANK_TRANSFER, ONLINE",
+    "scheduleLines (teksty „报名时”, „…前”)",
+    "buttonMail („如果按钮无法使用，请复制此链接：”)",
+    "CONFIRMATION: temat, podziękowanie, numer zgłoszenia, linki do strony zgłoszenia, zmiana noclegu",
+    "ACCOMMODATION_CHANGED (cały)",
+    "REGISTRATION_REMINDER (cały)",
+    "PAYMENT_*: tematy, kwoty, „已付：…，总额 …”, „如果您已付款…”",
+    "shared/src/paymentPlan.ts PLAN_LABELS (定金 / 第一期 … / 尾款)",
+    "shared/src/diets.ts (etykiety diet)",
+    "shared/src/addons.ts ADDON_TEMPLATES (加床, 婴儿旅行床) i komunikaty SOLD_OUT / NOT_ELIGIBLE",
+    "shared/src/pricing.ts roomShortageMessage (已订满)",
+    "api/src/payments/online-payments.service.ts:436 — opis na stronie Stripe („<tytuł> — 报名 <numer>”)"
+  ],
+  "api/src/notifications/notifications.service.ts:160 — paymentLines › CASH": {
+    "en": "Please bring ${amount} in cash (the exact amount if possible).",
+    "bylo": "请携带现金 ${amount}（尽量准备零钱）。",
+    "ma_byc": "请携带现金 ${amount}（最好是正好的金额）。",
+    "powod": "błąd znaczenia: „exact amount” = odliczona kwota; „零钱” = drobne"
+  },
+  "api/src/notifications/notifications.service.ts:592 — CONFIRMATION › darowizna": {
+    "en": "It will help someone who cannot afford the cost of the stay to take part in the event.",
+    "bylo": "这笔捐款将帮助无力承担住宿费用的人参加本次活动。",
+    "ma_byc": "这笔捐款将帮助无力承担食宿费用的人参加本次活动。",
+    "powod": "„cost of the stay” to nocleg i wyżywienie (食宿), nie sam nocleg (住宿)"
+  },
+  "api/src/notifications/notifications.service.ts:647 — CONFIRMATION › zaproś gościa (akapit)": {
+    "en": "Would you like to bring someone along? You can invite a guest — we will send them an invitation with a registration link:",
+    "bylo": "想带朋友一起来吗？您可以邀请一位嘉宾——我们会给对方发送一封附有报名链接的邀请：",
+    "ma_byc": "想带朋友一起来吗？您可以邀请一位亲友——我们会给对方发送一封附有报名链接的邀请：",
+    "powod": "嘉宾 = gość honorowy / prelegent; osoba towarzysząca = 亲友 (jak w locale)"
+  },
+  "api/src/notifications/notifications.service.ts:649 — CONFIRMATION › zaproś gościa (przycisk)": {
+    "en": "Invite a guest",
+    "bylo": "zh: '邀请嘉宾'",
+    "ma_byc": "zh: '邀请亲友'",
+    "powod": "jw."
+  },
+  "api/src/notifications/notifications.service.ts:976 — WAITLIST_OPEN › treść": {
+    "en": "Registration for \"${title}\" has just opened. You are on the waiting list, so we are letting you know first.",
+    "bylo": "「${title}」的报名刚刚开放。您在候补名单上，所以我们第一时间通知您。",
+    "ma_byc": "“${title}”的报名刚刚开放。您在候补名单上，所以我们第一时间通知您。",
+    "powod": "cudzysłowy “ ” jak w pozostałych mailach i w interfejsie (「」 to zapis tajwański / japoński)"
+  },
+  "api/src/notifications/notifications.service.ts:1019 — PAYMENT_OVERDUE › wstęp": {
+    "en": "The payment for \"${title}\" was due on ${due} and we have not yet recorded the full amount.",
+    "bylo": "「${title}」的付款期限（${due}）已过，我们尚未收到全部应付款项。",
+    "ma_byc": "“${title}”的付款期限（${due}）已过，我们尚未收到全部应付款项。",
+    "powod": "cudzysłowy jw."
+  },
+  "api/src/notifications/notifications.service.ts:1025 — PAYMENT_DUE_SOON › wstęp": {
+    "en": "A reminder that the next payment for \"${title}\" is due on ${due}.",
+    "bylo": "提醒您：「${title}」的下一笔付款将于 ${due} 到期。",
+    "ma_byc": "提醒您：“${title}”的下一笔付款将于 ${due} 到期。",
+    "powod": "cudzysłowy jw."
+  },
+  "api/src/notifications/notifications.service.ts:1043 — PAYMENT_DUE_SOON / OVERDUE › dane przelewu": {
+    "en": "Please put your registration number in the transfer title: ${regNo}.",
+    "bylo": "请在转账备注中填写报名编号：${regNo}。",
+    "ma_byc": "请在转账附言中填写报名编号：${regNo}。",
+    "powod": "spójność z formularzem: tytuł przelewu = 转账附言 (summary.ref_title, manage.transfer_note)"
+  },
+  "api/src/notifications/notifications.service.ts:1060 — PAYMENT_DUE_SOON / OVERDUE › operator": {
+    "en": "Event operator, with the consent of the Executive Council: ${String(d.operator)}",
+    "bylo": "经 Executive Council 同意承办本次活动的机构：${String(d.operator)}",
+    "ma_byc": "活动承办方（经 Executive Council 同意）：${String(d.operator)}",
+    "powod": "zdanie trudne do zrozumienia; to samo brzmienie co summary.operator_note"
+  },
+  "api/src/notifications/notifications.service.ts:1120 — PAYMENT_RECEIVED › treść": {
+    "en": "We have received your payment of ${f(d.amount)} for \"${title}\". Thank you!",
+    "bylo": "我们已收到您为「${title}」支付的 ${f(d.amount)}。谢谢！",
+    "ma_byc": "我们已收到您为“${title}”支付的 ${f(d.amount)}。谢谢！",
+    "powod": "cudzysłowy jw."
+  },
+  "api/src/notifications/notifications.service.ts:1186 — PAYMENT_REFUNDED › treść": {
+    "en": "We have refunded ${f(d.amount)} of your payment for \"${title}\".",
+    "bylo": "我们已退还您为「${title}」支付的款项中的 ${f(d.amount)}。",
+    "ma_byc": "我们已退还您为“${title}”支付的款项中的 ${f(d.amount)}。",
+    "powod": "cudzysłowy jw."
+  },
+  "shared/src/pricing.ts:692 — roomShortageMessage › zostało n": {
+    "en": "Only ${n} rooms of type \"${name}\" are left (you selected ${m}).",
+    "bylo": "“${name}”房型仅剩 ${n} 间（您选择了 ${m} 间）。",
+    "ma_byc": "“${name}”房型仅剩${n}间（您选择了${m}间）。",
+    "powod": "typografia: liczba + klasyfikator bez spacji (zasada 2)"
+  },
+  "shared/src/addons.ts:308 — addonProblemMessage › LEFT": {
+    "en": "The extra “${name}”: only ${p.allowed} left (you selected ${p.requested}).",
+    "bylo": "附加项目“${name}”仅剩 ${p.allowed} 个（您选择了 ${p.requested} 个）。",
+    "ma_byc": "附加项目“${name}”仅剩${p.allowed}个（您选择了${p.requested}个）。",
+    "powod": "jw."
+  },
+  "shared/src/addons.ts:309 — addonProblemMessage › MAX_PER_REGISTRATION": {
+    "en": "The extra “${name}”: at most ${p.allowed} per registration.",
+    "bylo": "附加项目“${name}”：每份报名最多 ${p.allowed} 个。",
+    "ma_byc": "附加项目“${name}”：每份报名最多${p.allowed}个。",
+    "powod": "jw."
+  },
+  "_uwagi_do_kodu": [
+    "scheduleLines (notifications.service.ts ok. linii 170): nazwa raty jest doklejana jako `${planLabel(...)}: ` z dwukropkiem ASCII i spacją także po chińsku („定金: PLN 480 — 报名时”). Dla zh powinno być „定金：PLN 480 — 报名时” (dwukropek pełnej szerokości, bez spacji).",
+    "Tematy maili mają postać „报名确认 — ${title}” (półpauza ze spacjami jak w PL / EN). Dopuszczalne przy łacińskim tytule; czysto chińska alternatywa to „报名确认：${title}”. Zostawione bez zmian — decyzja człowieka.",
+    "mailLangOf: brak locale → „pl”. Zgłoszenie zh ma locale „zh” (DTO przyjmuje zh), więc gość ZH dostaje wersję chińską we wszystkich szablonach używających L(lang, …)."
+  ],
+  "_szablony_bez_zh": {
+    "_opis": "Szablony i komunikaty, które dziś NIE mają wersji chińskiej. Uwaga: szablony zaproszeń nie mają też wersji angielskiej — locale jest w nich wpisane na sztywno jako „pl” (invitations.service.ts:524, 548, 844, 963; guest-invites.service.ts:134), więc gość każdego języka dostaje polski. Poniżej gotowe teksty EN i ZH do wstawienia po dodaniu języka do tych szablonów.",
+    "GUEST_INVITATION (inviteEmail, guest = true) — zaproszenie od uczestnika („Zaproś gościa”); w United In Mission funkcja jest WŁĄCZONA (do 5 osób)": {
+      "temat": {
+        "pl": "${inviter} zaprasza Cię — ${title}",
+        "en": "${inviter} invites you — ${title}",
+        "zh": "${inviter} 邀请您参加 — ${title}"
+      },
+      "powitanie": {
+        "pl": "${name}, / Dzień dobry,",
+        "en": "${name}, / Hello,",
+        "zh": "${name}，您好！/ 您好！"
+      },
+      "zdanie_zaproszenia": {
+        "pl": "${inviter} zaprasza Cię na: ${title}.",
+        "en": "${inviter} invites you to: ${title}.",
+        "zh": "${inviter} 邀请您参加：${title}。"
+      },
+      "termin": {
+        "pl": "Termin: ${when}.",
+        "en": "Date: ${when}.",
+        "zh": "时间：${when}。"
+      },
+      "miejsce": {
+        "pl": "Miejsce: ${where}.",
+        "en": "Venue: ${where}.",
+        "zh": "地点：${where}。"
+      },
+      "instrukcja_REGISTER": {
+        "pl": "Zarejestrujesz się swoim osobistym linkiem — Twoje dane są już wpisane w formularz:",
+        "en": "You can register with your personal link — your details are already filled in:",
+        "zh": "请通过您的个人链接报名——您的信息已预先填入报名表："
+      },
+      "instrukcja_CONFIRM": {
+        "pl": "Udział potwierdzisz swoim osobistym linkiem:",
+        "en": "Please confirm your attendance with your personal link:",
+        "zh": "请通过您的个人链接确认出席："
+      },
+      "przycisk_REGISTER": {
+        "pl": "Zarejestruj się",
+        "en": "Register",
+        "zh": "立即报名"
+      },
+      "przycisk_CONFIRM": {
+        "pl": "Potwierdzam udział",
+        "en": "Confirm attendance",
+        "zh": "确认出席"
+      },
+      "zakonczenie_1": {
+        "pl": "Prosimy nie przekazywać linku dalej — jest przypisany do Ciebie.",
+        "en": "Please do not forward this link — it is assigned to you.",
+        "zh": "此链接仅供您本人使用，请勿转发。"
+      },
+      "zakonczenie_2": {
+        "pl": "Jeśli nie znasz osoby zapraszającej, zignoruj tę wiadomość.",
+        "en": "If you do not know the person who invited you, please ignore this message.",
+        "zh": "如果您不认识邀请人，请忽略此邮件。"
+      },
+      "podpis": {
+        "pl": "Szczęść Boże, / ICPE Mission Polska",
+        "en": "God bless, / ICPE Mission Poland",
+        "zh": "愿天主祝福您！/ ICPE Mission 波兰"
+      }
+    },
+    "INVITATION (inviteEmail, guest = false) — zaproszenie od organizatora": {
+      "temat": {
+        "pl": "Zaproszenie — ${title}",
+        "en": "Invitation — ${title}",
+        "zh": "邀请函 — ${title}"
+      },
+      "zdanie_zaproszenia": {
+        "pl": "zapraszamy Cię na: ${title}.",
+        "en": "we would like to invite you to: ${title}.",
+        "zh": "我们诚挚邀请您参加：${title}。"
+      },
+      "zdanie_zaproszenia_formalne": {
+        "pl": "mamy zaszczyt zaprosić na: ${title}.",
+        "en": "we have the honour of inviting you to: ${title}.",
+        "zh": "我们荣幸地邀请您莅临：${title}。"
+      },
+      "powitanie_formalne": {
+        "pl": "Szanowni Państwo,",
+        "en": "Dear Sir or Madam,",
+        "zh": "尊敬的女士 / 先生："
+      },
+      "instrukcja_CONFIRM": {
+        "pl": "To wydarzenie tylko dla zaproszonych gości. Udział potwierdzisz swoim osobistym linkiem:",
+        "en": "This event is for invited guests only. Please confirm your attendance with your personal link:",
+        "zh": "本活动仅限受邀嘉宾参加。请通过您的个人链接确认出席："
+      },
+      "instrukcja_CONFIRM_formalna": {
+        "pl": "Wydarzenie ma charakter zamknięty. Udział prosimy potwierdzić za pomocą osobistego linku:",
+        "en": "This is a closed event. Please confirm your attendance using your personal link:",
+        "zh": "本活动不对外开放。敬请通过个人链接确认出席："
+      },
+      "instrukcja_REGISTER_formalna": {
+        "pl": "Rejestracja odbywa się przez osobisty link — dane są już wpisane w formularz:",
+        "en": "Registration is by personal link — the details are already filled in:",
+        "zh": "请通过个人链接报名——信息已预先填入报名表："
+      },
+      "zakonczenie_formalne": {
+        "pl": "Link jest imienny — prosimy go nie przekazywać.",
+        "en": "The link is personal — please do not forward it.",
+        "zh": "此链接为专属链接，敬请勿转发。"
+      },
+      "uwaga": "W wariancie formalnym po chińsku wystarcza 您 i zwroty 敬请 / 莅临 — nie ma odpowiednika rozróżnienia Ty / Państwo. Pozostałe pola jak w GUEST_INVITATION."
+    },
+    "GUEST_INVITE_LINK — link „Zaproś gościa” rozsyłany przez admina": {
+      "temat": {
+        "pl": "Zaproś gościa — ${title}",
+        "en": "Invite a guest — ${title}",
+        "zh": "邀请亲友 — ${title}"
+      },
+      "tresc_1": {
+        "pl": "dziękujemy za zapis na: ${title}.",
+        "en": "thank you for registering for: ${title}.",
+        "zh": "感谢您报名参加：${title}。"
+      },
+      "termin": {
+        "pl": "Termin: ${when}.",
+        "en": "Date: ${when}.",
+        "zh": "时间：${when}。"
+      },
+      "tresc_2_jedna": {
+        "pl": "Możesz zaprosić jedną osobę — każda dostanie od nas osobisty link do rejestracji:",
+        "en": "You can invite one person — they will receive a personal registration link from us:",
+        "zh": "您可以邀请一位亲友——对方将收到我们发送的个人报名链接："
+      },
+      "tresc_2_wiele": {
+        "pl": "Możesz zaprosić do ${max} osób — każda dostanie od nas osobisty link do rejestracji:",
+        "en": "You can invite up to ${max} people — each will receive a personal registration link from us:",
+        "zh": "您最多可以邀请${max}位亲友——每位都将收到我们发送的个人报名链接："
+      },
+      "przycisk": {
+        "pl": "Zaproś gościa",
+        "en": "Invite a guest",
+        "zh": "邀请亲友"
+      }
+    },
+    "INVITE_CONFIRMED — potwierdzenie udziału (event na zaproszenie) + link do zapraszania": {
+      "temat": {
+        "pl": "Potwierdzenie udziału — ${title}",
+        "en": "Attendance confirmed — ${title}",
+        "zh": "出席确认 — ${title}"
+      },
+      "tresc_1": {
+        "pl": "dziękujemy za potwierdzenie udziału w: ${title}.",
+        "en": "thank you for confirming your attendance at: ${title}.",
+        "zh": "感谢您确认出席：${title}。"
+      },
+      "tresc_2_jedna": {
+        "pl": "Możesz zaprosić jedną osobę — każda dostanie od nas imienne zaproszenie:",
+        "en": "You can invite one person — they will receive a personal invitation from us:",
+        "zh": "您可以邀请一位亲友——对方将收到我们发送的个人邀请："
+      },
+      "tresc_2_wiele": {
+        "pl": "Możesz zaprosić do ${max} osób — każda dostanie od nas imienne zaproszenie:",
+        "en": "You can invite up to ${max} people — each will receive a personal invitation from us:",
+        "zh": "您最多可以邀请${max}位亲友——每位都将收到我们发送的个人邀请："
+      },
+      "zmiana_odpowiedzi": {
+        "pl": "Swoją odpowiedź (osoby, dieta) zmienisz tutaj: ${link}",
+        "en": "You can change your answer (people, diet) here: ${link}",
+        "zh": "如需修改回复（出席人员、饮食），请点击：${link}"
+      }
+    },
+    "INVITE_PRECONFIRMED (preconfirmedEmail) — „udział potwierdzony” dla osób dodanych przez organizatora; po chińsku jedna forma zamiast trzech (Ty / Wy / Państwo)": {
+      "temat": {
+        "pl": "Twój udział jest potwierdzony — ${title}",
+        "en": "Your attendance is confirmed — ${title}",
+        "zh": "您的出席已确认 — ${title}"
+      },
+      "temat_przypomnienie": {
+        "pl": "Przypomnienie: wymagania żywieniowe — ${title}",
+        "en": "Reminder: dietary requirements — ${title}",
+        "zh": "提醒：饮食要求 — ${title}"
+      },
+      "pierwsze_zdanie": {
+        "pl": "z radością potwierdzamy Twój udział w: ${title}.",
+        "en": "we are delighted to confirm your attendance at: ${title}.",
+        "zh": "我们很高兴地确认您出席：${title}。"
+      },
+      "pierwsze_zdanie_przypomnienie": {
+        "pl": "przypominamy, że Twój udział w: ${title} jest potwierdzony.",
+        "en": "a reminder that your attendance at: ${title} is confirmed.",
+        "zh": "提醒您：您出席“${title}”一事已确认。"
+      },
+      "lista_osob": {
+        "pl": "Na liście gości zapisaliśmy: ${peopleLine}.",
+        "en": "We have put on the guest list: ${peopleLine}.",
+        "zh": "我们已将以下人员登记在嘉宾名单上：${peopleLine}。"
+      },
+      "wiek_w_liscie": {
+        "pl": "(5 lat)",
+        "en": "(age 5)",
+        "zh": "（5岁）"
+      },
+      "prosba": {
+        "pl": "Nie musisz niczego potwierdzać. Jeśli masz wymagania żywieniowe lub alergie, daj nam znać — zajmie to chwilę:",
+        "en": "You do not need to confirm anything. If you have dietary requirements or allergies, please let us know — it only takes a moment:",
+        "zh": "您无需再作任何确认。如有饮食要求或过敏情况，请告诉我们——只需片刻："
+      },
+      "prosba_przypomnienie": {
+        "pl": "Przygotowujemy posiłki i nie mamy jeszcze od Ciebie informacji o wymaganiach żywieniowych. Daj nam znać — także wtedy, gdy nie masz żadnych (to jedno kliknięcie):",
+        "en": "We are preparing the meals and do not yet have your dietary requirements. Please let us know — even if you have none (it takes one click):",
+        "zh": "我们正在准备餐食，尚未收到您的饮食要求。请告诉我们——即使没有特殊要求也请告知（只需点击一次）："
+      },
+      "przycisk": {
+        "pl": "Podaj wymagania żywieniowe",
+        "en": "Add dietary requirements",
+        "zh": "填写饮食要求"
+      },
+      "zakonczenie_link": {
+        "pl": "Pod tym samym linkiem sprawdzisz swoje zgłoszenie i dasz znać, jeśli coś się zmieni. Link jest przypisany do Ciebie — prosimy go nie przekazywać.",
+        "en": "With the same link you can check your details and let us know if anything changes. The link is assigned to you — please do not forward it.",
+        "zh": "通过同一链接，您可以查看自己的信息，如有变化也可告知我们。此链接仅供您本人使用，请勿转发。"
+      },
+      "zakonczenie_zaproszenia": {
+        "pl": "Możesz też zaprosić do ${max} osób — każda dostanie od nas imienne zaproszenie: ${guestLink}",
+        "en": "You can also invite up to ${max} people — each will receive a personal invitation from us: ${guestLink}",
+        "zh": "您还可以邀请最多${max}位亲友——每位都将收到我们发送的个人邀请：${guestLink}"
+      },
+      "zakonczenie_dane": {
+        "pl": "Twoje dane wpisał organizator na potrzeby przygotowania wydarzenia (lista gości, posiłki). W sprawie swoich danych możesz się z nami skontaktować.",
+        "en": "Your details were entered by the organiser in order to prepare the event (guest list, meals). You can contact us about your data at any time.",
+        "zh": "您的信息由主办方为筹备活动（嘉宾名单、餐食）而录入。如对您的个人数据有任何疑问，请与我们联系。"
+      },
+      "szczegoly": {
+        "pl": "Szczegóły: ${privacyUrl}",
+        "en": "Details: ${privacyUrl}",
+        "zh": "详情：${privacyUrl}"
+      }
+    },
+    "PAYMENT_REMINDER — stary szablon przypomnienia (sendPaymentReminder); w kodzie nie znaleziono wywołania poza samą metodą": {
+      "temat": {
+        "pl": "Przypomnienie o płatności — ${transferTitle}",
+        "en": "Payment reminder — ${transferTitle}",
+        "zh": "付款提醒 — ${transferTitle}"
+      },
+      "tresc": {
+        "pl": "Przypominamy o płatności na kwotę ${amount} (tytuł: ${transferTitle}).",
+        "en": "A reminder about the payment of ${amount} (reference: ${transferTitle}).",
+        "zh": "提醒您支付 ${amount}（转账附言：${transferTitle}）。"
+      }
+    },
+    "Komunikaty błędów API pokazywane gościowi — dziś wyłącznie po polsku (wstawiane do „无法保存您的报名：{{error}}。请重试。” oraz po „无法发起付款。”)": {
+      "registrations.service.ts:191": {
+        "pl": "Zapisy na to wydarzenie są już zamknięte.",
+        "en": "Registration for this event is closed.",
+        "zh": "本活动的报名已截止。"
+      },
+      "registrations.service.ts:195": {
+        "pl": "Zapisy na to wydarzenie jeszcze się nie rozpoczęły.",
+        "en": "Registration for this event has not opened yet.",
+        "zh": "本活动的报名尚未开始。"
+      },
+      "registrations.service.ts:203": {
+        "pl": "To jest wydarzenie tylko dla zaproszonych gości — rejestracja odbywa się przez osobisty link z zaproszenia.",
+        "en": "This event is for invited guests only — please register with the personal link from your invitation.",
+        "zh": "本活动仅限受邀嘉宾参加——请通过邀请函中的个人链接报名。"
+      },
+      "registrations.service.ts:127": {
+        "pl": "Pokój „${name}\" mieści maks. ${cap} os.",
+        "en": "Room “${name}” fits at most ${cap} people.",
+        "zh": "房间“${name}”最多住${cap}人。"
+      },
+      "registrations.service.ts:132": {
+        "pl": "Każdy uczestnik musi mieć przypisany pokój.",
+        "en": "Every participant must be assigned to a room.",
+        "zh": "每位参加者都必须分配到房间。"
+      },
+      "registrations.service.ts:220": {
+        "pl": "Zaliczka u lidera nie jest dostępna dla tego wydarzenia.",
+        "en": "The leader deposit is not available for this event.",
+        "zh": "本活动不提供通过团体负责人交定金的方式。"
+      },
+      "registrations.service.ts:222": {
+        "pl": "Zaliczka u lidera jest dostępna tylko dla członków wspólnot z listy ICPE.",
+        "en": "The leader deposit is available only to members of the listed ICPE communities.",
+        "zh": "只有 ICPE 名单内团体的成员才能通过团体负责人交定金。"
+      },
+      "registrations.service.ts:648": {
+        "pl": "Nocleg nie może być teraz zmieniony (${lock}). Skontaktuj się z organizatorem.",
+        "en": "Accommodation cannot be changed now. Please contact the organiser.",
+        "zh": "目前无法更改住宿，请联系主办方。"
+      },
+      "online-payments.service.ts:338 NOT_CONFIGURED": {
+        "pl": "Płatność online nie jest teraz dostępna.",
+        "en": "Online payment is not available right now.",
+        "zh": "目前无法使用在线支付。"
+      },
+      "online-payments.service.ts:339 EVENT_DISABLED": {
+        "pl": "To wydarzenie nie przyjmuje płatności online.",
+        "en": "This event does not accept online payments.",
+        "zh": "本活动不接受在线支付。"
+      },
+      "online-payments.service.ts:340 CURRENCY": {
+        "pl": "Płatność online nie jest dostępna dla kwot w walucie ${currency}. Prosimy o przelew na konto.",
+        "en": "Online payment is not available for amounts in ${currency}. Please pay by bank transfer.",
+        "zh": "以 ${currency} 计价的款项无法在线支付，请通过银行转账付款。"
+      },
+      "online-payments.service.ts:341 NOT_ELIGIBLE": {
+        "pl": "Płatność online (Tpay) jest dostępna tylko dla zgłoszeń z Polski. Prosimy o przelew na konto.",
+        "en": "Online payment (Tpay) is available only for registrations from Poland. Please pay by bank transfer.",
+        "zh": "在线支付（Tpay）仅适用于来自波兰的报名，请通过银行转账付款。"
+      },
+      "online-payments.service.ts:342 CANCELLED": {
+        "pl": "Zgłoszenie jest anulowane — skontaktuj się z organizatorem.",
+        "en": "This registration has been cancelled — please contact the organiser.",
+        "zh": "此报名已取消——请联系主办方。"
+      },
+      "online-payments.service.ts:343 NOTHING_TO_PAY": {
+        "pl": "To zgłoszenie jest już opłacone.",
+        "en": "This registration is already paid.",
+        "zh": "此报名已付清。"
+      },
+      "online-payments.service.ts:344 BELOW_PROVIDER_MIN": {
+        "pl": "Tak małą kwotę prosimy wpłacić przelewem.",
+        "en": "Please pay such a small amount by bank transfer.",
+        "zh": "金额过小，请通过银行转账支付。"
+      },
+      "online-payments.service.ts:345 PROVIDER_NOT_AVAILABLE": {
+        "pl": "Ten sposób płatności online nie jest dostępny dla tego zgłoszenia. Odśwież stronę i wybierz inny.",
+        "en": "This online payment method is not available for this registration. Refresh the page and choose another.",
+        "zh": "此报名无法使用这种在线支付方式。请刷新页面后选择其他方式。"
+      },
+      "online-payments.service.ts:357 INVALID": {
+        "pl": "Podaj poprawną kwotę.",
+        "en": "Enter a valid amount.",
+        "zh": "请输入有效金额。"
+      },
+      "online-payments.service.ts:358 BELOW_MIN": {
+        "pl": "Kwota nie może być mniejsza niż ${min}.",
+        "en": "The amount cannot be less than ${min}.",
+        "zh": "金额不能低于 ${min}。"
+      },
+      "online-payments.service.ts:359 ABOVE_MAX": {
+        "pl": "Kwota nie może być większa niż ${max} (tyle pozostało do zapłaty).",
+        "en": "The amount cannot be more than ${max} (the balance due).",
+        "zh": "金额不能超过 ${max}（即待付金额）。"
+      },
+      "online-payments.service.ts:366": {
+        "pl": "Zgłoszenie nie ma adresu e-mail — skontaktuj się z organizatorem.",
+        "en": "This registration has no e-mail address — please contact the organiser.",
+        "zh": "此报名没有电子邮箱——请联系主办方。"
+      },
+      "online-payments.service.ts:386": {
+        "pl": "Zbyt wiele prób płatności. Spróbuj ponownie jutro albo skontaktuj się z organizatorem.",
+        "en": "Too many payment attempts. Please try again tomorrow or contact the organiser.",
+        "zh": "付款尝试次数过多。请明天再试，或联系主办方。"
+      },
+      "online-payments.service.ts:418": {
+        "pl": "Nie udało się rozpocząć płatności online. Spróbuj ponownie za chwilę.",
+        "en": "We could not start the online payment. Please try again in a moment.",
+        "zh": "无法发起在线付款，请稍后再试。"
+      },
+      "online-payments.service.ts:448": {
+        "pl": "Nie udało się rozpocząć płatności kartą. Spróbuj ponownie za chwilę albo wybierz inny sposób płatności.",
+        "en": "We could not start the card payment. Please try again in a moment or choose another payment method.",
+        "zh": "无法发起银行卡支付。请稍后再试，或选择其他付款方式。"
+      },
+      "online-payments.service.ts:456": {
+        "pl": "Płatność kartą nie jest teraz dostępna. Wybierz inny sposób płatności albo spróbuj później.",
+        "en": "Card payment is not available right now. Choose another payment method or try again later.",
+        "zh": "目前无法使用银行卡支付。请选择其他付款方式，或稍后再试。"
+      }
+    }
+  }
+}

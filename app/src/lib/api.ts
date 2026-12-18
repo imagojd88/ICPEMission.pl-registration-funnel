@@ -12,6 +12,9 @@ import type {
   LivePayload,
   LivePrivacy,
   LandingConfig,
+  DeclarationDef,
+  DeclarationsConfig,
+  DeclarationLock,
 } from '@icpe/shared'
 
 // ---------------------------------------------------------------------------
@@ -244,7 +247,7 @@ const MOCK_PRICING: PricingConfig = {
     { id: 'family', name: 'Pokój rodzinny (4 os.)', desc: 'Większy pokój dla rodziny.', cap: 4, perPerson: 70, model: 'os / noc', tag: 'Dla rodzin' },
   ],
   options: { transport: 40, bedding: 15 },
-  discountCodes: { ICPE10: 0.1 },
+  discountCodes: {},
 }
 
 const MOCK_REGISTRATIONS: RegistrationDto[] = [
@@ -488,6 +491,8 @@ export interface EventConfig {
   hasDiscountCodes?: boolean
   /** „Strona wydarzenia” (landing): tylko gdy włączona — widoczne sekcje w kolejności; brak = event bez landingu. */
   landing?: (LandingConfig & { rev?: number }) | null
+  /** „Deklaracje udziału” włączone w evencie (np. ewangelizacja po rekolekcjach); brak / pusta = event bez deklaracji. */
+  declarations?: DeclarationDef[]
 }
 
 export async function getEventConfig(slug: string, locale = 'pl'): Promise<EventConfig> {
@@ -507,6 +512,7 @@ export async function getEventConfig(slug: string, locale = 'pl'): Promise<Event
       addonAvailability: (raw.addonAvailability as Record<string, number> | undefined) ?? {},
       hasDiscountCodes: typeof raw.hasDiscountCodes === 'boolean' ? raw.hasDiscountCodes : undefined,
       landing: raw.landing && typeof raw.landing === 'object' ? (raw.landing as EventConfig['landing']) : null,
+      declarations: Array.isArray(raw.declarations) ? (raw.declarations as DeclarationDef[]) : [],
     }
   } catch {
     return {
@@ -1199,7 +1205,11 @@ export async function getAdminRegistrations(
 export interface AdminEditRegistrationDto {
   /** `countryCode`: kod ISO alpha-2 kraju zamieszkania; '' = usuń zapisany kraj (decyduje wtedy język zgłoszenia). */
   contact?: { firstName: string; lastName: string; email: string; phone?: string; countryCode?: string }
-  participants: Array<{ type: 'adult' | 'child'; firstName: string; lastName?: string; age?: number; gender?: string; dietary?: string }>
+  participants: Array<{
+    type: 'adult' | 'child'; firstName: string; lastName?: string; age?: number; gender?: string; dietary?: string
+    /** deklaracje udziału: id → tak / nie; brak pola = deklaracje tej osoby zostają bez zmian */
+    declarations?: Record<string, boolean>
+  }>
   rooms: Array<{ roomId: string; participantIndexes: number[] }>
   options?: {
     transport?: boolean
@@ -1610,6 +1620,28 @@ export function saveEventLanding(instanceId: string, body: { rev: number; enable
   return apiFetch(`/admin/instances/${instanceId}/landing`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify(body) })
 }
 
+// ── „Deklaracje udziału” w wydarzeniach towarzyszących (np. ewangelizacja po rekolekcjach) ─────────
+
+export interface EventDeclarationsAdmin {
+  /** numer wersji — odsyłany przy zapisie; inny niż w bazie → 409 */
+  rev: number
+  config: DeclarationsConfig
+  updatedAt: string | null
+  updatedBy: string | null
+  /** uwagi z normalizacji przy zapisie */
+  problems?: string[]
+}
+
+/** Pełna konfiguracja deklaracji eventu (także wyłączone). */
+export function getEventDeclarations(instanceId: string, token?: string): Promise<EventDeclarationsAdmin> {
+  return apiFetch(`/admin/instances/${instanceId}/declarations`, { headers: authHeaders(token) })
+}
+
+/** Zapis deklaracji z ochroną wersji (`rev` z ostatniego odczytu). Konflikt → błąd ze `status: 409`. */
+export function saveEventDeclarations(instanceId: string, body: { rev: number; config: DeclarationsConfig }): Promise<EventDeclarationsAdmin> {
+  return apiFetch(`/admin/instances/${instanceId}/declarations`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify(body) })
+}
+
 /** Edycja istniejącego eventu (instancji). */
 export async function updateEventInstance(
   instanceId: string,
@@ -1817,6 +1849,28 @@ export interface ManagedRegistration {
   /** Wolne pokoje dla tego zgłoszenia (jego pokoje wliczone w pulę). */
   roomAvailability?: Record<string, number>
   lock: ManageLock
+  /** „Deklaracje udziału” (np. ewangelizacja po rekolekcjach) — tylko gdy event ma włączoną deklarację. */
+  declarations?: ManagedDeclarations
+}
+
+/** Sekcja deklaracji na stronie zgłoszenia: włączone deklaracje (z blokadą dla gościa) + stan per uczestnik. */
+export interface ManagedDeclarations {
+  items: Array<{ id: string; label: DeclarationDef['label']; description?: DeclarationDef['description']; changeUntil: string | null; lock: DeclarationLock | null }>
+  people: Array<{ participantId: string; name: string; child: boolean; values: Record<string, boolean> }>
+}
+
+/**
+ * Gość zmienia deklarację udziału (zapis od razu). Stan idzie w CIELE żądania — nigdy w adresie.
+ * Odmowa 403: zgłoszenie anulowane, deklaracja wyłączona albo minął termin samodzielnych zmian.
+ */
+export function updateManagedDeclarations(
+  token: string,
+  changes: Array<{ participantId: string; id: string; on: boolean }>,
+): Promise<ManagedDeclarations> {
+  return apiFetch<ManagedDeclarations>(`/registrations/manage/${encodeURIComponent(token)}/declarations`, {
+    method: 'PUT',
+    body: JSON.stringify({ changes }),
+  })
 }
 
 export function getManagedRegistration(token: string): Promise<ManagedRegistration> {

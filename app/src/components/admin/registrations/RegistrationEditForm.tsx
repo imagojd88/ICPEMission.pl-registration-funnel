@@ -5,7 +5,8 @@ import Input from '@/components/ui/Input'
 import { pricingFor, availableCurrencies, baseCurrency, normalizeCurrency, type CurrencyCode, computePrice, formatMoney, roomLabel, cleanDonation, pricingAt, warsawDate, eventAddons, addonLabel, addonLimit, addonPrice, displayDietary } from '@icpe/shared'
 import { usePanelStale, STALE_SAVE_MESSAGE } from '@/lib/panelVersion'
 import { funnelPriceInput, isAccommodationOptional } from '../../../lib/funnelPrice'
-import type { PricingConfig } from '@icpe/shared'
+import type { PricingConfig, DeclarationDef } from '@icpe/shared'
+import { isDeclared, pickDeclarationText } from '@icpe/shared'
 import type { RegistrationDto } from '@icpe/shared'
 import { adminUpdateRegistration } from '@/lib/api'
 import { countryOptions } from '@/lib/countries'
@@ -18,6 +19,8 @@ interface EditParticipant {
   age: string
   gender: string // 'M' | 'F' | ''
   dietary: string
+  /** deklaracje udziału: id → tak / nie (stan w formularzu) */
+  decl: Record<string, boolean>
 }
 interface EditRoom {
   uid: string
@@ -31,12 +34,15 @@ const nextUid = () => `x-${++uid}-${Date.now()}`
 export default function RegistrationEditForm({
   registration,
   pricingConfig: eventPricing,
+  declarationDefs = [],
   focusSection,
   onClose,
   onSaved,
 }: {
   registration: RegistrationDto
   pricingConfig: PricingConfig
+  /** „deklaracje udziału” eventu (np. ewangelizacja po rekolekcjach); pusta = sekcji nie ma, a deklaracje zostają bez zmian */
+  declarationDefs?: DeclarationDef[]
   /** Otwórz formularz przewinięty do sekcji (przycisk „Zmień pokoje” w szczegółach zgłoszenia). */
   focusSection?: 'rooms'
   onClose: () => void
@@ -78,6 +84,7 @@ export default function RegistrationEditForm({
       gender: p.gender === 'F' ? 'F' : p.gender === 'M' ? 'M' : '',
       // Dawna etykieta diety („Bez laktozy”) pokazywana i zapisywana pod aktualną nazwą („Bez mleka”).
       dietary: displayDietary(p.dietary),
+      decl: Object.fromEntries(declarationDefs.map((d) => [d.id, isDeclared(p.declarations, d.id)])),
     })),
   )
   const [rooms, setRooms] = useState<EditRoom[]>(
@@ -175,7 +182,7 @@ export default function RegistrationEditForm({
 
   // ── Uczestnicy ──────────────────────────────────────────────
   const addParticipant = () =>
-    setParticipants((p) => [...p, { id: nextUid(), firstName: '', lastName: '', type: 'adult', age: '', gender: '', dietary: '' }])
+    setParticipants((p) => [...p, { id: nextUid(), firstName: '', lastName: '', type: 'adult', age: '', gender: '', dietary: '', decl: {} }])
   const updateParticipant = (id: string, patch: Partial<EditParticipant>) =>
     setParticipants((p) => p.map((x) => (x.id === id ? { ...x, ...patch } : x)))
   const removeParticipant = (id: string) => {
@@ -237,6 +244,9 @@ export default function RegistrationEditForm({
           age: p.age ? parseInt(p.age) : undefined,
           gender: p.gender || undefined,
           dietary: p.dietary.trim() || undefined,
+          // Deklaracje udziału: wysyłane tylko, gdy event je ma. Serwer zmienia wpis (ze śladem „zmienił admin”) wyłącznie tam,
+          // gdzie stan faktycznie się różni; pozostałe wpisy zachowują czas i źródło.
+          ...(declarationDefs.length ? { declarations: Object.fromEntries(declarationDefs.map((d) => [d.id, p.decl[d.id] === true])) } : {}),
         })),
         rooms: rooms
           .map((r) => ({
@@ -337,9 +347,26 @@ export default function RegistrationEditForm({
                   <option value="M">M</option>
                 </select>
                 <button onClick={() => removeParticipant(p.id)} className="p-2 rounded-[8px]" style={{ color: 'var(--err)', background: 'none', border: 'none', cursor: 'pointer' }}><Trash2 size={15} /></button>
+                {declarationDefs.map((d) => (
+                  <label key={d.id} className="flex items-start gap-2 text-sm cursor-pointer" style={{ flexBasis: '100%', color: 'var(--ink)' }}>
+                    <input
+                      type="checkbox"
+                      className="accent-[var(--brand)] w-4 h-4 mt-0.5"
+                      data-declaration={d.id}
+                      checked={p.decl[d.id] === true}
+                      onChange={(e) => updateParticipant(p.id, { decl: { ...p.decl, [d.id]: e.target.checked } })}
+                    />
+                    <span>{pickDeclarationText(d.label, 'pl') || d.id}{!d.enabled ? ' (deklaracja wyłączona)' : ''}</span>
+                  </label>
+                ))}
               </div>
             ))}
             <Button size="sm" variant="outline" onClick={addParticipant}><Plus size={14} /> Dodaj uczestnika</Button>
+            {declarationDefs.length > 0 && (
+              <p className="text-xs" style={{ color: 'var(--faint)' }}>
+                Deklaracja udziału w wydarzeniu towarzyszącym jest niezobowiązująca i nie zmienia ceny. Zmiana zapisana tutaj dostaje znacznik „zmienił admin”; gość nadal może ją zmienić na swojej stronie zgłoszenia (do terminu ustawionego w evencie).
+              </p>
+            )}
           </section>
 
           {/* Pokoje */}

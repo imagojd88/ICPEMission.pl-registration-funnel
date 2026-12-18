@@ -16,6 +16,7 @@ import {
 import { netPaidByPayment } from '../payments/refund-ledger';
 // Czysty helper (bez importu PaymentsModule): wygaszanie otwartych prób płatności online przy anulowaniu.
 import { expireOpenOnlineAttempts } from '../payments/online-attempts';
+import { declarationsField } from '../declarations/declarations.store';
 
 interface RegRow { totalPrice: { toString(): string }; currency?: string | null }
 interface CapRow { capacity: number | null; _count: { registrations: number } }
@@ -181,7 +182,7 @@ export class AdminService {
           : {}),
       },
       participants: reg.participants.map((p: {
-        type: string; firstName: string; lastName: string; age: number | null; gender: string | null; dietary: string | null;
+        type: string; firstName: string; lastName: string; age: number | null; gender: string | null; dietary: string | null; declarations?: unknown;
       }) => ({
         type: mapParticipantType(p.type),
         firstName: p.firstName,
@@ -189,6 +190,7 @@ export class AdminService {
         age: p.age ?? undefined,
         gender: mapGender(p.gender),
         dietary: p.dietary ?? undefined,
+        ...declarationsField(p.declarations),
       })),
       preferredRoomType: reg.preferredRoomTypeId ?? undefined,
       assignedRoom: reg.assignments?.[0]?.room?.label ?? undefined,

@@ -2,6 +2,8 @@ import { useTranslation } from 'react-i18next'
 import { Textarea } from '../../ui/Textarea'
 import type { Participant } from '../../../pages/PublicFunnel'
 import { enabledDiets } from '../../../lib/diets'
+import type { DeclarationDef } from '@icpe/shared'
+import DeclarationChecks from '../DeclarationChecks'
 
 interface Props {
   /** Uczestnicy — diety zaznacza się osobno dla każdej osoby. */
@@ -9,6 +11,8 @@ interface Props {
   onParticipantsChange: (participants: Participant[]) => void
   /** Diety włączone w evencie przez admina (`customFields.diets`). Pusta = brak wyboru diet. */
   dietKeys: string[]
+  /** „Deklaracje udziału” włączone w evencie (np. ewangelizacja po rekolekcjach); pusta = brak sekcji. */
+  declarations?: DeclarationDef[]
   dietaryNotes: string
   extraNotes: string
   onDietaryNotesChange: (value: string) => void
@@ -19,6 +23,7 @@ export default function Step2Prefs({
   participants,
   onParticipantsChange,
   dietKeys,
+  declarations,
   dietaryNotes,
   extraNotes,
   onDietaryNotesChange,
@@ -107,6 +112,18 @@ export default function Step2Prefs({
         placeholder={t('prefs.notes_placeholder')}
         rows={3}
       />
+
+      {/* Deklaracje udziału w wydarzeniu towarzyszącym — osobno dla każdej osoby, domyślnie niezaznaczone */}
+      {(declarations ?? []).length > 0 && (
+        <DeclarationChecks
+          items={(declarations ?? []).map((d) => ({ id: d.id, label: d.label, description: d.description }))}
+          people={participants.map((p, i) => ({ key: p.id, name: personLabel(p, i), values: p.decl ?? {} }))}
+          lang={lng}
+          onToggle={(key, id, on) =>
+            onParticipantsChange(participants.map((p) => (p.id === key ? { ...p, decl: { ...(p.decl ?? {}), [id]: on } } : p)))
+          }
+        />
+      )}
     </div>
   )
 }

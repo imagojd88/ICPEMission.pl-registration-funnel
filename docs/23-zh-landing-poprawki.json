@@ -1,0 +1,150 @@
+{
+  "_opis": "Poprawki tekstów zh w docs/22-landing-united-in-mission.json (ścieżka JSON → było → ma być → powód). Te same pola są w produkcyjnej stronie wydarzenia (panel ▸ Edytuj event ▸ Strona wydarzenia ▸ Język treści: 中文) — produkcyjny landing ma już teksty zh z tego pliku (odczyt publicznego API, kopia z 17.12.2026 17:23 UTC), więc poprawki trzeba nanieść w obu miejscach. Klucze „_…” to opis.",
+  "_kontrola_programowa": {
+    "komplet": "każde pole tekstowe pliku, które ma „en”, ma też „zh” (0 braków)",
+    "znaki_tradycyjne": "0 (GB2312)",
+    "liczba_pol_zh": 109
+  },
+  "landing.sections[0].dateText.zh": {
+    "en": "22–27 August 2027",
+    "bylo": "2027年8月22日（主日）– 27日（周五）",
+    "ma_byc": "2027年8月22日–27日",
+    "powod": "format daty wg zasady (2027年8月22日–27日); dopisane dni tygodnia nie występują w wersji EN / PL"
+  },
+  "landing.sections[0].placeText.zh": {
+    "en": "h2o Conference and Retreat Centre · Kiczyce, Poland",
+    "bylo": "h2o 会议休闲中心 · 波兰 基奇采（Kiczyce）",
+    "ma_byc": "h2o 会议休闲中心 · 波兰基奇采（Kiczyce）",
+    "powod": "zbędna spacja między dwoma chińskimi nazwami"
+  },
+  "landing.sections[0].lead.zh": {
+    "en": "Five days of worship, formation, fellowship and family time. The whole lakeside centre is reserved for us.",
+    "bylo": "五天的赞美、培育、共融与家庭时光。整个湖畔中心只供我们使用。",
+    "ma_byc": "五天的敬拜赞美、培育、共融与家庭时光。整个湖畔中心只供我们使用。",
+    "powod": "„worship” w terminologii katolickiej odnowy = 敬拜赞美 (samo 赞美 = „pochwała”)"
+  },
+  "landing.sections[1].facts[0].value.zh": {
+    "en": "22–27 Aug 2027",
+    "bylo": "2027.8.22–27",
+    "ma_byc": "2027年8月22日–27日",
+    "powod": "format daty wg zasady zamiast zapisu z kropkami"
+  },
+  "landing.sections[2].people[0].bio.zh": {
+    "en": "Founding members of the Dio Vivente community in Sicily. Since January 2026 Giuseppe has served as Moderator of ICPE Mission.",
+    "bylo": "西西里 Dio Vivente 团体的创始成员。自2026年1月起，Giuseppe 担任 ICPE Mission 的总负责人（Moderator）。",
+    "ma_byc": "西西里 Dio Vivente 团体的创始成员。自2026年1月起，Giuseppe 担任 ICPE Mission 总负责人（Moderator）。",
+    "powod": "drobne: zbędne „的” przed tytułem funkcji"
+  },
+  "landing.sections[2].people[3].name.zh": {
+    "en": "Cardinal Grzegorz Ryś",
+    "bylo": "格热戈日·雷希枢机 (Grzegorz Ryś)",
+    "ma_byc": "格热戈日·雷希枢机（Grzegorz Ryś）",
+    "powod": "nawiasy pełnej szerokości (zasada 3)"
+  },
+  "landing.sections[2].people[4].name.zh": {
+    "en": "Fr. Alliston Fernandes",
+    "bylo": "阿利斯顿·费尔南德斯神父 (Fr. Alliston Fernandes)",
+    "ma_byc": "阿利斯顿·费尔南德斯神父（Fr. Alliston Fernandes）",
+    "powod": "jw."
+  },
+  "landing.sections[2].people[4].bio.zh": {
+    "en": "Member of the ICPE Mission Priests, he ministered across numerous countries (including Malta and New Zealand) and has been involved in seminarian formation, retreats, healing/prayer sessions, and evangelization events.",
+    "bylo": "ICPE Mission 司铎团（ICPE Mission Priests）成员，曾在马耳他、新西兰等多个国家服务，参与修士培育、避静、治愈祈祷聚会和福传活动。",
+    "ma_byc": "ICPE Mission 司铎团（ICPE Mission Priests）成员，曾在马耳他、新西兰等多个国家服务，参与修生培育、避静、医治祈祷聚会和福传活动。",
+    "powod": "błąd terminu: klerycy = 修生 (修士 to brat zakonny / mnich); modlitwa o uzdrowienie w Kościele w Chinach = 医治祈祷"
+  },
+  "landing.sections[3].lists[1].title.zh": {
+    "en": "Your stay",
+    "bylo": "行程安排",
+    "ma_byc": "入住须知",
+    "powod": "„行程安排” = plan podróży / program; lista zawiera zameldowanie, posiłki, wymeldowanie i ciszę nocną („Your stay”)"
+  },
+  "landing.sections[3].lists[0].items[1].zh": {
+    "en": "restaurant and dining room on site",
+    "bylo": "中心内设餐厅",
+    "ma_byc": "中心内设餐厅和用餐大厅",
+    "powod": "pominięte „dining room”"
+  },
+  "landing.sections[4].lists[1].items[0].zh": {
+    "en": "Place in a shared room — Separate rooms for women and men; families stay together.",
+    "bylo": "多人房床位 — 男女分房；家庭成员同住。",
+    "ma_byc": "多人房床位：男女分房；家庭成员同住。",
+    "powod": "półpauza „ — ” (kalka z EN) → dwukropek pełnej szerokości"
+  },
+  "landing.sections[4].lists[1].items[1].zh": {
+    "en": "Room for two — For a married couple; the room is for the couple only. Limited: 18 rooms.",
+    "bylo": "双人房 — 供夫妇使用，整间房只住这对夫妇。数量有限：18间。",
+    "ma_byc": "双人房：供夫妇使用，整间房只住这对夫妇。数量有限：18间。",
+    "powod": "jw."
+  },
+  "landing.sections[4].lists[1].items[2].zh": {
+    "en": "Single room — A room for one person only. Limited: 4 rooms.",
+    "bylo": "单人房 — 整间房只住一人。数量有限：4间。",
+    "ma_byc": "单人房：整间房只住一人。数量有限：4间。",
+    "powod": "jw."
+  },
+  "landing.sections[4].lists[1].items[3].zh": {
+    "en": "Private cabin — A whole cabin (up to 10–11 beds) for one family or group. Very limited: 4 cabins.",
+    "bylo": "整栋小木屋 — 一个家庭或一个小组独用整栋小木屋（最多10–11个床位）。数量极少：4栋。",
+    "ma_byc": "整栋小木屋：一个家庭或一个小组独用整栋小木屋（最多10–11个床位）。数量极少：4栋。",
+    "powod": "jw."
+  },
+  "landing.sections[5].lists[1].items[1].zh": {
+    "en": "Diets you can choose in the form: no meat (vegetarian), vegan, gluten-free, dairy-free.",
+    "bylo": "报名表中可选择的饮食：无肉（素食）、纯素、无麸质、无乳制品。",
+    "ma_byc": "报名表中可选择的饮食：不含肉类（素食）、纯素、无麸质、不含乳制品。",
+    "powod": "nazwy diet dokładnie jak w formularzu (shared/src/diets.ts)"
+  },
+  "landing.sections[6].lead.zh": {
+    "en": "Your registration is valid once the deposit is paid. You can pay online by card (Visa, Mastercard), Apple Pay or Google Pay, or by bank transfer; bank details, including those for international transfers, are provided after you submit the form.",
+    "bylo": "支付订金后报名才生效。可在线使用银行卡（Visa、Mastercard）、Apple Pay 或 Google Pay 付款，也可通过银行转账；国际汇款所需的账户信息将在提交报名表后提供。",
+    "ma_byc": "支付定金后报名才生效。可在线使用银行卡（Visa、Mastercard）、Apple Pay 或 Google Pay 付款，也可通过银行转账；银行账户信息（包括国际汇款所需的信息）将在提交报名表后提供。",
+    "powod": "spójność: zadatek = 定金 (nazwa raty z systemu to „定金”; 定金 jest też terminem prawnym na bezzwrotny zadatek, 订金 oznacza zwrotną przedpłatę — sprzeczne z „恕不退还”); doprecyzowanie zgodne z EN: dane rachunku w ogóle (nie tylko do przelewów zagranicznych) są podawane po wysłaniu formularza"
+  },
+  "landing.sections[6].lists[0].items[0].zh": {
+    "en": "The deposit is non-refundable.",
+    "bylo": "订金恕不退还。",
+    "ma_byc": "定金恕不退还。",
+    "powod": "spójność: zadatek = 定金 (nazwa raty z systemu to „定金”; 定金 jest też terminem prawnym na bezzwrotny zadatek, 订金 oznacza zwrotną przedpłatę — sprzeczne z „恕不退还”)"
+  },
+  "landing.sections[8].faq[0].a.zh": {
+    "en": "1. Join the waiting list on the registration page now. We will let you know when registration opens.\n2. From 16 January 2027, 10:00 (CET), fill in the form: participants, accommodation, diets.\n3. Pay the deposit by card or bank transfer. You will receive a confirmation and a link to your registration by e-mail.",
+    "bylo": "1. 现在就在报名页面登记候补名单，报名开始时我们会通知您。\n2. 自2027年1月16日上午10:00（CET，北京时间17:00）起填写报名表：参加者、住宿、饮食。\n3. 使用银行卡或银行转账支付订金。您将通过电子邮件收到确认信和个人报名页面的链接。",
+    "ma_byc": "1. 现在就在报名页面登记候补名单，报名开始时我们会通知您。\n2. 自2027年1月16日上午 10:00（CET，北京时间 17:00）起填写报名表：参加者、住宿、饮食。\n3. 使用银行卡或银行转账支付定金。您将通过电子邮件收到确认信和个人报名页面的链接。",
+    "powod": "spójność: zadatek = 定金 (nazwa raty z systemu to „定金”; 定金 jest też terminem prawnym na bezzwrotny zadatek, 订金 oznacza zwrotną przedpłatę — sprzeczne z „恕不退还”); godziny ze spacją (zasada 1). Uwaga: „北京时间 17:00” to dopisek, którego nie ma w EN — poprawny (CET+7 w styczniu), zostawiony jako pomoc dla gości z Chin"
+  },
+  "landing.sections[8].faq[2].a.zh": {
+    "en": "16 Jan 2027, 10:00 CET: registration opens\n30 Apr 2027: Early bird prices end\n30 Jun 2027: Pre-Summer prices end\n20 Apr and 31 Jul 2027: instalments due\n22–27 Aug 2027: the retreat\n27–29 Aug 2027: evangelising together (optional)",
+    "bylo": "2027.1.16，10:00 CET：报名开始\n2027.4.30：Early bird 价格截止\n2027.6.30：Pre-Summer 价格截止\n2027.4.20、7.31：分期付款期限\n2027.8.22–27：避静\n2027.8.27–29：一起福传（自愿参加）",
+    "ma_byc": "2027年1月16日 10:00（CET）：报名开始\n2027年4月30日：Early bird 价格截止\n2027年6月30日：Pre-Summer 价格截止\n2027年4月20日、7月31日：分期付款到期\n2027年8月22日–27日：避静\n2027年8月27日–29日：一起福传（自愿参加）",
+    "powod": "format dat wg zasady zamiast zapisu z kropkami („2027.1.16”)"
+  },
+  "landing.sections[9].body.zh": {
+    "en": "On 27–29 August 2027 (Friday to Sunday) there will be an opportunity to evangelise together in Łódź, Kraków or another place in Poland. More information soon.",
+    "bylo": "2027年8月27–29日（周五至主日），可以在罗兹（Łódź）、克拉科夫或波兰其他地方一起参与福传。详情稍后公布。",
+    "ma_byc": "2027年8月27日–29日（周五至主日），可以在罗兹（Łódź）、克拉科夫或波兰其他地方一起参与福传。详情稍后公布。",
+    "powod": "format daty wg zasady"
+  },
+  "landing.sections[11].lead.zh": {
+    "en": "22–27 August 2027 · h2o Conference and Retreat Centre · Kiczyce, Poland",
+    "bylo": "2027年8月22日（主日）– 27日（周五） · h2o 会议休闲中心 · 波兰 基奇采（Kiczyce）",
+    "ma_byc": "2027年8月22日–27日 · h2o 会议休闲中心 · 波兰基奇采（Kiczyce）",
+    "powod": "format daty wg zasady (2027年8月22日–27日); dopisane dni tygodnia nie występują w wersji EN / PL"
+  },
+  "landing.seo.description.zh": {
+    "en": "Five days of worship, formation, fellowship and family time. The whole lakeside centre is reserved for us.",
+    "bylo": "五天的赞美、培育、共融与家庭时光。整个湖畔中心只供我们使用。",
+    "ma_byc": "五天的敬拜赞美、培育、共融与家庭时光。整个湖畔中心只供我们使用。",
+    "powod": "„worship” w terminologii katolickiej odnowy = 敬拜赞美 (samo 赞美 = „pochwała”)"
+  },
+  "_bez_zmian_do_decyzji_czlowieka": [
+    "„小木屋” (domek) sugeruje domek drewniany. Jeśli domki w h2o są murowane, lepsze będzie „度假小屋” / „独栋小屋” — wtedy zmienić konsekwentnie także „整栋小木屋” w nazwie typu pokoju i w broszurze.",
+    "„主日” (niedziela — zapis katolicki) obok „周五”: poprawne i naturalne dla katolików; świecki odpowiednik to „周日”.",
+    "„总负责人（Moderator）” — czy wspólnota ICPE w języku chińskim ma własny, utrwalony odpowiednik tytułu Moderator.",
+    "„ICPE Mission 司铎团” dla „ICPE Mission Priests” — jw.",
+    "„格热戈日·雷希枢机” — transkrypcja nazwiska Ryś; sprawdzić z zapisem używanym przez chińską redakcję Vatican News.",
+    "„阿利斯顿·费尔南德斯神父” — transkrypcja; w evencie imię zapisane jest „Alliston” (dwa „l”).",
+    "„一日三餐” jako „full board”: pierwszy dzień to tylko kolacja, ostatni — śniadanie i obiad; zdanie obok to precyzuje.",
+    "Broszura ZH (docs/22-tresc-broszury-uim-content.py) ma te same miejsca do poprawy: 修士培育 → 修生培育, 治愈祈祷 → 医治祈祷, 订金 → 定金, 赞美 → 敬拜赞美, „行程安排” → „入住须知”. Plik broszury nie był zmieniany (poza zakresem zlecenia)."
+  ]
+}

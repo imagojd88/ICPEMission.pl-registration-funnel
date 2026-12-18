@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { useParams, useSearchParams } from 'react-router-dom'
 import type { EventInstanceDto, CreateRegistrationDto, RegistrationStatus, PaymentMethod } from '@icpe/shared'
 import { computePrice, DEFAULT_PRICING, validateRoomCapacity, roomLabel, hasAccommodation, roomStockShortages, buildSchedule, minDepositPctFor, warsawDate, pricingAt, onlineProvidersFor, isPolishLanguage, normalizeCountryCode, hasDiscountCodes, eventAddons, visibleAddonSelection, validateAddonSelection, addonProblemMessage, pricingFor, registrationCurrency, availableCurrencies, baseCurrency, transferDetailsFor } from '@icpe/shared'
-import type { PricingConfig, OnlineProvider, LandingConfig } from '@icpe/shared'
+import type { PricingConfig, OnlineProvider, LandingConfig, DeclarationDef } from '@icpe/shared'
+import { declarationOpenForGuest } from '@icpe/shared'
 import { getEventBySlug, getEventConfig, createRegistration, registerGuest, getInvitation, getRegistrationLead, saveRegistrationLead, pickLang, getPaymentsConfig, startManagedPayment, getEventLanding, hasValidAdminToken, type EventConfig } from '../lib/api'
 import { funnelPriceInput, isAccommodationOptional, funnelSteps, effectiveStep, showsRoomStep, ROOM_STEP } from '../lib/funnelPrice'
 import { setAnalyticsContext, track } from '../lib/analytics'
@@ -94,6 +95,8 @@ export interface Participant {
   diet: string
   /** Diety zaznaczone dla tej osoby (klucze z `lib/diets.ts`, tylko włączone w evencie). */
   dietKeys?: string[]
+  /** „Deklaracje udziału” tej osoby (id deklaracji → tak / nie); brak = nic nie zaznaczono. Nie trafia do analityki. */
+  decl?: Record<string, boolean>
 }
 
 /** Jeden pokój w komponowanym zgłoszeniu. */
@@ -252,6 +255,7 @@ function StepperView({
   roomAvailability,
   addonAvailability,
   dietKeys,
+  declarations,
   lastStepLabel,
   steps,
   showDiscount,
@@ -278,6 +282,8 @@ function StepperView({
   addonAvailability?: Record<string, number>
   /** Diety włączone w evencie (`customFields.diets`). */
   dietKeys?: string[]
+  /** „Deklaracje udziału” dostępne w formularzu (włączone i przed terminem zmian). */
+  declarations?: DeclarationDef[]
   /** Napis przycisku w ostatnim kroku (zależny od tego, czy jest jeszcze wybór płatności). */
   lastStepLabel?: string
 }) {
@@ -305,6 +311,7 @@ function StepperView({
             participants={state.participants}
             onParticipantsChange={(participants) => onChange({ participants })}
             dietKeys={dietKeys ?? []}
+            declarations={declarations}
             dietaryNotes={state.dietaryNotes}
             extraNotes={state.extraNotes}
             onDietaryNotesChange={(dietaryNotes) => onChange({ dietaryNotes })}
@@ -777,6 +784,8 @@ export default function PublicFunnel() {
   // stronie, ani w podglądzie w panelu. `stepper.step` zostaje indeksem logicznym (0–4): szkice,
   // analityka i „Zmień” w podsumowaniu wskazują ten sam krok niezależnie od eventu.
   const steps = funnelSteps(pricingConfig)
+  // „Deklaracje udziału” pokazywane w formularzu: włączone w evencie i przed terminem samodzielnych zmian.
+  const openDeclarations = (eventConfig?.declarations ?? []).filter((d) => d && d.enabled !== false && declarationOpenForGuest(d))
   const roomStepShown = showsRoomStep(pricingConfig)
   // Szkic zapisany na kroku, którego event już nie ma → najbliższy następny.
   const curStep = effectiveStep(stepper.step, steps)
@@ -1100,6 +1109,11 @@ export default function PublicFunnel() {
               (p.dietKeys ?? []).filter((k) => (eventConfig?.customFields?.diets ?? []).includes(k)),
               p.diet,
             ),
+            // Deklaracje udziału (np. ewangelizacja po rekolekcjach): tylko zaznaczone „tak”, tylko deklaracje widoczne w formularzu.
+            ...(() => {
+              const chosen = Object.fromEntries(openDeclarations.filter((d) => p.decl?.[d.id] === true).map((d) => [d.id, true]))
+              return Object.keys(chosen).length ? { declarations: chosen } : {}
+            })(),
           }
         }),
         // Bez noclegu → pusta lista pokoi (API przyjmie ją, gdy nocleg jest opcjonalny).
@@ -1446,6 +1460,7 @@ export default function PublicFunnel() {
           roomAvailability={eventConfig?.roomAvailability}
           addonAvailability={eventConfig?.addonAvailability}
           dietKeys={eventConfig?.customFields?.diets ?? []}
+          declarations={openDeclarations}
         />
       )}
       {screen === 'stepper' && roomDialog && (
@@ -1479,6 +1494,7 @@ export default function PublicFunnel() {
       {screen === 'summary' && (
         <SummaryScreen
           state={stepper}
+          declarations={openDeclarations}
           event={event}
           pricingConfig={pricingConfig}
           onSubmit={handleSummarySubmit}

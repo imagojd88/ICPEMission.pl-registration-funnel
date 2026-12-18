@@ -1,0 +1,619 @@
+{
+  "_opis": "Poprawki do app/src/locales/zh.json. Klucze z kropkami = ścieżka w pliku. „bylo” = wartość w repozytorium z 18.12.2026, „ma_byc” = wartość do wpisania. Klucze zaczynające się od „_” to opis, nie poprawki. Sekcja desk.* (recepcja) jest po angielsku celowo — poza zakresem.",
+  "_zasady": {
+    "1": "Spacja między tekstem chińskim a wyrazami / nazwami / kodami łacińskimi i kwotami z Intl (ICPE Mission 团体; 由 Stripe 处理; 支付 PLN 1,890; {{name}}, {{email}}, {{amount}}, {{currency}} otoczone spacjami). Godziny zegarowe też ze spacją (上午 10:00, 15:00 起).",
+    "2": "Bez spacji między liczbą a chińskim klasyfikatorem / jednostką oraz w datach i wieku: 5晚, 3岁, 200个名额, 第2步, 2027年8月22日–27日, {{count}}晚, {{date}}前.",
+    "3": "Interpunkcja pełnej szerokości w zdaniach chińskich (，。：；！？（）“”), bez spacji przy niej; wielokropek „……”; myślnik w zdaniu „——”. Separator „ · ” i strzałka „ →” zostają jak w innych językach.",
+    "4": "Zwrot do gościa: zawsze 您 (liczba mnoga: 你们 tylko tam, gdzie mowa o rodzinie — invite.declined_sub_household).",
+    "5": "Nazwy własne bez tłumaczenia: ICPE Mission, United In Mission, h2o, Kiczyce, Visa, Mastercard, Apple Pay, Google Pay, Stripe, Tpay, BLIK, Executive Council, kody walut."
+  },
+  "nav.step": {
+    "bylo": "第 {{n}} 步，共 {{total}} 步",
+    "ma_byc": "第{{n}}步，共{{total}}步",
+    "powod": "typografia: liczba / zmienna liczbowa i następujący po niej klasyfikator bez spacji (zasada 2 — jak w broszurze i na stronie wydarzenia: „5晚”, „200个名额”)"
+  },
+  "landing.title": {
+    "bylo": "2026 培育日",
+    "ma_byc": "2026年培育日",
+    "powod": "typografia: rok z „年”"
+  },
+  "landing.date": {
+    "bylo": "2026年9月4–5日 · 周五–周六 · 1晚",
+    "ma_byc": "2026年9月4日–5日 · 周五至周六 · 1晚",
+    "powod": "format daty wg zasady (2027年8月22日–27日); zakres dni tygodnia słowem „至”"
+  },
+  "landing.desc": {
+    "bylo": "欢迎参加 ICPE Mission 培育避静——这是祈祷、团体相聚和灵性更新的时光。活动包括讲座、朝拜圣体、弥撒和小组分享。",
+    "ma_byc": "欢迎参加 ICPE Mission 培育避静——这是祈祷、共融和灵性更新的时光。活动包括讲座、朝拜圣体、弥撒和小组分享。",
+    "powod": "„community” w sensie wspólnoty przeżywanej razem = 共融 (tak na stronie wydarzenia i w broszurze); „团体相聚” to kalka"
+  },
+  "landing.spots_of": {
+    "bylo": "共 {{total}} 个名额",
+    "ma_byc": "共{{total}}个名额",
+    "powod": "typografia: liczba / zmienna liczbowa i następujący po niej klasyfikator bez spacji (zasada 2 — jak w broszurze i na stronie wydarzenia: „5晚”, „200个名额”)"
+  },
+  "landing.spots_free": {
+    "bylo": "剩余名额",
+    "ma_byc": "个空位",
+    "powod": "szyk: kod wstawia liczbę PRZED tekstem („187 剩余名额” brzmi źle); po zmianie „187 个空位”"
+  },
+  "landing.nights_one": {
+    "bylo": "{{count}} 晚",
+    "ma_byc": "{{count}}晚",
+    "powod": "typografia: liczba / zmienna liczbowa i następujący po niej klasyfikator bez spacji (zasada 2 — jak w broszurze i na stronie wydarzenia: „5晚”, „200个名额”)"
+  },
+  "landing.nights_other": {
+    "bylo": "{{count}} 晚",
+    "ma_byc": "{{count}}晚",
+    "powod": "typografia: liczba / zmienna liczbowa i następujący po niej klasyfikator bez spacji (zasada 2 — jak w broszurze i na stronie wydarzenia: „5晚”, „200个名额”)"
+  },
+  "landing.cta_hint": {
+    "bylo": "报名约需 3 分钟 · 请按时报名",
+    "ma_byc": "报名约需3分钟 · 请按时报名",
+    "powod": "typografia: liczba / zmienna liczbowa i następujący po niej klasyfikator bez spacji (zasada 2 — jak w broszurze i na stronie wydarzenia: „5晚”, „200个名额”)"
+  },
+  "landing.currency_note": {
+    "bylo": "币种取决于您的居住国家：波兰 — PLN，欧洲其他国家 — EUR，其他国家 — USD。在表格中选择国家后即可看到最终价格。",
+    "ma_byc": "币种取决于您的居住国家：波兰为 PLN，欧洲其他国家为 EUR，其他国家为 USD。在报名表中选择国家后即可看到最终价格。",
+    "powod": "kalka interpunkcji („波兰 — PLN”); „表格” → „报名表” (termin stały)"
+  },
+  "landing.levels_note": {
+    "bylo": "按报名当日的价格计费。费用包含住宿和全部餐食。",
+    "ma_byc": "按报名当日的价格计费。费用包含住宿和一日三餐。",
+    "powod": "spójność: „full board” = 一日三餐 (strona wydarzenia, broszura)"
+  },
+  "invite.first_name": {
+    "bylo": "名",
+    "ma_byc": "名（拼音或英文）",
+    "powod": "gość ma wpisać imię i nazwisko alfabetem łacińskim (ośrodek, recepcja, lista pokoi) — etykieta mówi to bez zmiany kodu"
+  },
+  "invite.last_name": {
+    "bylo": "姓",
+    "ma_byc": "姓（拼音或英文）",
+    "powod": "gość ma wpisać imię i nazwisko alfabetem łacińskim (ośrodek, recepcja, lista pokoi) — etykieta mówi to bez zmiany kodu"
+  },
+  "invite.ages": {
+    "bylo": "{{ages}} 岁",
+    "ma_byc": "{{ages}}岁",
+    "powod": "typografia: liczba / zmienna liczbowa i następujący po niej klasyfikator bez spacji (zasada 2 — jak w broszurze i na stronie wydarzenia: „5晚”, „200个名额”)"
+  },
+  "invite.invite_guest": {
+    "bylo": "邀请嘉宾",
+    "ma_byc": "邀请亲友",
+    "powod": "„嘉宾” = gość honorowy / prelegent (na stronie: 主讲嘉宾, 特邀嘉宾); osoba towarzysząca to 亲友"
+  },
+  "invite.invite_guest_max": {
+    "bylo": "邀请嘉宾（最多 {{count}} 位）",
+    "ma_byc": "邀请亲友（最多{{count}}位）",
+    "powod": "jw. + typografia"
+  },
+  "invite.adults_one": {
+    "bylo": "{{count}} 位成人",
+    "ma_byc": "{{count}}位成人",
+    "powod": "typografia: liczba / zmienna liczbowa i następujący po niej klasyfikator bez spacji (zasada 2 — jak w broszurze i na stronie wydarzenia: „5晚”, „200个名额”)"
+  },
+  "invite.adults_other": {
+    "bylo": "{{count}} 位成人",
+    "ma_byc": "{{count}}位成人",
+    "powod": "typografia: liczba / zmienna liczbowa i następujący po niej klasyfikator bez spacji (zasada 2 — jak w broszurze i na stronie wydarzenia: „5晚”, „200个名额”)"
+  },
+  "invite.kids_one": {
+    "bylo": "{{count}} 名儿童",
+    "ma_byc": "{{count}}名儿童",
+    "powod": "typografia: liczba / zmienna liczbowa i następujący po niej klasyfikator bez spacji (zasada 2 — jak w broszurze i na stronie wydarzenia: „5晚”, „200个名额”)"
+  },
+  "invite.kids_other": {
+    "bylo": "{{count}} 名儿童",
+    "ma_byc": "{{count}}名儿童",
+    "powod": "typografia: liczba / zmienna liczbowa i następujący po niej klasyfikator bez spacji (zasada 2 — jak w broszurze i na stronie wydarzenia: „5晚”, „200个名额”)"
+  },
+  "invite.diet_hint_household": {
+    "bylo": "如有人有过敏或饮食要求，请在该人旁边填写。此项为选填。",
+    "ma_byc": "如有人有过敏或饮食要求，请在其姓名旁填写。此项为选填。",
+    "powod": "„在该人旁边” — kalka („next to that person”)"
+  },
+  "invite.child_label": {
+    "bylo": "儿童（{{age}}）",
+    "ma_byc": "儿童（{{age}}岁）",
+    "powod": "sama liczba w nawiasie jest niejasna; dodany klasyfikator wieku"
+  },
+  "invite.spouse_first_ph": {
+    "bylo": "丽",
+    "ma_byc": "Meiling",
+    "powod": "przykład w polu ma pokazywać zapis łaciński (pinyin), nie znaki chińskie — inaczej gość wpisze 王小明"
+  },
+  "invite.spouse_last_ph": {
+    "bylo": "李",
+    "ma_byc": "Li",
+    "powod": "przykład w polu ma pokazywać zapis łaciński (pinyin), nie znaki chińskie — inaczej gość wpisze 王小明"
+  },
+  "stepper.step2": {
+    "bylo": "偏好",
+    "ma_byc": "饮食与备注",
+    "powod": "„偏好” to kalka „Preferences”; krok zawiera diety, alergie i uwagi"
+  },
+  "applicant.firstName": {
+    "bylo": "名",
+    "ma_byc": "名（拼音或英文）",
+    "powod": "gość ma wpisać imię i nazwisko alfabetem łacińskim (ośrodek, recepcja, lista pokoi) — etykieta mówi to bez zmiany kodu"
+  },
+  "applicant.lastName": {
+    "bylo": "姓",
+    "ma_byc": "姓（拼音或英文）",
+    "powod": "gość ma wpisać imię i nazwisko alfabetem łacińskim (ośrodek, recepcja, lista pokoi) — etykieta mówi to bez zmiany kodu"
+  },
+  "applicant.address_ph": {
+    "bylo": "例如：ul. Przykładowa 1, 00-001 Warszawa",
+    "ma_byc": "例如：Room 502, 88 Zhongshan Road, Shanghai 200000",
+    "powod": "polski adres przykładowy nic nie mówi gościowi z Chin; przykład w alfabecie łacińskim"
+  },
+  "applicant.first_ph": {
+    "bylo": "小明",
+    "ma_byc": "Xiaoming",
+    "powod": "przykład w polu ma pokazywać zapis łaciński (pinyin), nie znaki chińskie — inaczej gość wpisze 王小明"
+  },
+  "applicant.last_ph": {
+    "bylo": "王",
+    "ma_byc": "Wang",
+    "powod": "przykład w polu ma pokazywać zapis łaciński (pinyin), nie znaki chińskie — inaczej gość wpisze 王小明"
+  },
+  "participants.name": {
+    "bylo": "姓名",
+    "ma_byc": "姓名（拼音或英文）",
+    "powod": "gość ma wpisać imię i nazwisko alfabetem łacińskim (ośrodek, recepcja, lista pokoi) — etykieta mówi to bez zmiany kodu"
+  },
+  "prefs.title": {
+    "bylo": "偏好和过敏",
+    "ma_byc": "饮食与过敏",
+    "powod": "jw."
+  },
+  "prefs.allergies_placeholder": {
+    "bylo": "请详细描述食物过敏和不耐受情况...",
+    "ma_byc": "请详细描述食物过敏和不耐受情况……",
+    "powod": "wielokropek chiński „……” zamiast „...”"
+  },
+  "prefs.notes_placeholder": {
+    "bylo": "我们还需要了解的其他信息...",
+    "ma_byc": "我们还需要了解的其他信息……",
+    "powod": "jw."
+  },
+  "prefs.diets_hint": {
+    "bylo": "厨房只能准备以下饮食。请为每位需要的人勾选——过敏情况请在下方说明。",
+    "ma_byc": "厨房只能准备以下几种特殊饮食。请为每位有需要的人勾选；过敏情况请在下方说明。",
+    "powod": "naturalniejsze zdanie; „——” w środku zdania zastąpione średnikiem"
+  },
+  "room.capacity": {
+    "bylo": "可住：{{n}} 人",
+    "ma_byc": "可住：{{n}}人",
+    "powod": "typografia: liczba / zmienna liczbowa i następujący po niej klasyfikator bez spacji (zasada 2 — jak w broszurze i na stronie wydarzenia: „5晚”, „200个名额”)"
+  },
+  "room.max_n": {
+    "bylo": "最多 {{n}} 人",
+    "ma_byc": "最多{{n}}人",
+    "powod": "typografia: liczba / zmienna liczbowa i następujący po niej klasyfikator bez spacji (zasada 2 — jak w broszurze i na stronie wydarzenia: „5晚”, „200个名额”)"
+  },
+  "room.err_over": {
+    "bylo": "房间“{{name}}”最多住 {{cap}} 人，现已分配 {{count}} 人。",
+    "ma_byc": "房间“{{name}}”最多住{{cap}}人，现已分配{{count}}人。",
+    "powod": "typografia: liczba / zmienna liczbowa i następujący po niej klasyfikator bez spacji (zasada 2 — jak w broszurze i na stronie wydarzenia: „5晚”, „200个名额”)"
+  },
+  "room.err_unassigned_one": {
+    "bylo": "请为所有参加者分配房间——还有 {{count}} 人未分配。",
+    "ma_byc": "请为所有参加者分配房间——还有{{count}}人未分配。",
+    "powod": "typografia: liczba / zmienna liczbowa i następujący po niej klasyfikator bez spacji (zasada 2 — jak w broszurze i na stronie wydarzenia: „5晚”, „200个名额”)"
+  },
+  "room.err_unassigned_other": {
+    "bylo": "请为所有参加者分配房间——还有 {{count}} 人未分配。",
+    "ma_byc": "请为所有参加者分配房间——还有{{count}}人未分配。",
+    "powod": "typografia: liczba / zmienna liczbowa i następujący po niej klasyfikator bez spacji (zasada 2 — jak w broszurze i na stronie wydarzenia: „5晚”, „200个名额”)"
+  },
+  "room.left_one": {
+    "bylo": "剩余 {{count}} 间",
+    "ma_byc": "剩余{{count}}间",
+    "powod": "typografia: liczba / zmienna liczbowa i następujący po niej klasyfikator bez spacji (zasada 2 — jak w broszurze i na stronie wydarzenia: „5晚”, „200个名额”)"
+  },
+  "room.left_other": {
+    "bylo": "剩余 {{count}} 间",
+    "ma_byc": "剩余{{count}}间",
+    "powod": "typografia: liczba / zmienna liczbowa i następujący po niej klasyfikator bez spacji (zasada 2 — jak w broszurze i na stronie wydarzenia: „5晚”, „200个名额”)"
+  },
+  "options.title": {
+    "bylo": "选项和同意",
+    "ma_byc": "选项与同意声明",
+    "powod": "„选项和同意” — urwane; „zgody” = 同意声明"
+  },
+  "options.discount_ok": {
+    "bylo": "✓ 已享受 {{pct}}% 优惠",
+    "ma_byc": "✓ 已减免{{pct}}%",
+    "powod": "„已享受 10% 优惠” bywa czytane jak „打一折”; 减免 jest jednoznaczne"
+  },
+  "options.rodo": {
+    "bylo": "我同意为组织培育避静而处理我的个人信息（GDPR）。",
+    "ma_byc": "我同意为组织培育避静而处理我的个人数据（GDPR）。",
+    "powod": "„personal data” w oficjalnym chińskim tekście RODO / GDPR = 个人数据"
+  },
+  "payment_method.online_tags": {
+    "bylo": "BLIK · 快速银行转账 (Tpay)",
+    "ma_byc": "BLIK · 快速银行转账（Tpay）",
+    "powod": "nawiasy pełnej szerokości (zasada 3)"
+  },
+  "summary.room_n": {
+    "bylo": "房间 {{n}}",
+    "ma_byc": "房间{{n}}",
+    "powod": "typografia: liczba / zmienna liczbowa i następujący po niej klasyfikator bez spacji (zasada 2 — jak w broszurze i na stronie wydarzenia: „5晚”, „200个名额”)"
+  },
+  "summary.cash_desc_1": {
+    "bylo": "您将在现场签到时以现金支付",
+    "ma_byc": "您将在现场报到时以现金支付",
+    "powod": "spójność: przyjazd / rejestracja na miejscu = 报到 (jak „报到处”), nie 签到"
+  },
+  "summary.operator_note": {
+    "bylo": "经 Executive Council 同意承办本次活动的机构：{{name}}",
+    "ma_byc": "活动承办方（经 Executive Council 同意）：{{name}}",
+    "powod": "poprzednie zdanie było trudne do zrozumienia (długa przydawka z angielską nazwą w środku)"
+  },
+  "success.guest_desc": {
+    "bylo": "邀请一位嘉宾——我们会给对方发送一封带有个人报名链接的邮件。",
+    "ma_byc": "邀请一位亲友——我们会给对方发送一封带有个人报名链接的邮件。",
+    "powod": "嘉宾 → 亲友 (patrz invite.invite_guest)"
+  },
+  "success.guest_cta": {
+    "bylo": "邀请嘉宾",
+    "ma_byc": "邀请亲友",
+    "powod": "jw."
+  },
+  "common.loading": {
+    "bylo": "加载中...",
+    "ma_byc": "加载中……",
+    "powod": "jw."
+  },
+  "draft.subtitle": {
+    "bylo": "您停在了第 {{step}} 步（共 {{total}} 步）。您的信息已保存，可以接着填写，无需重新开始。",
+    "ma_byc": "您停在了第{{step}}步（共{{total}}步）。您的信息已保存，可以接着填写，无需重新开始。",
+    "powod": "typografia: liczba / zmienna liczbowa i następujący po niej klasyfikator bez spacji (zasada 2 — jak w broszurze i na stronie wydarzenia: „5晚”, „200个名额”)"
+  },
+  "guest.page_title": {
+    "bylo": "邀请嘉宾",
+    "ma_byc": "邀请亲友",
+    "powod": "jw."
+  },
+  "guest.intro_register": {
+    "bylo": "您的嘉宾将收到我们发送的带有个人报名链接的邮件——信息已预先填好，只需选择房间和付款方式。",
+    "ma_byc": "您邀请的亲友将收到我们发送的邮件，内含个人报名链接——信息已预先填好，只需选择房间和付款方式。",
+    "powod": "jw."
+  },
+  "guest.intro_confirm": {
+    "bylo": "您的嘉宾将通过邮件收到个人邀请，并自行确认出席。",
+    "ma_byc": "您邀请的亲友将通过邮件收到个人邀请，并自行确认出席。",
+    "powod": "jw."
+  },
+  "guest.guest_data": {
+    "bylo": "嘉宾信息",
+    "ma_byc": "受邀人信息",
+    "powod": "jw."
+  },
+  "guest.consent": {
+    "bylo": "您嘉宾的信息仅提供给活动主办方（ICPE Mission），用于发送邀请和组织活动。请确认对方同意提供这些信息。",
+    "ma_byc": "受邀人的信息仅提供给活动主办方（ICPE Mission），用于发送邀请和组织活动。请确认对方同意提供这些信息。",
+    "powod": "jw."
+  },
+  "guest.your_guests": {
+    "bylo": "您的嘉宾",
+    "ma_byc": "您邀请的亲友",
+    "powod": "jw."
+  },
+  "guest.err_name": {
+    "bylo": "请填写嘉宾的名和姓。",
+    "ma_byc": "请填写受邀人的名和姓。",
+    "powod": "jw."
+  },
+  "guest.err_email": {
+    "bylo": "请填写嘉宾的有效电子邮箱。",
+    "ma_byc": "请填写受邀人的有效电子邮箱。",
+    "powod": "jw."
+  },
+  "guest.err_phone": {
+    "bylo": "请填写嘉宾的电话号码。",
+    "ma_byc": "请填写受邀人的电话号码。",
+    "powod": "jw."
+  },
+  "guest.ok_no_mail": {
+    "bylo": "{{name}} 已加入嘉宾名单。邀请邮件未自动发送——主办方将另行发送。",
+    "ma_byc": "{{name}} 已加入受邀名单。邀请邮件未自动发送——主办方将另行发送。",
+    "powod": "jw."
+  },
+  "guest.blocked_DISABLED": {
+    "bylo": "主办方尚未为本活动开启嘉宾邀请。",
+    "ma_byc": "主办方尚未为本活动开启邀请亲友功能。",
+    "powod": "jw."
+  },
+  "guest.blocked_NOT_CONFIRMED": {
+    "bylo": "您本人的出席确认后，才能邀请嘉宾。",
+    "ma_byc": "您本人的出席确认后，才能邀请亲友。",
+    "powod": "jw."
+  },
+  "guest.blocked_GUEST_CANNOT_INVITE": {
+    "bylo": "您是其他参加者的嘉宾——如需邀请更多嘉宾，请联系主办方。",
+    "ma_byc": "您是由其他参加者邀请的——如需再邀请他人，请联系主办方。",
+    "powod": "jw."
+  },
+  "guest.blocked_LIMIT": {
+    "bylo": "您已达到嘉宾上限（{{max}} 位）。撤回一份未确认的邀请即可空出名额。",
+    "ma_byc": "您已达到邀请人数上限（{{max}}位）。撤回一份未确认的邀请即可空出名额。",
+    "powod": "jw. + typografia"
+  },
+  "rsvp.see_you": {
+    "bylo": "{{title}} 见。",
+    "ma_byc": "期待在“{{title}}”与您相见。",
+    "powod": "„{{title}} 见。” — urwane, przy łacińskim tytule nieczytelne"
+  },
+  "rsvp.name_ph": {
+    "bylo": "例如：王小明",
+    "ma_byc": "例如：Xiaoming Wang",
+    "powod": "przykład w polu ma pokazywać zapis łaciński (pinyin), nie znaki chińskie — inaczej gość wpisze 王小明; kolejność „imię nazwisko” jak w automatycznym uzupełnianiu pierwszej osoby (firstName + lastName)"
+  },
+  "cash.desc": {
+    "bylo": "现场签到时请备好这笔金额（尽量准备零钱）。我们也已通过邮件发送给您。",
+    "ma_byc": "现场报到时请备好这笔现金（最好是正好的金额）。金额我们也已通过邮件发送给您。",
+    "powod": "błąd znaczenia: „exact change” = odliczona kwota, a „零钱” = drobne; + 报到"
+  },
+  "manage.payment_cash": {
+    "bylo": "签到时现金支付",
+    "ma_byc": "报到时现金支付",
+    "powod": "jw."
+  },
+  "leader.rest_desc": {
+    "bylo": "请将这笔金额带到报到处（尽量准备零钱）。两笔金额我们也已通过邮件发送给您。",
+    "ma_byc": "请将这笔金额带到报到处（最好是正好的金额）。两笔金额我们也已通过邮件发送给您。",
+    "powod": "jw. („零钱”)"
+  },
+  "pay.methods": {
+    "bylo": "BLIK · 快速银行转账 (Tpay)",
+    "ma_byc": "BLIK · 快速银行转账（Tpay）",
+    "powod": "jw."
+  },
+  "pay.method.card": {
+    "bylo": "银行卡 (Stripe)",
+    "ma_byc": "银行卡（Stripe）",
+    "powod": "jw."
+  },
+  "pay.method.tpay": {
+    "bylo": "BLIK · 快速银行转账 (Tpay)",
+    "ma_byc": "BLIK · 快速银行转账（Tpay）",
+    "powod": "jw."
+  },
+  "pay.card.currency_note": {
+    "bylo": "将以{{currency}}扣款。如果您的银行卡使用其他货币，银行可能收取货币转换费。",
+    "ma_byc": "将以 {{currency}} 扣款。如果您的银行卡使用其他货币，银行可能收取货币转换费。",
+    "powod": "spacje wokół kodu waluty (zasada 1)"
+  },
+  "lp.limited_left": {
+    "bylo": "数量有限：剩余 {{left}} / {{total}}",
+    "ma_byc": "数量有限：剩余{{left}} / {{total}}",
+    "powod": "typografia: liczba / zmienna liczbowa i następujący po niej klasyfikator bez spacji (zasada 2 — jak w broszurze i na stronie wydarzenia: „5晚”, „200个名额”)"
+  },
+  "lp.whole_plus": {
+    "bylo": "整体包用 + 每人 {{extra}}",
+    "ma_byc": "整栋包用 + 每人 {{extra}}",
+    "powod": "„整体包用” nie jest naturalne; w broszurze „每栋 + 餐费每人”"
+  },
+  "lp.option": {
+    "bylo": "选择",
+    "ma_byc": "选项",
+    "powod": "nagłówek kolumny tabeli cen: rzeczownik „选项”, nie czasownik „选择”"
+  },
+  "lp.children_note_room": {
+    "bylo": "以上为「{{room}}」的价格。年龄以活动第一天的周岁计算。",
+    "ma_byc": "以上为“{{room}}”的价格。年龄以活动第一天的周岁计算。",
+    "powod": "cudzysłowy “ ” jak w całym interfejsie (zamiast 「」)"
+  },
+  "lp.instalment": {
+    "bylo": "分期付款",
+    "ma_byc": "分期款",
+    "powod": "zapasowa nazwa pojedynczej raty („Instalment”), nie „płatność ratalna” jako usługa"
+  },
+  "lp.deposit_higher": {
+    "bylo": "订金 {{pct}}%：{{rooms}}。",
+    "ma_byc": "以下住宿类型的定金为{{pct}}%：{{rooms}}。",
+    "powod": "niespójność 订金 / 定金 — przyjęto 定金 (= zadatek, bezzwrotny; tak w nazwach rat z systemu); pełne zdanie zamiast równoważnika"
+  },
+  "_wyniki_kontroli_programowej": {
+    "komplet_kluczy": "zh.json ma wszystkie klucze en.json (0 brakujących, 0 nadmiarowych): 691 w wersji z repozytorium (HEAD) i 700 po dodaniu 18.12.2026 dziewięciu kluczy decl.* przez równoległą zmianę (deklaracje udziału) — te nowe teksty też są kompletne i poprawne; drobna sugestia: w mailu „参加意向 — …” lepiej z dwukropkiem „参加意向：…”. pl.json ma 12 kluczy więcej — wyłącznie polskie formy liczby (_few / _many), których chiński nie potrzebuje.",
+    "zmienne": "zmienne {{…}} zgodne z en.json we wszystkich kluczach (przed poprawkami i po nich).",
+    "znaki_tradycyjne": "0 — każdy znak chiński pliku mieści się w GB2312 (zestaw uproszczony). To samo sprawdzenie przeszły: teksty zh maili, shared/src/{addons,pricing,paymentPlan,diets}.ts i docs/22-landing-united-in-mission.json.",
+    "identyczne_z_en": "poza desk.* (recepcja — celowo EN, 116 kluczy): landing.pill, landing.place_addr, landing.level_range, options.transport_price, options.rodo_link (GDPR), summary.swift, admin.org — wszystkie to nazwy własne, adresy albo same zmienne; nic do tłumaczenia.",
+    "formy_liczby": "chiński ma jedną formę (Intl.PluralRules → other); plik ma pary _one / _other o tej samej treści — poprawnie.",
+    "dlugosc_przyciskow": "żaden tekst przycisku nie jest szerszy od angielskiego (liczone: znak chiński = 2, łaciński = 1); najdłuższe: „我来为他们分配房间” (18 vs 26 EN), „是的，他们不需要住宿” (20 vs 30 EN).",
+    "liczba_poprawek": {
+      "merytoryczne_i_terminologiczne": 63,
+      "typograficzne_automatyczne": 19
+    }
+  },
+  "_slowniczek": [
+    {
+      "pl": "rekolekcje",
+      "en": "retreat",
+      "zh": "避静"
+    },
+    {
+      "pl": "wyjazd formacyjny / formacja",
+      "en": "formation retreat / formation",
+      "zh": "培育避静 / 培育"
+    },
+    {
+      "pl": "Msza Święta, Eucharystia",
+      "en": "Mass, Eucharist",
+      "zh": "弥撒"
+    },
+    {
+      "pl": "adoracja",
+      "en": "adoration",
+      "zh": "朝拜圣体"
+    },
+    {
+      "pl": "uwielbienie",
+      "en": "worship",
+      "zh": "敬拜赞美"
+    },
+    {
+      "pl": "wspólnota (grupa)",
+      "en": "community",
+      "zh": "团体"
+    },
+    {
+      "pl": "wspólnota (bycie razem)",
+      "en": "fellowship, community",
+      "zh": "共融"
+    },
+    {
+      "pl": "ewangelizacja / akcja ewangelizacyjna",
+      "en": "evangelisation / outreach",
+      "zh": "福传 / 福传行动"
+    },
+    {
+      "pl": "ksiądz, kapłan",
+      "en": "priest, Fr.",
+      "zh": "神父（称呼）/ 司铎（身份）"
+    },
+    {
+      "pl": "kardynał / arcybiskup",
+      "en": "cardinal / archbishop",
+      "zh": "枢机 / 总主教"
+    },
+    {
+      "pl": "klerycy (formacja seminaryjna)",
+      "en": "seminarians",
+      "zh": "修生"
+    },
+    {
+      "pl": "modlitwa o uzdrowienie",
+      "en": "healing prayer",
+      "zh": "医治祈祷"
+    },
+    {
+      "pl": "parafia",
+      "en": "parish",
+      "zh": "堂区"
+    },
+    {
+      "pl": "niedziela",
+      "en": "Sunday",
+      "zh": "主日"
+    },
+    {
+      "pl": "Bóg / błogosławieństwo w podpisie",
+      "en": "God bless",
+      "zh": "天主 / 愿天主祝福您"
+    },
+    {
+      "pl": "zapisy, zgłoszenie",
+      "en": "registration",
+      "zh": "报名"
+    },
+    {
+      "pl": "formularz zgłoszenia",
+      "en": "registration form",
+      "zh": "报名表"
+    },
+    {
+      "pl": "numer zgłoszenia",
+      "en": "registration number",
+      "zh": "报名编号"
+    },
+    {
+      "pl": "uczestnik",
+      "en": "participant",
+      "zh": "参加者"
+    },
+    {
+      "pl": "organizator",
+      "en": "organiser",
+      "zh": "主办方"
+    },
+    {
+      "pl": "lista oczekujących",
+      "en": "waiting list",
+      "zh": "候补名单"
+    },
+    {
+      "pl": "gość (osoba zaproszona przez uczestnika)",
+      "en": "guest (plus-one)",
+      "zh": "亲友 / 受邀人"
+    },
+    {
+      "pl": "gość (event na zaproszenie), goście specjalni, prelegenci",
+      "en": "invited guest, special guest, speaker",
+      "zh": "受邀嘉宾、特邀嘉宾、主讲嘉宾"
+    },
+    {
+      "pl": "zadatek",
+      "en": "deposit",
+      "zh": "定金"
+    },
+    {
+      "pl": "rata / II rata / dopłata",
+      "en": "instalment / second instalment / balance",
+      "zh": "分期款 / 第二期 / 尾款"
+    },
+    {
+      "pl": "harmonogram wpłat",
+      "en": "payment schedule",
+      "zh": "付款时间表"
+    },
+    {
+      "pl": "przelew bankowy / tytuł przelewu",
+      "en": "bank transfer / payment reference",
+      "zh": "银行转账 / 转账附言"
+    },
+    {
+      "pl": "płatność kartą",
+      "en": "card payment",
+      "zh": "银行卡支付"
+    },
+    {
+      "pl": "darowizna",
+      "en": "donation",
+      "zh": "捐款"
+    },
+    {
+      "pl": "nocleg / typ pokoju",
+      "en": "accommodation / room type",
+      "zh": "住宿 / 房型"
+    },
+    {
+      "pl": "miejsce w pokoju z innymi / pokój dla dwóch osób / pokój jednoosobowy / domek na wyłączność",
+      "en": "place in a shared room / room for two / single room / private cabin",
+      "zh": "多人房床位 / 双人房 / 单人房 / 整栋小木屋"
+    },
+    {
+      "pl": "pełne wyżywienie",
+      "en": "full board",
+      "zh": "一日三餐"
+    },
+    {
+      "pl": "dostawka / łóżeczko turystyczne",
+      "en": "extra bed / travel cot",
+      "zh": "加床 / 婴儿旅行床"
+    },
+    {
+      "pl": "dodatki",
+      "en": "extras",
+      "zh": "附加项目"
+    },
+    {
+      "pl": "rejestracja na miejscu (przyjazd)",
+      "en": "check-in on site, registration desk",
+      "zh": "报到 / 报到处"
+    },
+    {
+      "pl": "dieta: bez mięsa / wegańska / bez glutenu / bez mleka",
+      "en": "no meat / vegan / gluten-free / dairy-free",
+      "zh": "不含肉类（素食）/ 纯素 / 无麸质 / 不含乳制品"
+    },
+    {
+      "pl": "zgoda RODO / dane osobowe",
+      "en": "GDPR consent / personal data",
+      "zh": "同意声明 / 个人数据"
+    }
+  ]
+}

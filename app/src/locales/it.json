@@ -256,7 +256,7 @@
     "bedding": "Biancheria e asciugamano",
     "bedding_price": "+15 PLN/persona",
     "discount_label": "Codice sconto",
-    "discount_placeholder": "es. ICPE10",
+    "discount_placeholder": "Inserisci il codice, se ne hai uno",
     "discount_apply": "Applica",
     "discount_ok": "✓ Sconto −{{pct}}% applicato",
     "discount_err": "Codice non valido",
@@ -299,7 +299,7 @@
     "participants_fee": "Quote partecipanti (acconto + pasti)",
     "accommodation": "Alloggio",
     "extras": "Opzioni aggiuntive",
-    "discount": "Sconto (ICPE10)",
+    "discount": "Sconto (codice)",
     "total": "Totale da pagare",
     "pay_now": "Paga ora · {{amount}}",
     "payment_secure": "🔒 Pagamento gestito da Tpay · BLIK / bonifico rapido",
@@ -799,5 +799,16 @@
     "due_by": "entro il {{date}}",
     "deposit_higher": "Caparra del {{pct}}% per: {{rooms}}.",
     "skip": "Vai al contenuto"
+  },
+  "decl": {
+    "title": "Evento collegato",
+    "saved": "Salvato.",
+    "save_error": "Salvataggio non riuscito. Riprova.",
+    "save_forbidden": "Non è più possibile modificare questa adesione in autonomia. Scrivi all'organizzatore.",
+    "lock_DEADLINE": "Il termine per la modifica in autonomia è scaduto ({{date}}). Per modificare l'adesione, scrivi all'organizzatore.",
+    "lock_CANCELLED": "L'iscrizione è stata annullata: l'adesione non può essere modificata.",
+    "lock_DISABLED": "Al momento non è possibile modificare questa adesione. Scrivi all'organizzatore.",
+    "change_until": "L'adesione non è vincolante. Puoi modificarla fino al {{date}}: la modifica viene salvata subito.",
+    "change_anytime": "L'adesione non è vincolante. Puoi modificarla in qualsiasi momento: la modifica viene salvata subito."
   }
 }

@@ -62,12 +62,18 @@ test('konfiguracja per-event: inne progi i ceny', () => {
   assert.equal(r.total, 240);
 });
 
+test('domyślny cennik nie ma żadnego kodu rabatowego (ICPE10 nie działa sam z siebie)', () => {
+  assert.deepEqual(DEFAULT_PRICING.discountCodes, {});
+  const r = computePrice({ rooms: [], withoutRoom: [{ type: 'adult', age: 30 }], discountCode: 'ICPE10' });
+  assert.equal(r.discount, 0);
+});
+
 test('opcje + rabat % od sumy', () => {
   const r = computePrice({
     rooms: [{ roomId: 'double', participants: [{ type: 'adult', age: 30 }, { type: 'adult', age: 31 }] }],
     options: { transport: true, bedding: true },
     discountCode: 'icpe10',
-  });
+  }, { ...DEFAULT_PRICING, discountCodes: { ICPE10: 0.1 } });
   // 2 × (50+80+80)=420 ; opcje: 40 + 15×2=30 → 70 ; subtotal 490 ; rabat 49 ; total 441
   assert.equal(r.subtotal, 490);
   assert.equal(r.discount, 49);
@@ -208,7 +214,7 @@ test('trzy zniżki osobno: nocleg −100%, formacja −50%, wyżywienie bez zni�
 
 test('darowizna: doliczana po rabatach i korekcie, tylko gdy event ją włączył', () => {
   const people = [{ type: 'adult' as const, age: 30 }, { type: 'adult' as const, age: 30 }];
-  const on: PricingConfig = { ...DEFAULT_PRICING, donationEnabled: true };
+  const on: PricingConfig = { ...DEFAULT_PRICING, donationEnabled: true, discountCodes: { ICPE10: 0.1 } };
   const off = computePrice({ rooms: [], withoutRoom: people, options: { donation: 100 } });
   assert.equal(off.total, 260);
   assert.equal(off.donation, undefined);

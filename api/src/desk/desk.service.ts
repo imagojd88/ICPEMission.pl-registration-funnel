@@ -3,6 +3,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { PaymentPlanService, summarize } from '../registrations/payment-plan.service';
 import { DESK_REQUEST_KINDS, DeskScope, EVENT_STAFF_ROLE, PricingConfig, effectiveDeskScopes, warsawDate, displayDietary, eventAddons, addonLines } from '../shared';
 import type { DeskActor } from './desk-auth.guard';
+import { readDeclarationsConfig } from '../declarations/declarations.store';
+import { isDeclared, pickDeclarationText, type DeclarationDef } from '../shared';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
@@ -37,7 +39,7 @@ interface RegRow {
   keyIssuedBy: string | null;
   keyReturnedAt: Date | null;
   keyReturnedBy: string | null;
-  participants: Array<{ id: string; type: string; firstName: string; lastName: string; age: number | null; dietary: string | null }>;
+  participants: Array<{ id: string; type: string; firstName: string; lastName: string; age: number | null; dietary: string | null; declarations?: unknown }>;
   requests: Array<{ id: string; participantId: string | null; kind: string; note: string; status: string; createdBy: string; createdAt: Date; resolvedBy: string | null; resolvedAt: Date | null }>;
 }
 
@@ -62,7 +64,7 @@ const REG_SELECT = {
   keyReturnedAt: true,
   keyReturnedBy: true,
   participants: {
-    select: { id: true, type: true, firstName: true, lastName: true, age: true, dietary: true },
+    select: { id: true, type: true, firstName: true, lastName: true, age: true, dietary: true, declarations: true },
     orderBy: { createdAt: 'asc' },
   },
   requests: {
@@ -137,7 +139,7 @@ export class DeskService {
    *  - kwoty wyłącznie z zakresem `payments` (bez rozbicia ceny, bez darowizn),
    *  - bez tokenów (editToken), opcji wyceny, kodów rabatowych, statusów płatności online.
    */
-  private toDesk(r: RegRow, cfg: PricingConfig | null, paid: number, scopes: DeskScope[], today: string) {
+  private toDesk(r: RegRow, cfg: PricingConfig | null, paid: number, scopes: DeskScope[], today: string, declDefs: DeclarationDef[] = []) {
     const c = (r.contact ?? {}) as { firstName?: string; lastName?: string; email?: string; phone?: string };
     const money = scopes.includes('payments')
       ? (() => {
@@ -151,7 +153,12 @@ export class DeskService {
       contact: { firstName: c.firstName ?? '', lastName: c.lastName ?? '', email: c.email ?? '', phone: c.phone ?? '' },
       people: r.participants.map((p) => {
         const child = p.type === 'CHILD' || (p.age !== null && p.age < 18);
-        return { id: p.id, firstName: p.firstName, lastName: p.lastName, child, age: child ? p.age : null, diet: displayDietary(p.dietary) || null };
+        // „Deklaracje udziału” (np. ewangelizacja po rekolekcjach) — tylko odczyt: etykiety (PL) deklaracji z „tak”.
+        const declared = declDefs.filter((d) => isDeclared(p.declarations, d.id)).map((d) => pickDeclarationText(d.label, 'pl') || d.id);
+        return {
+          id: p.id, firstName: p.firstName, lastName: p.lastName, child, age: child ? p.age : null, diet: displayDietary(p.dietary) || null,
+          ...(declared.length ? { declared } : {}),
+        };
       }),
       dietaryNotes: r.dietaryNotes ?? null,
       // Zamówione dodatki z limitem (np. dostawka, łóżeczko) — tylko do odczytu; nazwy w językach eventu.
@@ -194,8 +201,9 @@ export class DeskService {
     const withMoney = actor.scopes.includes('payments');
     const paid = withMoney ? await this.paymentPlan.paidMap({ instanceId }) : new Map<string, { paid: number; partial: boolean }>();
     const today = warsawDate();
+    const declDefs = (await readDeclarationsConfig(this.prisma, instanceId)).items;
     const rows = regs
-      .map((r) => this.toDesk(r, cfg, paid.get(r.id)?.paid ?? 0, actor.scopes, today))
+      .map((r) => this.toDesk(r, cfg, paid.get(r.id)?.paid ?? 0, actor.scopes, today, declDefs))
       .sort((a, b) => `${a.contact.lastName} ${a.contact.firstName}`.localeCompare(`${b.contact.lastName} ${b.contact.firstName}`, 'pl'));
 
     const baseCur = cfg?.currency ?? 'PLN';
@@ -254,7 +262,7 @@ export class DeskService {
       cfg = (inst?.pricingConfig ?? null) as PricingConfig | null;
       paid = (await this.paymentPlan.paidMap({ id: registrationId })).get(registrationId)?.paid ?? 0;
     }
-    return this.toDesk(r, cfg, paid, actor.scopes, warsawDate());
+    return this.toDesk(r, cfg, paid, actor.scopes, warsawDate(), (await readDeclarationsConfig(this.prisma, instanceId)).items);
   }
 
   // ── Przyjazd ───────────────────────────────────────────────────────────────

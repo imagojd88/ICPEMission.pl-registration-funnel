@@ -18,7 +18,7 @@
  * przepisujemy dosłownie z interfejsu, w cudzysłowach „…”.
  */
 
-export const HELP_UPDATED = '2026-12-17'
+export const HELP_UPDATED = '2026-12-18'
 
 export type HelpBlock =
   | { type: 'p'; text: string }
@@ -806,6 +806,45 @@ export const HELP_SECTIONS: HelpSection[] = [
           ] },
         ],
       },
+      {
+        id: 'eventy-deklaracje-udzialu',
+        title: 'Deklaracja udziału w wydarzeniu towarzyszącym (np. ewangelizacja po rekolekcjach)',
+        blocks: [
+          { type: 'p', text: 'Wydarzenie może mieć opcjonalne pole wyboru przy każdym uczestniku, np. „Chcę wziąć udział w akcji ewangelizacyjnej po rekolekcjach (27–29.08)”. To niezobowiązująca deklaracja zainteresowania: nie zmienia ceny, liczby miejsc, pokoi ani harmonogramu wpłat i nie wiąże się z żadną opłatą.' },
+          { type: 'p', text: 'Włączenie:' },
+          { type: 'steps', items: [
+            '„Eventy” ▸ „Edytuj” przy wydarzeniu ▸ sekcja „Wydarzenie towarzyszące (deklaracja udziału)” (nad „Ekran na żywo”).',
+            'Kliknij „Wstaw treść: ewangelizacja po United In Mission (27–29.08.2027)” — wypełni etykietę i opis w pięciu językach — albo „Dodaj deklarację” i wpisz własną treść. Języki przełączasz zakładkami „Polski”, „English”, „Italiano”, „한국어”, „中文”.',
+            'Opcjonalnie ustaw „Gość może sam zmieniać do (włącznie)”.',
+            'Zaznacz „Włączona (widoczna w formularzu i na stronie zgłoszenia)”.',
+            'Kliknij „Zapisz deklaracje”. Ta sekcja ma własny przycisk — „Zapisz zmiany” jej nie zapisuje.',
+          ] },
+          { type: 'list', items: [
+            'W formularzu zapisów pole jest w kroku „Preferencje i alergie”: przy zgłoszeniu jednej osoby jedno pole, przy rodzinie — osobne pole przy każdej osobie (także przy dzieciach; decyduje rodzic). Domyślnie nic nie jest zaznaczone.',
+            'Brak etykiety w języku gościa: gość widzi wersję angielską, a gdy jej nie ma — polską.',
+            'Gość zmienia deklarację na swojej stronie zgłoszenia (sekcja „Wydarzenie towarzyszące”): przełącznik przy każdej osobie, zapis od razu. Działa też dla zgłoszeń złożonych przed włączeniem deklaracji i dla zgłoszeń opłaconych.',
+            'Link do strony zgłoszenia jest w mailu potwierdzającym zgłoszenie płatnego wydarzenia oraz w mailach o wpłatach i przypomnieniach o ratach. System nie wysyła osobnych zaproszeń do deklaracji ani maila po każdej zmianie. Jeśli chcesz przypomnieć o deklaracji, napisz do gości z własnego programu pocztowego („Zgłoszenia” ▸ zaznacz ▸ „Napisz e-mail…”) i poproś, żeby otworzyli link ze swojego maila potwierdzającego. Link pojedynczego gościa skopiujesz w szczegółach zgłoszenia („Kopiuj link”).',
+            'Mail potwierdzający zgłoszenie ma wiersz „Deklaracja udziału — …” z imionami osób, które zadeklarowały udział, i link do zmiany. Gdy nikt nie zaznaczył pola, mail informuje, że można to zrobić później.',
+            'Po terminie z pola „Gość może sam zmieniać do” gość widzi deklarację tylko do odczytu z prośbą o kontakt z organizatorem, a w formularzu nowych zapisów pola już nie ma. Zgłoszenia anulowanego gość nie zmieni.',
+            'Administrator zmienia deklarację zawsze: „Zgłoszenia” ▸ zgłoszenie ▸ „Edytuj zgłoszenie” ▸ pole pod uczestnikiem. Zmiana dostaje znacznik „zmienił admin”.',
+          ] },
+          { type: 'p', text: 'Lista chętnych:' },
+          { type: 'steps', items: [
+            '„Zgłoszenia” ▸ wybierz wydarzenie ▸ przycisk „Deklaracje udziału (liczba)” obok „Diety i dodatki”. Przycisk jest widoczny tylko, gdy wydarzenie ma deklarację.',
+            'Tabela pokazuje: imię i nazwisko, kraj, zgłaszającego, jego e-mail i telefon, język zgłoszenia oraz datę i źródło ostatniej zmiany.',
+            '„Eksport listy chętnych (CSV)” pobiera tę listę. „Pokaż na liście tylko zgłoszenia z deklaracją” zawęża listę zgłoszeń pod spodem.',
+          ] },
+          { type: 'list', items: [
+            'Liczone są osoby z aktywnych zgłoszeń — bez anulowanych i bez listy rezerwowej.',
+            'Na liście zgłoszeń w kolumnie „Osoby” widać „✓ deklaracja: N”, a w szczegółach zgłoszenia — znacznik przy każdej osobie.',
+            'Zwykły „Eksport CSV” zgłoszeń ma na końcu kolumnę „Deklaracje udziału”.',
+            'Recepcja widzi deklarację przy osobie tylko do odczytu.',
+            'Wyłączenie deklaracji albo usunięcie jej z listy ukrywa pole przed gośćmi, ale nie kasuje zapisanych odpowiedzi.',
+          ] },
+          { type: 'note', tone: 'warn', text: 'Deklaracja udziału w ewangelizacji mówi o przekonaniach religijnych danej osoby. Lista jest tylko w panelu i w pobranym pliku CSV — nie trafia do statystyk odwiedzin, na „Ekran na żywo” ani na stronę wydarzenia. Plik przekazuj wyłącznie osobom, które organizują to wydarzenie.' },
+          { type: 'note', tone: 'info', text: 'Wydarzenia „na zaproszenie” i spotkania RSVP nie mają tej sekcji.' },
+        ],
+      },
     ],
   },
 
@@ -845,7 +884,7 @@ export const HELP_SECTIONS: HelpSection[] = [
             'Tylko wybrane: zaznacz zgłoszenia polami wyboru i kliknij „Eksport CSV” w pasku zaznaczenia.',
             'Plik `zgloszenia-<event>-<data>.csv` zapisuje się w folderze pobranych. Otwórz go w Excelu — polskie znaki i kolumny układają się same.',
           ] },
-          { type: 'p', text: 'Kolumny pliku: numer zgłoszenia, data, status, płatność, imię, nazwisko, e-mail, telefon, kraj, język, adres, parafia, wspólnota, liczba osób, uczestnicy (imię i nazwisko, wiek, typ), diety uczestników, pokoje, numer pokoju, uwagi do pokoju, kwota, wpłacono, pozostało, waluta, metoda, operator lub źródło wpłat, darowizna, kod rabatowy, uwagi / dieta, przyjazd, dodatki.' },
+          { type: 'p', text: 'Kolumny pliku: numer zgłoszenia, data, status, płatność, imię, nazwisko, e-mail, telefon, kraj, język, adres, parafia, wspólnota, liczba osób, uczestnicy (imię i nazwisko, wiek, typ), diety uczestników, pokoje, numer pokoju, uwagi do pokoju, kwota, wpłacono, pozostało, waluta, metoda, operator lub źródło wpłat, darowizna, kod rabatowy, uwagi / dieta, przyjazd, dodatki, deklaracje udziału.' },
           { type: 'list', items: [
             'Plik powstaje w przeglądarce z danych widocznych w panelu — nic nie jest wysyłane na zewnątrz.',
             'Zaznaczenie obejmuje też zgłoszenia ukryte przez filtr; pasek pokazuje, ile ich jest. Po zmianie eventu zaznaczenie się czyści.',
@@ -870,6 +909,29 @@ export const HELP_SECTIONS: HelpSection[] = [
             'Osoba z kilkoma dietami jest w jednym wierszu łączonym, np. „Bez glutenu + Bez mleka”.',
             'Skopiowane podsumowanie zawiera: nazwę wydarzenia, termin, stan na dzień, liczby (z nazwami diet używanymi przez ośrodek) i treść alergii bez imion i nazwisk. Lista imienna jest tylko w panelu i w pliku CSV.',
             'Sekcja „Dodatki z limitem” pokazuje: zamówiono / limit oraz zgłoszenia w kolejności zamówienia; pozycje ponad limit są oznaczone.',
+            'Plik CSV zawiera dane osobowe, także dzieci. Przekazuj go tylko osobom, które muszą go mieć.',
+          ] },
+        ],
+      },
+      {
+        id: 'zgloszenia-noclegi-posilki',
+        title: 'Noclegi i posiłki — zestawienie dla ośrodka',
+        blocks: [
+          { type: 'p', text: 'Liczby noclegów i wyżywienia do wysłania ośrodkowi oraz lista imienna pokoi. Działa tak samo jak „Diety i dodatki” i liczy z tej samej listy zgłoszeń.' },
+          { type: 'steps', items: [
+            '„Zgłoszenia” ▸ wybierz wydarzenie ▸ kliknij „Noclegi i posiłki” obok przycisku „Diety i dodatki”.',
+            'Tabela „Noclegi wg typu zakwaterowania”: dla każdego typu (np. domek na wyłączność, pokój dla małżeństwa) liczba zarezerwowanych pokoi / domków wobec limitu, wolne, osoby w grupach wiekowych i osobonoce. Na dole wiersz „Bez noclegu” i „Suma kontrolna”.',
+            'Tabela „Wyżywienie”: wszyscy uczestnicy w grupach wiekowych; przy noclegu opcjonalnym także podział na nocujących i osoby tylko w ciągu dnia.',
+            'Lista imienna: każdy zarezerwowany pokój z osobami, numerem pokoju i uwagami z zakładki „Zakwaterowanie”. Pole „tylko bez numeru pokoju” pokazuje, komu jeszcze nie przydzielono pokoju.',
+            'Kliknij „Kopiuj podsumowanie” i wklej tekst do e-maila do ośrodka (same liczby, bez nazwisk). Pełne dane z listą imienną: „Eksport CSV” (plik „noclegi-…csv”, otwiera się w Excelu).',
+          ] },
+          { type: 'list', items: [
+            'Liczone są osoby z aktywnych zgłoszeń — bez anulowanych i bez listy rezerwowej. Suma kontrolna równa się sumie w „Dietach i dodatkach”.',
+            'Grupy wiekowe biorą się z progów „Zniżki wiekowe (dzieci)” wydarzenia. Dzieci są liczone w pokojach i na wyżywieniu także wtedy, gdy nie płacą.',
+            'Osobonoce = osoby nocujące × liczba nocy z cennika. System nie zapisuje częściowych pobytów — każdy nocuje i je przez cały pobyt.',
+            '„Wolne” = limit z cennika − zarezerwowane. Pokoje zablokowane dla gości specjalnych, których jeszcze nikt nie dostał, są tu liczone jako wolne (w zapisie publicznym nie są dostępne).',
+            'Numer pokoju wpisujesz w zakładce „Zakwaterowanie” — jeden wpis na zgłoszenie; gdy zgłoszenie ma kilka pokoi, wpisz np. „H12, H13”. Skład pokoi zmienisz w „Edytuj zgłoszenie”.',
+            'Dostawki i łóżeczka (dodatki z limitem) są w skopiowanym podsumowaniu i w CSV; kolejność zamówień — w „Dietach i dodatkach”.',
             'Plik CSV zawiera dane osobowe, także dzieci. Przekazuj go tylko osobom, które muszą go mieć.',
           ] },
         ],

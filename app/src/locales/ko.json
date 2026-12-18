@@ -252,7 +252,7 @@
     "bedding": "침구 및 수건",
     "bedding_price": "+15 PLN/1인",
     "discount_label": "할인 코드",
-    "discount_placeholder": "예: ICPE10",
+    "discount_placeholder": "코드가 있으면 입력하세요",
     "discount_apply": "적용",
     "discount_ok": "✓ {{pct}}% 할인이 적용되었습니다",
     "discount_err": "유효하지 않은 코드",
@@ -295,7 +295,7 @@
     "participants_fee": "참가비 (예약금 + 식사)",
     "accommodation": "숙박",
     "extras": "추가 옵션",
-    "discount": "할인 (ICPE10)",
+    "discount": "할인 (코드)",
     "total": "총 결제 금액",
     "pay_now": "지금 결제 · {{amount}}",
     "payment_secure": "🔒 Tpay 결제 · BLIK / 빠른 계좌이체",
@@ -794,5 +794,16 @@
     "due_by": "{{date}}까지",
     "deposit_higher": "계약금 {{pct}}%: {{rooms}}.",
     "skip": "본문으로 건너뛰기"
+  },
+  "decl": {
+    "title": "부대 행사",
+    "saved": "저장되었습니다.",
+    "save_error": "저장하지 못했습니다. 다시 시도해 주세요.",
+    "save_forbidden": "이제 직접 변경하실 수 없습니다. 주최 측에 문의해 주세요.",
+    "lock_DEADLINE": "직접 변경할 수 있는 기한이 지났습니다({{date}}). 변경하시려면 주최 측에 문의해 주세요.",
+    "lock_CANCELLED": "신청이 취소되어 참여 의사를 변경할 수 없습니다.",
+    "lock_DISABLED": "지금은 변경할 수 없습니다. 주최 측에 문의해 주세요.",
+    "change_until": "이 의사 표시는 의무가 아닙니다. {{date}}까지 변경할 수 있으며, 변경 내용은 바로 저장됩니다.",
+    "change_anytime": "이 의사 표시는 의무가 아닙니다. 언제든지 변경할 수 있으며, 변경 내용은 바로 저장됩니다."
   }
 }

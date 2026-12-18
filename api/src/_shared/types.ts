@@ -52,6 +52,12 @@ export interface ParticipantDto {
   age: number;
   gender: Gender;
   dietary?: string;
+  /**
+   * „Deklaracje udziału” w wydarzeniach towarzyszących (np. ewangelizacja po rekolekcjach) — `declarations.ts`.
+   * Wejście (rejestracja, edycja admina): id deklaracji → `true` / `false`.
+   * Wyjście (panel, Personal OS): id deklaracji → `{ on, at, by }`; pole tylko, gdy uczestnik ma jakiś wpis.
+   */
+  declarations?: Record<string, boolean | { on: boolean; at: string; by: 'guest' | 'admin' }>;
 }
 
 export interface RoomTypeDto {

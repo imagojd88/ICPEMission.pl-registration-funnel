@@ -252,7 +252,7 @@
     "bedding": "Bedding and towel",
     "bedding_price": "+15 PLN/person",
     "discount_label": "Discount code",
-    "discount_placeholder": "e.g. ICPE10",
+    "discount_placeholder": "Enter your code, if you have one",
     "discount_apply": "Apply",
     "discount_ok": "✓ Discount −{{pct}}% applied",
     "discount_err": "Invalid code",
@@ -295,7 +295,7 @@
     "participants_fee": "Participant fees (deposit + meals)",
     "accommodation": "Accommodation",
     "extras": "Additional options",
-    "discount": "Discount (ICPE10)",
+    "discount": "Discount (code)",
     "total": "Total to pay",
     "pay_now": "Pay now · {{amount}}",
     "payment_secure": "🔒 Payment processed by Tpay · BLIK / fast bank transfer",
@@ -794,5 +794,16 @@
     "due_by": "by {{date}}",
     "deposit_higher": "Deposit of {{pct}}% for: {{rooms}}.",
     "skip": "Skip to content"
+  },
+  "decl": {
+    "title": "Accompanying event",
+    "saved": "Saved.",
+    "save_error": "Could not save. Please try again.",
+    "save_forbidden": "You can no longer change this yourself. Please contact the organiser.",
+    "lock_DEADLINE": "The deadline for changing this yourself has passed ({{date}}). To change it, please contact the organiser.",
+    "lock_CANCELLED": "This registration has been cancelled — the declaration cannot be changed.",
+    "lock_DISABLED": "This cannot be changed right now. Please contact the organiser.",
+    "change_until": "This is non-binding. You can change it until {{date}} — changes are saved straight away.",
+    "change_anytime": "This is non-binding. You can change it at any time — changes are saved straight away."
   }
 }

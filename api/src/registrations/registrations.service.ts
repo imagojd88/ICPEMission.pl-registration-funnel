@@ -16,6 +16,8 @@ import type { MailAccommodation } from '../notifications/notifications.service';
 import { assertRoomStock, instanceRoomAvailability } from './room-stock';
 import { assertAddonStock, lockInstanceStock } from './addon-stock';
 import { LeadsService } from './leads.service';
+import { applyDeclarationChoice, cleanDeclarationChoice, declarationOpenForGuest, declaredLines, matchPreviousDeclarations, publicDeclarations } from '../shared';
+import { declarationsField, guestDeclarationsView, readDeclarationsConfig } from '../declarations/declarations.store';
 
 type RoomsInput = Array<{ roomId: string; participantIndexes: number[] }>;
 
@@ -264,6 +266,15 @@ export class RegistrationsService {
 
     const editToken = uuid();
 
+    // „Deklaracje udziału” (np. ewangelizacja po rekolekcjach) — per uczestnik, tylko deklaracje włączone w evencie
+    // i przed terminem zmian. Nie wchodzą do wyceny, limitów ani pokoi. Event bez deklaracji: nic się nie zmienia
+    // (uczestnik zapisuje się bez pola `declarations`).
+    const declDefs = publicDeclarations(await readDeclarationsConfig(this.prisma, dto.instanceId));
+    const declOpen = declDefs.filter((d) => declarationOpenForGuest(d));
+    const declNow = new Date().toISOString();
+    const declFor = (p: { declarations?: unknown }) =>
+      declOpen.length ? applyDeclarationChoice(null, cleanDeclarationChoice(p.declarations, declOpen), 'guest', declNow).next : null;
+
     const createArgs = {
       data: {
         instanceId: dto.instanceId,
@@ -288,6 +299,7 @@ export class RegistrationsService {
             age: p.age,
             gender: (p.gender === 'F' ? 'FEMALE' : p.gender === 'M' ? 'MALE' : 'OTHER') as 'MALE' | 'FEMALE' | 'OTHER',
             dietary: p.dietary,
+            ...(declFor(p) ? { declarations: declFor(p) } : {}),
           })),
         },
       } as any,
@@ -356,6 +368,14 @@ export class RegistrationsService {
       leaderDepositPct: cfg?.leaderDepositPct,
       donation: priceResult.donation ?? 0,
       addons: hasAddons ? addonLines(addonDefs, addons, mailLang(dto.locale)).map((a) => ({ name: a.name, qty: a.qty })) : undefined,
+      // Deklaracje udziału: kto zadeklarował (jedna linia per deklaracja) + link do strony zgłoszenia, gdzie można to zmienić.
+      ...(declDefs.length
+        ? {
+            declarations: declaredLines(declDefs, registration.participants as Array<{ firstName: string; lastName: string; declarations?: unknown }>, mailLang(dto.locale))
+              .map((l) => ({ label: l.label, names: l.names })),
+            declarationsLink: manageRegistrationLink(editToken),
+          }
+        : {}),
       // Harmonogram wpłat (zadatek + raty z terminami), gdy event go ma.
       schedule: (() => {
         const plan = normalizePaymentPlan(cfg?.paymentPlan);
@@ -410,7 +430,11 @@ export class RegistrationsService {
    */
   async adminUpdate(id: string, dto: {
     contact?: Record<string, unknown>;
-    participants: Array<{ type: 'adult' | 'child'; firstName: string; lastName?: string; age?: number; gender?: string; dietary?: string }>;
+    participants: Array<{
+      type: 'adult' | 'child'; firstName: string; lastName?: string; age?: number; gender?: string; dietary?: string;
+      /** deklaracje udziału: id → tak / nie. Brak pola = deklaracje tej osoby zostają bez zmian (np. Personal OS). */
+      declarations?: Record<string, boolean>;
+    }>;
     rooms: Array<{ roomId: string; participantIndexes: number[] }>;
     options?: {
       transport?: boolean; bedding?: boolean; donation?: number; adjustment?: unknown;
@@ -432,8 +456,24 @@ export class RegistrationsService {
     currency?: string;
     confirmCurrencyChange?: boolean;
   }) {
-    const reg = await this.prisma.registration.findUnique({ where: { id }, include: { instance: { select: { pricingConfig: true } } } });
+    const reg = await this.prisma.registration.findUnique({
+      where: { id },
+      include: { instance: { select: { pricingConfig: true } }, participants: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
+    });
     if (!reg) throw new NotFoundException('Registration not found');
+
+    // „Deklaracje udziału”: uczestnicy są niżej tworzeni od nowa, więc dotychczasowe wpisy przenosimy na nowe osoby
+    // (dopasowanie po pozycji i nazwisku). Admin może je zmienić polem `declarations` przy osobie — wtedy wpis
+    // dostaje źródło „admin”. Klient, który pola nie przysyła, niczego nie zmienia.
+    const prevPeople = (reg.participants as unknown as Array<{ firstName: string; lastName: string; declarations?: unknown }>)
+      .map((p) => ({ firstName: p.firstName, lastName: p.lastName, declarations: p.declarations }));
+    const prevDecl = matchPreviousDeclarations(prevPeople, dto.participants.map((pp) => ({ firstName: pp.firstName, lastName: pp.lastName ?? '' })));
+    const declSent = dto.participants.some((pp) => pp.declarations !== undefined && pp.declarations !== null);
+    // Admin może zmieniać także deklaracje wyłączone (cała lista z konfiguracji), bez terminu.
+    const declAll = declSent ? (await readDeclarationsConfig(this.prisma, reg.instanceId)).items : [];
+    const declAdminNow = new Date().toISOString();
+    const declNext = dto.participants.map((pp, i) =>
+      applyDeclarationChoice(prevDecl[i], cleanDeclarationChoice(pp.declarations, declAll), 'admin', declAdminNow).next);
 
     // Opcje + ręczna korekta ceny (rabat % / kwotowy / kwota końcowa) — tylko z panelu admina.
     const adj = cleanAdjustment(dto.options?.adjustment);
@@ -524,13 +564,14 @@ export class RegistrationsService {
           totalPrice: priceResult.total,
           currency: priceResult.currency,
           participants: {
-            create: dto.participants.map((pp) => ({
+            create: dto.participants.map((pp, i) => ({
               type: (pp.type === 'adult' ? 'ADULT' : 'CHILD') as 'ADULT' | 'CHILD',
               firstName: pp.firstName,
               lastName: pp.lastName ?? '',
               age: pp.age,
               gender: (pp.gender === 'F' ? 'FEMALE' : pp.gender === 'M' ? 'MALE' : 'OTHER') as 'MALE' | 'FEMALE' | 'OTHER',
               dietary: pp.dietary,
+              ...(declNext[i] ? { declarations: declNext[i] as object } : {}),
             })),
           },
         },
@@ -637,6 +678,15 @@ export class RegistrationsService {
       // Zamówione dodatki z limitem (nazwy w języku zgłoszenia) — strona gościa tylko je pokazuje.
       addons: addonLines(eventAddons(cfg), storedOptions(reg.optionsJson).addons, reg.locale).map((a) => ({ id: a.id, name: a.name, qty: a.qty })),
       lock: this.accommodationLock(reg, inst, cfg),
+      // „Deklaracje udziału” (np. ewangelizacja po rekolekcjach): pole TYLKO, gdy event ma włączoną deklarację.
+      // Działa też dla zgłoszeń sprzed włączenia funkcji i po opłaceniu; `lock` per deklaracja mówi, czy gość może zmieniać.
+      ...(await (async () => {
+        const view = guestDeclarationsView(
+          publicDeclarations(await readDeclarationsConfig(this.prisma, reg.instanceId)),
+          { status: reg.status, participants: reg.participants as unknown as Array<{ id: string; type: string; firstName: string; lastName: string | null; declarations?: unknown }> },
+        );
+        return view ? { declarations: view } : {};
+      })()),
     };
   }
 
@@ -828,7 +878,7 @@ export class RegistrationsService {
   private toContractRegistration(
     reg: {
       id: string; instanceId: string; status: string; locale: string; contact: unknown;
-      participants: Array<{ type: string; firstName: string; lastName: string; age: number | null; gender: string | null; dietary: string | null }>;
+      participants: Array<{ type: string; firstName: string; lastName: string; age: number | null; gender: string | null; dietary: string | null; declarations?: unknown }>;
       preferredRoomTypeId?: string | null;
       roomsJson?: unknown;
       optionsJson?: unknown;
@@ -885,6 +935,8 @@ export class RegistrationsService {
         age: p.age ?? undefined,
         gender: mapGender(p.gender),
         dietary: p.dietary ?? undefined,
+        // Deklaracje udziału (id → { on, at, by }) — pole tylko, gdy uczestnik ma jakiś wpis.
+        ...declarationsField(p.declarations),
       })),
       preferredRoomType: reg.preferredRoomTypeId ?? (roomSummary || undefined),
       assignedRoom: reg.assignments?.[0]?.room?.label ?? (roomSummary || undefined),
@@ -941,7 +993,7 @@ export class RegistrationsService {
 
   private mapToDto(reg: {
     id: string; instanceId: string; status: string; locale: string; contact: unknown;
-    participants: Array<{ id: string; type: string; firstName: string; lastName: string; age: number | null; gender: string; dietary: string | null }>;
+    participants: Array<{ id: string; type: string; firstName: string; lastName: string; age: number | null; gender: string; dietary: string | null; declarations?: unknown }>;
     preferredRoomTypeId?: string | null; dietaryNotes?: string | null;
     totalPrice: { toString(): string }; currency: string; paymentMethod?: string | null;
     editToken: string; createdAt: Date;
@@ -963,6 +1015,7 @@ export class RegistrationsService {
         age: p.age ?? 0,
         gender: p.gender === 'FEMALE' ? 'F' : p.gender === 'MALE' ? 'M' : 'other',
         dietary: p.dietary ?? undefined,
+        ...declarationsField(p.declarations),
       })),
       preferredRoomId: reg.preferredRoomTypeId ?? undefined,
       dietaryNotes: reg.dietaryNotes ?? undefined,

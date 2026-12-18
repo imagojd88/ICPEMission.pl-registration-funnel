@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CourseAccessService } from '../courses/course-access.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { guestInviteConfig, guestInvitePageLink, personalInviteLink } from './guest-invite-config';
+import { matchPreviousDeclarations } from '../shared';
 
 /** Personalizacja maila z zaproszeniem — ustawiana w panelu per osoba. */
 export interface MailPersonalization {
@@ -947,6 +948,22 @@ export class InvitationsService {
     }
 
     if (registrationId) {
+      // „Deklaracje udziału” (np. ewangelizacja po rekolekcjach) zapisane przy dotychczasowych uczestnikach —
+      // przenosimy na odtwarzane osoby (dopasowanie po pozycji i nazwisku), żeby ponowne potwierdzenie ich nie skasowało.
+      try {
+        const before = (await this.prisma.participant.findMany({
+          where: { registrationId },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        })) as unknown as Array<{ firstName: string; lastName: string; declarations?: unknown }>;
+        if (before.some((b) => b.declarations)) {
+          const kept = matchPreviousDeclarations(before, participantsData as Array<{ firstName?: string; lastName?: string }>);
+          kept.forEach((d, i) => {
+            if (d && typeof d === 'object') (participantsData[i] as Record<string, unknown>).declarations = d;
+          });
+        }
+      } catch (e) {
+        console.warn(`[zaproszenie ${rec.id}] przeniesienie deklaracji udziału nieudane: ${(e as Error).message}`);
+      }
       // Uczestnicy są odtwarzani od zera — najpierw odczepiamy ewentualne przypisania
       // pokoju per-osoba (RoomAssignment.participantId), żeby kasowanie Participant nie
       // wywaliło się na FK. Sam przydział pokoju do RODZINY (registrationId) zostaje.

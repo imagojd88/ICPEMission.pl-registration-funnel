@@ -3,7 +3,7 @@
  * Czysta logika (bez Reacta i bez DOM poza `downloadCsv` / `copyText`) — plik powstaje w przeglądarce
  * z danych, które panel już ma; nic nie jest dociągane z serwera.
  */
-import { addonsText, displayDietary, type AddonDef, type RegistrationDto } from '@icpe/shared'
+import { addonsText, declarationExportText, displayDietary, type AddonDef, type DeclarationsConfig, type RegistrationDto } from '@icpe/shared'
 
 /** Pola, które API listy zwraca ponad typ `RegistrationDto`. */
 type Row = RegistrationDto & { roomSummary?: string; withoutRoom?: number; contact: RegistrationDto['contact'] & { countryCode?: string } }
@@ -70,10 +70,10 @@ export const REGISTRATIONS_CSV_HEADER = [
   'Nr zgłoszenia', 'Data zgłoszenia', 'Status', 'Płatność', 'Imię', 'Nazwisko', 'E-mail', 'Telefon', 'Kraj', 'Język',
   'Adres', 'Parafia', 'Wspólnota', 'Liczba osób', 'Uczestnicy (imię i nazwisko, wiek, typ)', 'Diety uczestników',
   'Pokoje', 'Nr pokoju', 'Uwagi do pokoju', 'Kwota', 'Wpłacono', 'Pozostało', 'Waluta', 'Metoda', 'Operator / źródło wpłat',
-  'Darowizna', 'Kod rabatowy', 'Uwagi / dieta', 'Przyjazd', 'Dodatki',
+  'Darowizna', 'Kod rabatowy', 'Uwagi / dieta', 'Przyjazd', 'Dodatki', 'Deklaracje udziału',
 ] as const
 
-function registrationCsvRow(r0: RegistrationDto, addonDefs: AddonDef[] = []): unknown[] {
+function registrationCsvRow(r0: RegistrationDto, addonDefs: AddonDef[] = [], declarations: DeclarationsConfig | null = null): unknown[] {
   const r = r0 as Row
   const paid = typeof r.paidAmount === 'number' ? r.paidAmount : r.paymentStatus === 'PAID' ? r.totalPrice : 0
   const remaining = typeof r.payment?.remaining === 'number' ? r.payment.remaining : Math.max(0, (r.totalPrice ?? 0) - paid)
@@ -118,12 +118,14 @@ function registrationCsvRow(r0: RegistrationDto, addonDefs: AddonDef[] = []): un
     csvDateTime(r.checkedInAt),
     // Dodatki z limitem (np. „Dostawka, Łóżeczko turystyczne × 2”) — kolumna na końcu, żeby nie przesuwać dotychczasowych.
     addonsText(addonDefs, r.options?.addons, 'pl'),
+    // Deklaracje udziału (np. „Chcę wziąć udział w akcji ewangelizacyjnej…: Jan Kowalski, Anna Kowalska”) — ostatnia kolumna.
+    declarationExportText(declarations, r.participants ?? [], 'pl'),
   ]
 }
 
 /** Treść pliku CSV: średnik, CRLF, BOM UTF-8 na początku (polski Excel otwiera bez kreatora importu). */
-export function buildRegistrationsCsv(regs: RegistrationDto[], addonDefs: AddonDef[] = []): string {
-  const lines = [REGISTRATIONS_CSV_HEADER as readonly unknown[], ...regs.map((r) => registrationCsvRow(r, addonDefs))]
+export function buildRegistrationsCsv(regs: RegistrationDto[], addonDefs: AddonDef[] = [], declarations: DeclarationsConfig | null = null): string {
+  const lines = [REGISTRATIONS_CSV_HEADER as readonly unknown[], ...regs.map((r) => registrationCsvRow(r, addonDefs, declarations))]
   return `﻿${lines.map((cells) => cells.map(csvCell).join(';')).join('\r\n')}\r\n`
 }
 

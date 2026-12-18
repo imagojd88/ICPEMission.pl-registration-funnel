@@ -252,7 +252,7 @@
     "bedding": "床品和毛巾",
     "bedding_price": "+15 PLN/人",
     "discount_label": "优惠码",
-    "discount_placeholder": "例如：ICPE10",
+    "discount_placeholder": "如有优惠码，请输入",
     "discount_apply": "使用",
     "discount_ok": "✓ 已享受 {{pct}}% 优惠",
     "discount_err": "优惠码无效",
@@ -295,7 +295,7 @@
     "participants_fee": "参加费（定金 + 餐费）",
     "accommodation": "住宿",
     "extras": "附加选项",
-    "discount": "优惠（ICPE10）",
+    "discount": "优惠（优惠码）",
     "total": "应付总额",
     "pay_now": "立即付款 · {{amount}}",
     "payment_secure": "🔒 由 Tpay 处理付款 · BLIK / 快速转账",
@@ -794,5 +794,16 @@
     "due_by": "{{date}}前",
     "deposit_higher": "订金 {{pct}}%：{{rooms}}。",
     "skip": "跳到正文"
+  },
+  "decl": {
+    "title": "附属活动",
+    "saved": "已保存。",
+    "save_error": "保存失败，请重试。",
+    "save_forbidden": "您已无法自行更改此项，请联系主办方。",
+    "lock_DEADLINE": "自行更改的期限已过（{{date}}）。如需更改，请联系主办方。",
+    "lock_CANCELLED": "报名已取消，无法更改参加意向。",
+    "lock_DISABLED": "目前无法更改此项，请联系主办方。",
+    "change_until": "此意向不具约束力。您可以在{{date}}之前更改，更改会立即保存。",
+    "change_anytime": "此意向不具约束力。您可以随时更改，更改会立即保存。"
   }
 }

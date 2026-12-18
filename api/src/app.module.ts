@@ -24,6 +24,7 @@ import { DeskModule } from './desk/desk.module';
 import { BookNewsletterModule } from './book-newsletter/book-newsletter.module';
 import { LiveScreenModule } from './live/live-screen.module';
 import { LandingModule } from './landing/landing.module';
+import { DeclarationsModule } from './declarations/declarations.module';
 
 @Module({
   imports: [
@@ -52,6 +53,7 @@ import { LandingModule } from './landing/landing.module';
     BookNewsletterModule,
     LiveScreenModule,
     LandingModule,
+    DeclarationsModule,
   ],
 })
 export class AppModule {}

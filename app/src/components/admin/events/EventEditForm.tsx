@@ -8,6 +8,7 @@ import AddonsEditor, { addonsToRows, rowsToAddons, addonsError, type AddonRow } 
 import ConfigHistorySection from './ConfigHistorySection'
 import LiveScreenSection from './LiveScreenSection'
 import LandingEditorSection from './LandingEditorSection'
+import DeclarationsSection from './DeclarationsSection'
 import CurrencyPricingEditor, { currencyFormsFrom, currencyFormsToConfig, currencyFormsToTransfers, currencyFormsError, type CurrencyForms } from './CurrencyPricingEditor'
 import { clientStamp, usePanelStale, STALE_SAVE_MESSAGE } from '@/lib/panelVersion'
 import { PriceUnitSelect, priceHint } from './RoomPriceFields'
@@ -1324,6 +1325,11 @@ export default function EventEditForm({
           locales={activeLocales}
           eventInfo={{ title: nameMap, description: descMap, startsAt: dateStart, endsAt: dateEnd, location, unlisted, heroImageUrl }}
         />
+      )}
+
+      {/* Deklaracje udziału w wydarzeniu towarzyszącym (np. ewangelizacja po rekolekcjach): osobna tabela i trasa API — poza cennikiem i „Zapisz zmiany” */}
+      {eventType !== 'STANDALONE' && eventType !== 'INVITE' && (
+        <DeclarationsSection instanceId={editTarget.instanceId} locales={activeLocales} />
       )}
 
       {/* Ekran na żywo (rzutnik): osobna trasa API, zapis od razu — poza cennikiem i „Zapisz zmiany” */}

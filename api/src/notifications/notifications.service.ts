@@ -77,6 +77,35 @@ function addonMailLines(addons: unknown, lang: MailLang): string[] {
   })];
 }
 
+/**
+ * Linia „deklaracji udziału” w potwierdzeniu (np. ewangelizacja po rekolekcjach): kto zadeklarował + gdzie to zmienić.
+ * Gdy nikt nie zadeklarował, a event ma deklaracje — samo zdanie, że można to zrobić później na stronie zgłoszenia.
+ * Event bez deklaracji (brak pola `declarationsLink`) → nic.
+ */
+function declarationMailLines(declarations: unknown, link: unknown, lang: MailLang): string[] {
+  const href = typeof link === 'string' ? link : '';
+  if (!href) return [];
+  const list = (Array.isArray(declarations) ? declarations : []) as Array<{ label?: unknown; names?: unknown }>;
+  const sep = lang === 'zh' ? '、' : ', ';
+  const rows = list
+    .filter((d) => d && typeof d.label === 'string' && d.label && Array.isArray(d.names) && d.names.length > 0)
+    .map((d) => `${String(d.label)}: ${(d.names as unknown[]).map(String).join(sep)}`);
+  if (rows.length) {
+    return ['', ...rows.map((r) => L(lang, { pl: `Deklaracja udziału — ${r}.`, en: `Declared interest — ${r}.`, ko: `참여 의사 — ${r}.`, zh: `参加意向 — ${r}。` })), L(lang, {
+      pl: `Deklaracja jest niezobowiązująca — możesz ją zmienić na stronie zgłoszenia: ${href}`,
+      en: `This is non-binding — you can change it on your registration page: ${href}`,
+      ko: `이 의사 표시는 의무가 아니며, 신청 페이지에서 변경하실 수 있습니다: ${href}`,
+      zh: `此意向不具约束力，您可以在报名页面更改：${href}`,
+    })];
+  }
+  return ['', L(lang, {
+    pl: `Udział w wydarzeniu towarzyszącym możesz zadeklarować także później — na stronie zgłoszenia: ${href}`,
+    en: `You can also sign up for the accompanying event later — on your registration page: ${href}`,
+    ko: `부대 행사 참여 의사는 나중에 신청 페이지에서도 표시하실 수 있습니다: ${href}`,
+    zh: `您也可以稍后在报名页面表达参加附属活动的意向：${href}`,
+  })];
+}
+
 /** Linie o noclegu do maila (puste, gdy event nie oferuje noclegów). */
 function accommodationLines(acc: MailAccommodation | undefined, lang: MailLang): string[] {
   if (!acc || !acc.offered) return [];
@@ -565,6 +594,7 @@ export class NotificationsService {
           : []),
         ...accommodationLines(acc, lang),
         ...addonMailLines(d.addons, lang),
+        ...declarationMailLines(d.declarations, d.declarationsLink, lang),
         ...paymentLines(d.paymentMethod, amount, lang, total, String(d.currency ?? 'PLN'), d.leaderDepositPct as number | undefined),
         ...scheduleLines(d.schedule, String(d.currency ?? 'PLN'), lang),
         '',
@@ -1378,6 +1408,10 @@ export class NotificationsService {
     donation?: number;
     /** Zamówione „dodatki z limitem” (nazwa w języku maila + liczba sztuk). */
     addons?: Array<{ name: string; qty: number }>;
+    /** „Deklaracje udziału” (np. ewangelizacja po rekolekcjach): etykieta w języku maila + kto zadeklarował. */
+    declarations?: Array<{ label: string; names: string[] }>;
+    /** Link do strony zgłoszenia, na której gość zmienia deklaracje — tylko gdy event ma włączoną deklarację. */
+    declarationsLink?: string;
     /** Harmonogram wpłat zgłoszenia (gdy event ma plan rat). */
     schedule?: Array<{ label?: string; dueDate: string; amount: number; atRegistration?: boolean }>;
     /** Link do strony zgłoszenia `/z/:token` (stan i wpłaty) — w każdym potwierdzeniu. */

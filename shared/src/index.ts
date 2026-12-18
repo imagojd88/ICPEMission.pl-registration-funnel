@@ -18,3 +18,4 @@ export * from './liveScreen';
 export * from './qr';
 export * from './landing';
 export * from './linkPreview';
+export * from './declarations';

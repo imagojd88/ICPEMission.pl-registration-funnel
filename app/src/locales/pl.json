@@ -262,7 +262,7 @@
     "bedding": "Pościel i ręcznik",
     "bedding_price": "+15 zł/os",
     "discount_label": "Kod rabatowy",
-    "discount_placeholder": "np. ICPE10",
+    "discount_placeholder": "Wpisz kod, jeśli go masz",
     "discount_apply": "Zastosuj",
     "discount_ok": "✓ Rabat −{{pct}}% zastosowany",
     "discount_err": "Nieprawidłowy kod",
@@ -305,7 +305,7 @@
     "participants_fee": "Opłaty uczestników (wpłata + wyżywienie)",
     "accommodation": "Zakwaterowanie",
     "extras": "Opcje dodatkowe",
-    "discount": "Rabat (ICPE10)",
+    "discount": "Rabat (kod rabatowy)",
     "total": "Razem do zapłaty",
     "pay_now": "Zapłać teraz · {{amount}}",
     "payment_secure": "🔒 Płatność obsługuje Tpay · BLIK / szybki przelew",
@@ -806,5 +806,16 @@
     "due_by": "do {{date}}",
     "deposit_higher": "Zadatek {{pct}}% przy opcjach: {{rooms}}.",
     "skip": "Przejdź do treści"
+  },
+  "decl": {
+    "title": "Wydarzenie towarzyszące",
+    "saved": "Zapisano.",
+    "save_error": "Nie udało się zapisać. Spróbuj ponownie.",
+    "save_forbidden": "Tej deklaracji nie można już zmienić samodzielnie. Napisz do organizatora.",
+    "lock_DEADLINE": "Termin samodzielnej zmiany minął ({{date}}). Aby zmienić deklarację, napisz do organizatora.",
+    "lock_CANCELLED": "Zgłoszenie jest anulowane — deklaracji nie można zmienić.",
+    "lock_DISABLED": "Tej deklaracji nie można teraz zmienić. Napisz do organizatora.",
+    "change_until": "Deklaracja jest niezobowiązująca. Możesz ją zmienić do {{date}} — zmiana zapisuje się od razu.",
+    "change_anytime": "Deklaracja jest niezobowiązująca. Możesz ją zmienić w każdej chwili — zmiana zapisuje się od razu."
   }
 }

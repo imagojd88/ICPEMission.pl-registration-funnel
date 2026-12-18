@@ -293,7 +293,8 @@ export const DEFAULT_PRICING: PricingConfig = {
     { id: 'family', name: 'Pokój rodzinny (4 os.)', desc: 'Większy pokój dla rodziny.', cap: 4, perPerson: 70, model: 'os / noc', tag: 'Dla rodzin' },
   ],
   options: { transport: 40, bedding: 15 },
-  discountCodes: { ICPE10: 0.1 },
+  // Brak kodów rabatowych: kod działa tylko, gdy admin doda go w cenniku eventu.
+  discountCodes: {},
 };
 
 export interface PriceOptions {

@@ -130,6 +130,8 @@ export interface DeskPerson {
   child: boolean
   age: number | null
   diet: string | null
+  /** „deklaracje udziału” z odpowiedzią „tak” (etykiety po polsku, np. ewangelizacja po rekolekcjach) — tylko odczyt; brak = nic */
+  declared?: string[]
 }
 
 export interface DeskRequest {

@@ -10,6 +10,7 @@ import {
   patchRegistrationStatus,
   getEventEditConfig,
   getAdminRegistrationDetail,
+  getEventDeclarations,
   restoreRegistration,
   deleteRegistrationPermanently,
   type AdminRegistrationDetail,
@@ -20,8 +21,10 @@ import {
   uniqueEmails, mailtoOne, mailtoBcc, emailsForClipboard, copyText,
 } from '@/lib/registrationsExport'
 import type { RegistrationDto, EventInstanceDto, PricingConfig } from '@icpe/shared'
-import { DEFAULT_PRICING, addonLines, displayDietary, eventAddons, type AddonDef } from '@icpe/shared'
+import { DEFAULT_PRICING, addonLines, displayDietary, eventAddons, isDeclared, pickDeclarationText, readDeclarations, type AddonDef, type DeclarationDef, type DeclarationsConfig } from '@icpe/shared'
 import DietSummaryPanel from './DietSummaryPanel'
+import DeclarationSummaryPanel from './DeclarationSummaryPanel'
+import LodgingSummaryPanel from './LodgingSummaryPanel'
 import RegistrationEditForm from './RegistrationEditForm'
 import UnfinishedRegistrations from './UnfinishedRegistrations'
 import { useAutoRefresh } from '@/hooks/useAutoRefresh'
@@ -81,6 +84,7 @@ function RegistrationDrawer({
   registration,
   hasRoomTypes,
   addonDefs,
+  declarationDefs,
   onClose,
   onMarkPaid,
   onStatusChange,
@@ -92,6 +96,8 @@ function RegistrationDrawer({
   hasRoomTypes: boolean
   /** dodatki z limitem skonfigurowane w evencie (nazwy do wyświetlenia) */
   addonDefs: AddonDef[]
+  /** „deklaracje udziału” eventu (np. ewangelizacja po rekolekcjach) — do pokazania przy uczestnikach */
+  declarationDefs: DeclarationDef[]
   onClose: () => void
   onMarkPaid: (id: string) => Promise<void>
   onStatusChange: (id: string, status: string) => Promise<void>
@@ -293,6 +299,18 @@ function RegistrationDrawer({
                     {displayDietary(p.dietary) && (
                       <span className="block text-xs" style={{ color: 'var(--warn)' }}>dieta: {displayDietary(p.dietary)}</span>
                     )}
+                    {declarationDefs.filter((d) => isDeclared(p.declarations, d.id)).map((d) => {
+                      const mark = readDeclarations(p.declarations)[d.id]
+                      const when = mark?.at ? new Date(mark.at) : null
+                      return (
+                        <span key={d.id} className="block text-xs" data-declared={d.id} style={{ color: 'var(--brand)' }}>
+                          ✓ {pickDeclarationText(d.label, 'pl') || d.id}
+                          <span style={{ color: 'var(--faint)' }}>
+                            {' '}· {mark?.by === 'admin' ? 'zmienił admin' : 'zaznaczył gość'}{when && !Number.isNaN(when.getTime()) ? `, ${when.toLocaleDateString('pl-PL')}` : ''}
+                          </span>
+                        </span>
+                      )
+                    })}
                   </span>
                   <div className="flex items-center gap-2">
                     <span style={{ color: 'var(--faint)', fontSize: 12 }}>{p.age} l.</span>
@@ -663,6 +681,12 @@ export default function RegistrationsScreen() {
   const [pricingConfig, setPricingConfig] = useState<PricingConfig>(DEFAULT_PRICING)
   // Sekcja „Diety i dodatki” (zestawienie dla ośrodka) — zwijana, żeby nie zasłaniać listy.
   const [dietsOpen, setDietsOpen] = useState(false)
+  // Sekcja „Noclegi i posiłki” (zestawienie dla ośrodka) — zwijana jak „Diety i dodatki”.
+  const [lodgingOpen, setLodgingOpen] = useState(false)
+  // „Deklaracje udziału” eventu (np. ewangelizacja po rekolekcjach): konfiguracja + zwijane zestawienie chętnych + filtr listy.
+  const [declCfg, setDeclCfg] = useState<DeclarationsConfig | null>(null)
+  const [declOpen, setDeclOpen] = useState(false)
+  const [declOnly, setDeclOnly] = useState(false)
 
   const [instances, setInstances] = useState<EventInstanceDto[]>([])
   const [selectedInstanceId, setSelectedInstanceId] = useState<string>('')
@@ -725,6 +749,19 @@ export default function RegistrationsScreen() {
       .catch(() => setPricingConfig(DEFAULT_PRICING))
   }, [selectedInstanceId, instances])
 
+  // Konfiguracja deklaracji udziału. Brak trasy (starsze API) albo błąd = event bez deklaracji — ekran działa jak dotąd.
+  useEffect(() => {
+    setDeclCfg(null)
+    setDeclOpen(false)
+    setDeclOnly(false)
+    if (!selectedInstanceId) return
+    let alive = true
+    getEventDeclarations(selectedInstanceId)
+      .then((r) => { if (alive) setDeclCfg(r.config?.items?.length ? r.config : null) })
+      .catch(() => { if (alive) setDeclCfg(null) })
+    return () => { alive = false }
+  }, [selectedInstanceId])
+
   async function handleMarkPaid(id: string) {
     await markRegistrationPaid(id)
     loadRegs(selectedInstanceId)
@@ -735,6 +772,8 @@ export default function RegistrationsScreen() {
     loadRegs(selectedInstanceId)
   }
 
+  const declarationDefs: DeclarationDef[] = declCfg?.items ?? []
+  const declaredCount = (r: RegistrationDto) => r.participants.filter((p) => declarationDefs.some((d) => isDeclared(p.declarations, d.id))).length
   const filtered = regs.filter((r) => {
     const q = search.toLowerCase()
     const matchSearch =
@@ -744,7 +783,8 @@ export default function RegistrationsScreen() {
       r.contact.email.toLowerCase().includes(q) ||
       (r.contact.community ?? '').toLowerCase().includes(q) ||
       (r.contact.parish ?? '').toLowerCase().includes(q)
-    return matchSearch && payStatusMatch(r, statusFilter)
+    const matchDecl = !declOnly || r.participants.some((p) => declarationDefs.some((d) => isDeclared(p.declarations, d.id)))
+    return matchSearch && matchDecl && payStatusMatch(r, statusFilter)
   })
 
   function toggleSelect(id: string) {
@@ -780,7 +820,7 @@ export default function RegistrationsScreen() {
   /** CSV w przeglądarce: zaznaczone zgłoszenia albo — bez zaznaczenia — wszystkie z bieżącego filtra. */
   function exportCsv(list: RegistrationDto[], what: string) {
     if (list.length === 0) return
-    downloadCsv(registrationsCsvFilename(eventTitle), buildRegistrationsCsv(list, addonDefs))
+    downloadCsv(registrationsCsvFilename(eventTitle), buildRegistrationsCsv(list, addonDefs, declCfg))
     setNotice({ tone: 'ok', text: `Pobrano plik CSV: ${list.length} zgłoszeń (${what}).` })
   }
 
@@ -860,6 +900,40 @@ export default function RegistrationsScreen() {
           </button>
         )}
 
+        {selectedInstanceId && (
+          <button
+            type="button"
+            onClick={() => setLodgingOpen((v) => !v)}
+            aria-expanded={lodgingOpen}
+            className="text-sm font-medium px-3 py-2 rounded-[12px]"
+            style={{
+              background: lodgingOpen ? 'var(--brand-soft)' : 'var(--surface)',
+              color: lodgingOpen ? 'var(--brand)' : 'var(--ink)',
+              border: `1px solid ${lodgingOpen ? 'var(--brand)' : 'var(--border)'}`,
+              cursor: 'pointer',
+            }}
+          >
+            {lodgingOpen ? 'Ukryj: Noclegi i posiłki' : 'Noclegi i posiłki'}
+          </button>
+        )}
+
+        {selectedInstanceId && declCfg && (
+          <button
+            type="button"
+            onClick={() => setDeclOpen((v) => !v)}
+            aria-expanded={declOpen}
+            className="text-sm font-medium px-3 py-2 rounded-[12px]"
+            style={{
+              background: declOpen ? 'var(--brand-soft)' : 'var(--surface)',
+              color: declOpen ? 'var(--brand)' : 'var(--ink)',
+              border: `1px solid ${declOpen ? 'var(--brand)' : 'var(--border)'}`,
+              cursor: 'pointer',
+            }}
+          >
+            {declOpen ? 'Ukryj: Deklaracje udziału' : `Deklaracje udziału (${regs.filter((r) => r.status !== 'CANCELLED' && r.status !== 'WAITLIST').reduce((s, r) => s + declaredCount(r), 0)})`}
+          </button>
+        )}
+
         {/* Wskaźnik odświeżania */}
         <div className="flex items-center gap-2 ml-auto">
           {lastUpdatedAt && (
@@ -898,6 +972,37 @@ export default function RegistrationsScreen() {
       {/* Diety i dodatki — zestawienie dla ośrodka (liczy z listy zgłoszeń tego eventu) */}
       {dietsOpen && selectedInstanceId && (
         <DietSummaryPanel
+          regs={regs}
+          pricingConfig={pricingConfig}
+          eventTitle={eventTitle}
+          startsAt={currentInstance?.startsAt}
+          endsAt={currentInstance?.endsAt}
+          location={currentInstance?.location}
+          onOpen={(r) => setOpenDrawer(r)}
+        />
+      )}
+
+      {/* Deklaracje udziału — lista chętnych na wydarzenie towarzyszące (liczy z listy zgłoszeń tego eventu) */}
+      {declOpen && selectedInstanceId && declCfg && (
+        <DeclarationSummaryPanel
+          regs={regs}
+          config={declCfg}
+          eventTitle={eventTitle}
+          onlyDeclared={declOnly}
+          onOnlyDeclared={setDeclOnly}
+          onOpen={(r) => setOpenDrawer(r)}
+        />
+      )}
+      {declOnly && (
+        <div className="px-4 py-2.5 rounded-[12px] text-sm flex items-center gap-3" role="status" style={{ background: 'var(--brand-soft)', color: 'var(--brand)', border: '1px solid var(--brand)' }}>
+          <span className="flex-1">Lista pokazuje tylko zgłoszenia z deklaracją udziału.</span>
+          <button type="button" onClick={() => setDeclOnly(false)} className="text-xs font-semibold" style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}>pokaż wszystkie</button>
+        </div>
+      )}
+
+      {/* Noclegi i posiłki — zestawienie dla ośrodka (liczy z listy zgłoszeń tego eventu) */}
+      {lodgingOpen && selectedInstanceId && (
+        <LodgingSummaryPanel
           regs={regs}
           pricingConfig={pricingConfig}
           eventTitle={eventTitle}
@@ -1070,6 +1175,11 @@ export default function RegistrationsScreen() {
                     </td>
                     <td className="px-4 py-3 text-center" style={{ color: 'var(--ink)' }}>
                       {r.participants.length}
+                      {declaredCount(r) > 0 && (
+                        <span className="block text-xs whitespace-nowrap" data-declared-count title="Osoby z deklaracją udziału w wydarzeniu towarzyszącym" style={{ color: 'var(--brand)' }}>
+                          ✓ deklaracja: {declaredCount(r)}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3" style={{ color: 'var(--muted)' }}>
                       {r.assignedRoom ?? '—'}
@@ -1104,6 +1214,7 @@ export default function RegistrationsScreen() {
           registration={openDrawer}
           hasRoomTypes={hasRoomTypes}
           addonDefs={addonDefs}
+          declarationDefs={declarationDefs}
           onClose={() => setOpenDrawer(null)}
           onMarkPaid={handleMarkPaid}
           onStatusChange={handleStatusChange}
@@ -1122,6 +1233,7 @@ export default function RegistrationsScreen() {
         <RegistrationEditForm
           registration={editing}
           pricingConfig={pricingConfig}
+          declarationDefs={declarationDefs}
           focusSection={editSection}
           onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); loadRegs(selectedInstanceId) }}

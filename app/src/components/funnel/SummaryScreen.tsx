@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { computePrice, formatMoney, roomLabel, buildIcs, googleCalendarUrl, hasAccommodation, leaderDepositSplit, buildSchedule, planLabel, minDepositPctFor, warsawDate, eventAddons, visibleAddonSelection, addonLines } from '@icpe/shared'
-import type { EventInstanceDto, PricingConfig, PriceLine } from '@icpe/shared'
+import type { EventInstanceDto, PricingConfig, PriceLine, DeclarationDef } from '@icpe/shared'
+import { pickDeclarationText } from '@icpe/shared'
 import type { StepperState } from '../../pages/PublicFunnel'
 import { bcp47 } from '../../lib/utils'
 import { pickLang, type BankInfo } from '../../lib/api'
@@ -10,6 +11,8 @@ import { funnelPriceInput, isAccommodationOptional } from '../../lib/funnelPrice
 
 interface Props {
   state: StepperState
+  /** „Deklaracje udziału” widoczne w formularzu — w podsumowaniu wiersz przy osobie, która zaznaczyła „tak”. */
+  declarations?: DeclarationDef[]
   event: EventInstanceDto
   pricingConfig: PricingConfig
   onSubmit: () => void | Promise<void>
@@ -48,7 +51,7 @@ function CopyButton({ text }: { text: string }) {
   )
 }
 
-export default function SummaryScreen({ state, event, pricingConfig, onSubmit, onEdit, onBack, submitting, submitError, bankInfo, onlineProvider }: Props) {
+export default function SummaryScreen({ state, declarations, event, pricingConfig, onSubmit, onEdit, onBack, submitting, submitError, bankInfo, onlineProvider }: Props) {
   const { t, i18n } = useTranslation()
   const money = (n: number) => formatMoney(n, pricingConfig.currency, i18n.language)
   // Tytuł eventu w języku strony (mapa {pl,en,it} albo zwykły tekst).
@@ -202,6 +205,11 @@ export default function SummaryScreen({ state, event, pricingConfig, onSubmit, o
                         {t('summary.diet')}: {[...(p.dietKeys ?? []).map((k) => dietLabel(k, i18n.language)), p.diet.trim()].filter(Boolean).join(', ')}
                       </span>
                     )}
+                    {(declarations ?? []).filter((d) => p.decl?.[d.id] === true).map((d) => (
+                      <span key={d.id} className="text-xs" style={{ color: 'var(--muted)' }}>
+                        ✓ {pickDeclarationText(d.label, i18n.language)}
+                      </span>
+                    ))}
                   </div>
                   <span className="text-sm font-semibold" style={{ color: 'var(--ink)' }}>
                     {money(line?.total ?? 0)}

@@ -1,0 +1,108 @@
+// ─── Karta Uczestnika — docs/24-plan-karta-uczestnika.md ─────────────────────────────────────
+// PLIK OCZEKUJĄCY (18.12.2026): do wklejenia na koniec api/prisma/schema.prisma PO wypchnięciu
+// „Deklaracji udziału” (inny wątek edytuje schema.prisma). Wszystko addytywne → `prisma db push`
+// przy starcie Render; potem Manual Deploy `icpe-api`.
+//
+// Do modelu Participant dopisać (nullable):
+//   citizenship        String?   // ISO kraju obywatelstwa („PL”, „IT”, „KR”); null = nie podano
+//   passportRequested  Boolean?  // wyjątek admina: true = poproś o paszport, false = nie wymagaj
+//   dietStatus         String?   // null | PENDING | ACCEPTED | NEEDS_CONTACT
+//   dietReviewNote     String?   // komentarz organizatora widoczny dla gościa
+//   dietReviewedBy     String?
+//   dietReviewedAt     DateTime?
+//
+// Do modelu Registration dopisać:
+//   cardRemindedAt     DateTime? // ostatnie przypomnienie o karcie
+
+// Konfiguracja karty per event (CardConfig z shared/src/card.ts). Osobna tabela jak EventDeclarations:
+// poza pricingConfig i poza wierszem instancji zwracanym publicznie; własna ochrona wersji (`rev`).
+model EventCard {
+  instanceId String   @id
+  enabled    Boolean  @default(false)
+  config     Json
+  rev        Int      @default(0)
+  updatedBy  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+// Odcinek podróży (przyjazd / wyjazd) dla wybranych osób zgłoszenia. Tylko informacja dla organizatora (D8).
+// Bez relacji — tabela w pełni addytywna (jak OnlinePayment).
+model TravelLeg {
+  id               String   @id @default(cuid())
+  registrationId   String
+  direction        String   // ARRIVAL | DEPARTURE
+  mode             String   // PLANE | TRAIN | BUS | CAR | OTHER
+  airport          String?  // kod IATA z listy eventu, inny IATA albo OTHER
+  carrier          String?
+  flightNo         String?  // „LO 3921”
+  fromPlace        String?
+  localTime        String   // czas lokalny z biletu „2027-08-21T14:35” (bez strefy — patrz plan, R3)
+  participantIds   String[] // puste = całe zgłoszenie
+  transportHelp    String   @default("NONE") // NONE | REQUESTED | HANDLED
+  transportPersons Int?
+  transportNeeds   Json?    // { childSeats, boosters, bigLuggage, wheelchair }
+  transportNote    String?  // notatka organizatora (np. „przekazano do partnera 3.06”)
+  note             String?
+  updatedBy        String   // 'guest' | e-mail admina
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([registrationId])
+}
+
+// Paszport obcokrajowca (D9). Numer zaszyfrowany AES-256-GCM (api/src/card/card-crypto.ts, klucz CARD_DATA_KEY),
+// AAD = participantId. Kasowany automatycznie po `retentionDaysAfterEvent` od końca eventu.
+model ParticipantDocument {
+  participantId  String   @id
+  registrationId String
+  instanceId     String
+  kind           String   @default("PASSPORT")
+  numberEnc      String
+  numberLast4    String
+  issuingCountry String?
+  expiresOn      String?  // RRRR-MM-DD
+  nameAsInDoc    String?
+  birthDate      String?  // tylko jeśli ośrodek wymaga
+  updatedBy      String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([registrationId])
+  @@index([instanceId])
+}
+
+// Notatki organizatora: wewnętrzne albo widoczne dla gościa (zakładka „Wiadomości” na karcie).
+model RegistrationNote {
+  id             String    @id @default(cuid())
+  registrationId String
+  participantId  String?
+  body           String    @db.Text
+  visibility     String    @default("INTERNAL") // INTERNAL | GUEST
+  showAtDesk     Boolean   @default(false)
+  pinned         Boolean   @default(false)
+  mailedAt       DateTime?
+  readByGuestAt  DateTime?
+  createdBy      String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([registrationId, createdAt])
+}
+
+// Dziennik karty: kto, co, kiedy (także odsłonięcia numeru paszportu). NIGDY numer paszportu w `detail`.
+model CardChangeLog {
+  id             String   @id @default(cuid())
+  instanceId     String
+  registrationId String
+  participantId  String?
+  section        String   // TRAVEL | DOCUMENT | CITIZENSHIP | DIET | ROOM | DISCOUNT | NOTE | DECLARATION | DOC_REVEAL
+  action         String
+  actor          String   // 'guest' | e-mail admina / pomocnika
+  afterDeadline  Boolean  @default(false)
+  detail         Json?
+  createdAt      DateTime @default(now())
+
+  @@index([registrationId, createdAt])
+  @@index([instanceId, createdAt])
+}

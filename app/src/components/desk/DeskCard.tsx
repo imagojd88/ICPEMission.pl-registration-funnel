@@ -211,6 +211,9 @@ export default function DeskCard({ instanceId, reg, scopes, full, onUpdated, onO
                   {t('desk.card.diet')}: {p.diet}
                 </p>
               )}
+              {(p.declared ?? []).map((d) => (
+                <p key={d} className="text-sm mt-0.5" style={{ color: 'var(--muted)' }}>✓ {d}</p>
+              ))}
             </li>
           ))}
         </ul>

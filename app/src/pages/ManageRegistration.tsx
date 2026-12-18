@@ -14,6 +14,7 @@ import Step3Room from '../components/funnel/steps/Step3Room'
 import CashAmountBox from '../components/funnel/CashAmountBox'
 import LeaderDepositBox from '../components/funnel/LeaderDepositBox'
 import ManagePayments from '../components/funnel/ManagePayments'
+import ManageDeclarations from '../components/funnel/ManageDeclarations'
 import type { Participant, RoomEntry } from './PublicFunnel'
 
 let uid = 0
@@ -230,6 +231,15 @@ export default function ManageRegistration() {
             ))}
             <span className="text-xs" style={{ color: 'var(--muted)' }}>{t('manage.addons_hint')}</span>
           </div>
+        )}
+
+        {/* Deklaracje udziału w wydarzeniu towarzyszącym (np. ewangelizacja po rekolekcjach) — zapis od razu */}
+        {reg.declarations && token && (
+          <ManageDeclarations
+            token={token}
+            data={reg.declarations}
+            onChange={(next) => setReg((prev) => (prev ? { ...prev, declarations: next } : prev))}
+          />
         )}
 
         <div className="flex flex-col gap-3">

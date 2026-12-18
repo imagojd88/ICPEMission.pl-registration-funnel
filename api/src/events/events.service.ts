@@ -14,6 +14,7 @@ import {
 import { resumeUptimeMonitor } from '../integrations/uptime-keepalive';
 import { netPaidByPayment } from '../payments/refund-ledger';
 import { readPublicLanding } from '../landing/landing.service';
+import { readPublicDeclarations } from '../declarations/declarations.store';
 
 /** Po ilu dniach od końca eventu automat przełącza go na CLOSED (→ zakładka „Poprzednie"). */
 export const AUTO_CLOSE_DAYS = 7;
@@ -32,6 +33,12 @@ function stableJson(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(stableJson).join(',')}]`;
   const o = v as Record<string, unknown>;
   return `{${Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${stableJson(o[k])}`).join(',')}}`;
+}
+
+/** Kopia cennika do klonu eventu — bez kodów rabatowych (admin dodaje je świadomie w „Edytuj event” ▸ Cennik). */
+function withoutDiscountCodes(pc: unknown): unknown {
+  if (!pc || typeof pc !== 'object' || Array.isArray(pc)) return pc;
+  return { ...(pc as Record<string, unknown>), discountCodes: {} };
 }
 
 @Injectable()
@@ -378,8 +385,12 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     // „Strona wydarzenia” (landing): pole `landing` pojawia się TYLKO, gdy landing jest włączony i ma widoczne
     // sekcje — event bez landingu dostaje odpowiedź identyczną jak dotąd (bez nowego klucza).
     const landing = await readPublicLanding(this.prisma, instance.id, this.logger);
+    // „Deklaracje udziału” (np. ewangelizacja po rekolekcjach): pole `declarations` TYLKO, gdy event ma włączoną
+    // deklarację — same etykiety, opisy i termin zmian, nigdy dane osób. Event bez deklaracji → odpowiedź jak dotąd.
+    const declarations = await readPublicDeclarations(this.prisma, instance.id, this.logger);
     return {
       ...(landing ? { landing: { rev: landing.rev, ...landing.config } } : {}),
+      ...(declarations.length ? { declarations } : {}),
       instanceId: instance.id,
       status: instance.status,
       locale,
@@ -593,7 +604,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
         nights: src.nights,
         capacity: src.capacity ?? undefined,
         paymentMethods: src.paymentMethods,
-        pricingConfig: src.pricingConfig as any,
+        pricingConfig: withoutDiscountCodes(src.pricingConfig) as any,
         registrationOpensAt: src.registrationOpensAt,
         registrationClosesAt: src.registrationClosesAt,
         status: 'DRAFT',

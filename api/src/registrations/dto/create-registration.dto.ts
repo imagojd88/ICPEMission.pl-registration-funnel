@@ -30,6 +30,8 @@ export class ParticipantInputDto {
   @IsNumber() @Min(0) @Max(120) @ApiProperty() age!: number;
   @IsIn(['F', 'M', 'other']) @ApiProperty() gender!: 'F' | 'M' | 'other';
   @IsOptional() @IsString() dietary?: string;
+  /** „deklaracje udziału” (np. ewangelizacja po rekolekcjach): id deklaracji → tak / nie; tylko gdy event je włączył (resztę sprawdza serwis) */
+  @IsOptional() @IsObject() declarations?: Record<string, boolean>;
 }
 
 export class OptionsDto {
