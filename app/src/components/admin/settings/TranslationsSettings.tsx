@@ -300,6 +300,24 @@ export default function TranslationsSettings() {
               <div className="flex items-start justify-between gap-2 flex-wrap">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold" style={{ color: 'var(--ink)' }}>{i.name} <span className="font-normal" style={{ color: 'var(--muted)' }}>— {langLabel(i.lang)}{i.email ? ` · ${i.email}` : ''}</span></p>
+                  {(() => {
+                    // Stan pracy tłumacza na pierwszy rzut oka: nie otworzył / otworzył / w trakcie (%) / zakończył.
+                    const pct = i.progress.total > 0 ? Math.min(100, Math.round((i.progress.reviewed / i.progress.total) * 100)) : 0
+                    const started = i.progress.reviewed > 0 || i.progress.fixes > 0 || i.progress.comments > 0 || !!i.drafts
+                    const st: { tone: 'ok' | 'warn' | 'muted' | 'brand'; text: string } = i.locked
+                      ? { tone: 'ok', text: `Zakończył — oddał turę (${pct}%)` }
+                      : started ? { tone: 'brand', text: `W trakcie — ${pct}%` }
+                      : i.lastActiveAt ? { tone: 'warn', text: 'Otworzył link, jeszcze nie zaczął' }
+                      : { tone: 'muted', text: 'Nie otworzył jeszcze linku' }
+                    return (
+                      <div className="flex items-center gap-2 flex-wrap my-1" data-testid="tr-invite-state">
+                        <Chip tone={st.tone}>{st.text}</Chip>
+                        <div className="h-1.5 rounded-full overflow-hidden" style={{ width: 160, background: 'var(--surface-2)' }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Postęp przeglądu">
+                          <div className="h-full rounded-full" style={{ width: `${pct}%`, background: i.locked ? 'var(--ok)' : 'var(--brand)' }} />
+                        </div>
+                      </div>
+                    )
+                  })()}
                   <p className="text-xs" style={{ color: 'var(--muted)' }} data-testid="tr-invite-progress">
                     przejrzano {i.progress.reviewed} z {i.progress.total}, poprawek {i.progress.fixes}, komentarzy {i.progress.comments}
                     {i.drafts ? ` · w szkicu: ${i.drafts}` : ''} · tury: {i.rounds} · ostatnio aktywny: {fmt(i.lastActiveAt)}
