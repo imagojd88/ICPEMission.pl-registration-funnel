@@ -29,6 +29,8 @@ import CardOverviewPanel from './CardOverviewPanel'
 import AdminCardModal from './AdminCardModal'
 import RegistrationEditForm from './RegistrationEditForm'
 import UnfinishedRegistrations from './UnfinishedRegistrations'
+import SpotWaitlistPanel from './SpotWaitlistPanel'
+import { getSpotWaitlist, type SpotWaitlistAdmin } from '@/lib/api'
 import { useAutoRefresh } from '@/hooks/useAutoRefresh'
 import { communityDisplay } from '@/lib/communities'
 import { countryName } from '@/lib/countries'
@@ -48,7 +50,8 @@ function payBadge(r: RegistrationDto) {
   if (r.status === 'CONFIRMED' && Number(r.totalPrice) === 0) return <Badge variant="ok">Bezpłatne</Badge>
   if (r.paymentStatus === 'PAID') return <Badge variant="ok">Opłacone</Badge>
   if (r.paymentStatus === 'AWAITING_TRANSFER') return <Badge variant="warn">Oczekuje</Badge>
-  if (r.status === 'WAITLIST') return <Badge variant="muted">Lista oczekujących</Badge>
+  // „Lista rezerwowa” = status zgłoszenia ustawiany przez admina (nie „Lista oczekujących (komplet miejsc)”).
+  if (r.status === 'WAITLIST') return <Badge variant="muted">Lista rezerwowa</Badge>
   return <Badge variant="err">Oczekuje</Badge>
 }
 
@@ -699,6 +702,10 @@ export default function RegistrationsScreen() {
   const [declOnly, setDeclOnly] = useState(false)
   // Karta Uczestnika (docs/24): zwijany przegląd kart eventu + otwarta karta zgłoszenia.
   const [cardOpen, setCardOpen] = useState(false)
+  // „Lista oczekujących (komplet miejsc)” — twardy limit miejsc: stan limitu + lista (licznik widoczny także przy zwiniętym panelu).
+  const [spotOpen, setSpotOpen] = useState(false)
+  const [spotWl, setSpotWl] = useState<SpotWaitlistAdmin | null>(null)
+  const [spotErr, setSpotErr] = useState<string | null>(null)
   const [cardRegId, setCardRegId] = useState<string | null>(null)
 
   const [instances, setInstances] = useState<EventInstanceDto[]>([])
@@ -774,6 +781,26 @@ export default function RegistrationsScreen() {
       .catch(() => { if (alive) setDeclCfg(null) })
     return () => { alive = false }
   }, [selectedInstanceId])
+
+  const loadSpotWaitlist = useCallback((instanceId: string) => {
+    if (!instanceId) return
+    getSpotWaitlist(instanceId)
+      .then((d) => { setSpotWl(d.instanceId === instanceId ? d : null); setSpotErr(null) })
+      // Starsza wersja API (przed wdrożeniem) nie zna tego adresu — ekran działa wtedy jak dotąd, bez przycisku listy.
+      .catch((e: unknown) => { setSpotWl(null); setSpotErr(e instanceof Error ? e.message : String(e)) })
+  }, [])
+  useEffect(() => {
+    setSpotWl(null)
+    setSpotErr(null)
+    if (selectedInstanceId) loadSpotWaitlist(selectedInstanceId)
+  }, [selectedInstanceId, loadSpotWaitlist])
+  // Razem z automatycznym odświeżaniem listy zgłoszeń (nowe zgłoszenie / anulowanie zmienia liczbę wolnych miejsc).
+  useEffect(() => {
+    if (selectedInstanceId && lastUpdatedAt) loadSpotWaitlist(selectedInstanceId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastUpdatedAt])
+  /** Przycisk i panel pokazujemy tylko, gdy event ma twardy limit albo są jakieś wpisy (limit miękki: ekran jak dotąd). */
+  const spotVisible = !!spotWl && (spotWl.hardCapacity || spotWl.entries.length > 0)
 
   async function handleMarkPaid(id: string) {
     await markRegistrationPaid(id)
@@ -964,6 +991,25 @@ export default function RegistrationsScreen() {
           </button>
         )}
 
+        {selectedInstanceId && spotVisible && spotWl && (
+          <button
+            type="button"
+            onClick={() => setSpotOpen((v) => !v)}
+            aria-expanded={spotOpen}
+            data-testid="spot-waitlist-toggle"
+            className="text-sm font-medium px-3 py-2 rounded-[12px]"
+            title={spotWl.capacity.label}
+            style={{
+              background: spotOpen ? 'var(--brand-soft)' : spotWl.counts.waiting > 0 && (spotWl.capacity.free ?? 0) > 0 ? 'var(--warn-soft)' : 'var(--surface)',
+              color: spotOpen ? 'var(--brand)' : 'var(--ink)',
+              border: `1px solid ${spotOpen ? 'var(--brand)' : spotWl.counts.waiting > 0 && (spotWl.capacity.free ?? 0) > 0 ? 'var(--warn)' : 'var(--border)'}`,
+              cursor: 'pointer',
+            }}
+          >
+            {spotOpen ? 'Ukryj: Lista oczekujących (komplet miejsc)' : `Lista oczekujących (komplet miejsc): ${spotWl.counts.waiting}${spotWl.counts.invited ? ` + ${spotWl.counts.invited} zaproszonych` : ''}`}
+          </button>
+        )}
+
         {/* Wskaźnik odświeżania */}
         <div className="flex items-center gap-2 ml-auto">
           {lastUpdatedAt && (
@@ -997,6 +1043,30 @@ export default function RegistrationsScreen() {
           <span className="flex-1">{notice.text}</span>
           <button type="button" onClick={() => setNotice(null)} className="text-xs font-semibold" style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}>zamknij</button>
         </div>
+      )}
+
+      {/* Twardy limit miejsc: znacznik stanu limitu (zajęte / zarezerwowane dla zaproszonych / wolne) */}
+      {selectedInstanceId && spotWl?.hardCapacity && (
+        <div className="px-4 py-2.5 rounded-[12px] text-sm flex items-center gap-2 flex-wrap" data-testid="capacity-strip" role="status" style={{ background: 'var(--surface)', color: 'var(--ink)', border: `1px solid ${spotWl.capacity.over > 0 ? 'var(--err)' : spotWl.capacity.full ? 'var(--warn)' : 'var(--border)'}` }}>
+          <strong>Twardy limit miejsc:</strong>
+          <span>{spotWl.capacity.label}</span>
+          {spotWl.counts.waiting > 0 && <span style={{ color: 'var(--muted)' }}>· na liście oczekujących: {spotWl.counts.waiting} ({spotWl.counts.waitingPeople} os.)</span>}
+          {spotWl.counts.waiting > 0 && (spotWl.capacity.free ?? 0) > 0 && <span style={{ color: 'var(--warn)' }}>· są wolne miejsca — możesz zaprosić z listy</span>}
+        </div>
+      )}
+
+      {/* Lista oczekujących (komplet miejsc) — zaproszenia z rezerwacją miejsc; zgłoszenia trzymające miejsce bez wpłaty */}
+      {spotOpen && selectedInstanceId && spotVisible && (
+        <SpotWaitlistPanel
+          key={selectedInstanceId}
+          instanceId={selectedInstanceId}
+          eventTitle={eventTitle}
+          data={spotWl}
+          loadError={spotErr}
+          regs={regs}
+          onReload={() => { loadSpotWaitlist(selectedInstanceId); void loadRegs(selectedInstanceId, true) }}
+          onOpen={(r) => setOpenDrawer(r)}
+        />
       )}
 
       {/* Diety i dodatki — zestawienie dla ośrodka (liczy z listy zgłoszeń tego eventu) */}

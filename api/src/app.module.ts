@@ -26,7 +26,9 @@ import { LiveScreenModule } from './live/live-screen.module';
 import { LandingModule } from './landing/landing.module';
 import { DeclarationsModule } from './declarations/declarations.module';
 import { TranslationsModule } from './translations/translations.module';
+import { LegalModule } from './legal/legal.module';
 import { CardModule } from './card/card.module';
+import { SpotsModule } from './spots/spots.module';
 
 @Module({
   imports: [
@@ -57,7 +59,9 @@ import { CardModule } from './card/card.module';
     LandingModule,
     DeclarationsModule,
     TranslationsModule,
+    LegalModule,
     CardModule,
+    SpotsModule,
   ],
 })
 export class AppModule {}

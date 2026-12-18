@@ -3,6 +3,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { PaymentPlanService } from '../registrations/payment-plan.service';
 import { instanceRoomUsage } from '../registrations/room-stock';
 import { netPaidByPayment } from '../payments/refund-ledger';
+import { hasHardCapacity, openSpotEntries } from '../spots/capacity-guard';
+import { capacityLabel, capacityState, reservedSpots, spotEntryOnList, spotEntryPeople, spotEntryState } from '../shared';
 import {
   addonAvailability, addonLabel, addonUsage, buildAlerts, contactCountry, dailySeries, daysBetween, eventAddons,
   holdsSpot, paceToTarget, roomAvailability, sortedTiers, summarizeDiets, warsawDate,
@@ -279,7 +281,26 @@ export class DashboardService {
     }
     const daysToEvent = daysBetween(today, warsawDate(inst.startsAt));
     const registrationOpen = inst.status === 'OPEN' && today >= opensOn && today <= closesOn;
+    // Twardy limit miejsc: stan limitu (zajęte / zarezerwowane dla zaproszonych / wolne) i „Lista oczekujących (komplet miejsc)”.
+    // Limit miękki → `spotWaitlist: null`, alarmy i liczby jak dotąd.
+    const hardCapacity = hasHardCapacity(inst);
+    let spotWaitlist: { waiting: number; waitingPeople: number; invited: number; reservedSpots: number; free: number; label: string } | null = null;
+    if (hardCapacity) {
+      const nowMs = Date.now();
+      const entries = await openSpotEntries(this.db, instanceId);
+      const cap = capacityState({ capacity: inst.capacity, hardCapacity: true, taken: people, reserved: reservedSpots(entries, nowMs) });
+      const onList = entries.filter((e) => spotEntryOnList(e, nowMs));
+      spotWaitlist = {
+        waiting: onList.length,
+        waitingPeople: onList.reduce((s2, e) => s2 + spotEntryPeople(e), 0),
+        invited: entries.filter((e) => spotEntryState(e, nowMs) === 'invited').length,
+        reservedSpots: cap.reserved,
+        free: cap.free ?? 0,
+        label: capacityLabel(cap),
+      };
+    }
     const alerts: DashboardAlert[] = buildAlerts({
+      ...(spotWaitlist ? { spotWaitlist: { waiting: spotWaitlist.waiting, free: spotWaitlist.free, invited: spotWaitlist.invited } } : {}),
       // Zaległości ze WSZYSTKICH walut: liczba zgłoszeń łącznie, kwoty osobno per waluta.
       overdueCount: finance.byCurrency.reduce((s2, g) => s2 + g.overdueCount, 0),
       overdueAmount: finance.overdue,
@@ -311,6 +332,8 @@ export class DashboardService {
         registrationOpensAt: new Date(inst.registrationOpensAt).toISOString(),
         registrationClosesAt: new Date(inst.registrationClosesAt).toISOString(),
         capacity: inst.capacity ?? null,
+        /** twardy limit miejsc (po komplecie zapis publiczny zamienia się w listę oczekujących) */
+        hardCapacity,
         targetPeople,
         currency,
         free: !!cfg?.free,
@@ -326,6 +349,8 @@ export class DashboardService {
         cancelledRegistrations: cancelled.length,
         cancelledPeople: cancelled.reduce((s, r) => s + peopleOf(r), 0),
         waitlistRegistrations: waitlistRegs.length,
+        /** „Lista oczekujących (komplet miejsc)” przy twardym limicie; null = limit nie jest twardy */
+        spotWaitlist,
         /** zapisy na powiadomienie o starcie zapisów (licznik) */
         waitlistSignups: waitlistTotal,
         waitlistNotified,

@@ -178,6 +178,11 @@ export interface AlertInput {
   almostSoldOut: string[];
   /** osoby ponad limit miejsc eventu */
   overCapacity: number;
+  /**
+   * Twardy limit miejsc — „Lista oczekujących (komplet miejsc)”: ile wpisów czeka i ile jest wolnych miejsc.
+   * Brak pola = limit nie jest twardy (alarmy jak dotąd).
+   */
+  spotWaitlist?: { waiting: number; free: number; invited: number };
   /** tempo do celu frekwencji */
   pace: PaceToTarget | null;
   /** zapisy otwarte (do komunikatów o tempie) */
@@ -229,6 +234,15 @@ export function buildAlerts(a: AlertInput): DashboardAlert[] {
   if (a.almostSoldOut.length) {
     out.push({ level: 'info', code: 'almost_sold_out', count: a.almostSoldOut.length, screen: 'events',
       text: `Na wyczerpaniu: ${a.almostSoldOut.join(', ')}` });
+  }
+  if (a.spotWaitlist && a.spotWaitlist.waiting > 0) {
+    const w = a.spotWaitlist;
+    // Zwolnione miejsce nie przechodzi samo na kolejną osobę — gdy są wolne miejsca i ktoś czeka, to zadanie dla admina.
+    out.push(w.free > 0
+      ? { level: 'warn', code: 'spot_waitlist_free', count: w.waiting, screen: 'registrations',
+          text: `Wolne miejsca: ${w.free}, a na liście oczekujących (komplet miejsc) ${plural(w.waiting, 'czeka', 'czekają', 'czeka')} ${w.waiting} ${plural(w.waiting, 'wpis', 'wpisy', 'wpisów')} — zaproś do rejestracji` }
+      : { level: 'info', code: 'spot_waitlist', count: w.waiting, screen: 'registrations',
+          text: `${w.waiting} ${plural(w.waiting, 'wpis', 'wpisy', 'wpisów')} na liście oczekujących (komplet miejsc)` });
   }
   if (a.waitlistRegistrations > 0) {
     out.push({ level: 'info', code: 'waitlist', count: a.waitlistRegistrations, screen: 'registrations',

@@ -82,6 +82,10 @@ export interface EventInstanceDto {
   location?: string;
   nights: number;
   capacity: number | null;
+  /** Twardy limit miejsc: po komplecie zapis jest odmawiany (409 EVENT_FULL), formularz → lista oczekujących. Brak / false = sam licznik. */
+  hardCapacity?: boolean;
+  /** Miejsca zarezerwowane dla zaproszonych z listy oczekujących (tylko liczba; tylko przy twardym limicie). */
+  spotsReserved?: number;
   status: InstanceStatus;
   registeredCount: number;
   confirmedCount: number;
@@ -173,6 +177,8 @@ export interface CreateRegistrationDto {
   consents: { rodo: boolean; regulamin: boolean };
   /** Token osobistego zaproszenia (link `/r/:slug?inv=`) — spina zaproszenie ze zgłoszeniem. */
   invitationToken?: string;
+  /** Osobisty link z zaproszenia z listy oczekujących (`/r/:slug?wl=`) — miejsca zarezerwowane dla tego wpisu. */
+  waitlistToken?: string;
   /** Klucz sesji formularza — zamyka wszystkie niedokończone zgłoszenia (leady) tej sesji. Opcjonalny. */
   leadKey?: string;
 }

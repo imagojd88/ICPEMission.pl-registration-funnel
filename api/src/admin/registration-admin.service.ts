@@ -4,7 +4,9 @@ import { CourseAccessService } from '../courses/course-access.service';
 import { PaymentPlanService, summarize } from '../registrations/payment-plan.service';
 import { manageRegistrationLink } from '../registrations/registrations.service';
 import { instanceRoomAvailability } from '../registrations/room-stock';
-import { instanceAddonAvailability } from '../registrations/addon-stock';
+import { instanceAddonAvailability, lockInstanceStock } from '../registrations/addon-stock';
+import { hasHardCapacity, instanceCapacityState } from '../spots/capacity-guard';
+import { overLimitBy } from '../shared';
 import {
   eventAddons, addonLabel, isDeletableTestPayment, permanentDeleteBlocker, restoredStatus, roomLabel, roomStockShortages, statusAfterPaymentRemoval,
   PricingConfig,
@@ -129,12 +131,12 @@ export class RegistrationAdminService {
   async restore(id: string, force: boolean, actor: string) {
     const reg = (await this.db.registration.findUnique({
       where: { id },
-      include: { instance: { select: { id: true, capacity: true, pricingConfig: true } }, _count: { select: { participants: true } } },
+      include: { instance: { select: { id: true, capacity: true, hardCapacity: true, pricingConfig: true } }, _count: { select: { participants: true } } },
     })) as
       | {
           id: string; instanceId: string; status: string; statusBeforeCancel: string | null; totalPrice: unknown; createdAt: Date;
           roomsJson: unknown; optionsJson?: unknown; roomsReserved?: boolean | null; paymentMethod: string | null;
-          instance: { id: string; capacity: number | null; pricingConfig: unknown } | null; _count: { participants: number };
+          instance: { id: string; capacity: number | null; hardCapacity?: boolean | null; pricingConfig: unknown } | null; _count: { participants: number };
         }
       | null;
     if (!reg) throw new NotFoundException('Registration not found');
@@ -158,8 +160,19 @@ export class RegistrationAdminService {
 
     // Limity — lista rezerwowa nie zajmuje miejsc ani pokoi w liczniku miejsc.
     const warnings: string[] = [];
+    // Twardy limit miejsc: do limitu liczą się też rezerwacje dla zaproszonych z listy oczekujących,
+    // a sprawdzenie jest powtarzane niżej pod blokadą eventu (wyścig z równoczesnym zapisem publicznym).
+    const hardInst = reg.instance && hasHardCapacity(reg.instance) ? { id: reg.instanceId, capacity: reg.instance.capacity, hardCapacity: true } : null;
+    const ownPeople = Math.max(1, reg._count.participants);
+    if (next !== 'WAITLIST' && hardInst) {
+      const state = await instanceCapacityState(this.db, hardInst);
+      const overBy = overLimitBy(state, ownPeople);
+      if (overBy > 0) {
+        warnings.push(`Twardy limit miejsc: zajęte ${state.taken} z ${state.capacity}${state.reserved ? ` + ${state.reserved} zarezerwowanych dla zaproszonych z listy oczekujących` : ''}, a to zgłoszenie ma ${ownPeople} os. — to przekroczy limit o ${overBy}.`);
+      }
+    }
     if (next !== 'WAITLIST') {
-      const capacity = reg.instance?.capacity ?? 0;
+      const capacity = hardInst ? 0 : reg.instance?.capacity ?? 0;
       if (capacity > 0) {
         const others = (await this.db.registration.findMany({
           where: { instanceId: reg.instanceId, status: { notIn: ['CANCELLED', 'WAITLIST'] } },
@@ -195,10 +208,31 @@ export class RegistrationAdminService {
       return { ok: false as const, needsConfirm: true as const, warnings, internalStatus: reg.status, status: mapRegStatus(reg.status), nextInternalStatus: next };
     }
 
-    const upd = (await this.db.registration.updateMany({
-      where: { id, status: 'CANCELLED' },
-      data: { status: next, statusBeforeCancel: null },
-    })) as { count: number };
+    let upd: { count: number };
+    if (hardInst && next !== 'WAITLIST' && !force) {
+      // Bez potwierdzenia: ponowne sprawdzenie i zapis w JEDNEJ transakcji z blokadą eventu — przywrócenie nie
+      // „wciśnie się” obok równoczesnego zgłoszenia publicznego na to samo ostatnie miejsce.
+      const res = (await this.prisma.$transaction(async (txc: unknown) => {
+        const tx = txc as Db;
+        await lockInstanceStock(tx, reg.instanceId);
+        const state = await instanceCapacityState(tx, hardInst);
+        const overBy = overLimitBy(state, ownPeople);
+        if (overBy > 0) return { overBy, state };
+        return { count: ((await tx.registration.updateMany({ where: { id, status: 'CANCELLED' }, data: { status: next, statusBeforeCancel: null } })) as { count: number }).count };
+      }, { maxWait: 10_000, timeout: 15_000 })) as { overBy: number; state: { taken: number; capacity: number | null } } | { count: number };
+      if ('overBy' in res) {
+        return {
+          ok: false as const, needsConfirm: true as const, internalStatus: reg.status, status: mapRegStatus(reg.status), nextInternalStatus: next,
+          warnings: [`Twardy limit miejsc: w międzyczasie zajęto miejsca (zajęte ${res.state.taken} z ${res.state.capacity}), a to zgłoszenie ma ${ownPeople} os. — to przekroczy limit o ${res.overBy}.`],
+        };
+      }
+      upd = res;
+    } else {
+      upd = (await this.db.registration.updateMany({
+        where: { id, status: 'CANCELLED' },
+        data: { status: next, statusBeforeCancel: null },
+      })) as { count: number };
+    }
     if (upd.count !== 1) throw new ConflictException('Stan zgłoszenia zmienił się w trakcie — odśwież listę.');
     this.courseAccess.syncRegistrationSafe(id);
     this.logger.log(`Przywrócono zgłoszenie ${id} → ${next}${warnings.length ? ' (mimo przekroczonego limitu)' : ''} — ${actor}`);

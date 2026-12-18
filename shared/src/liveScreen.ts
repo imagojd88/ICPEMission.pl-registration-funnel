@@ -104,6 +104,12 @@ export interface LiveStats {
   left: number | null;
   /** limit osiągnięty lub przekroczony */
   full: boolean;
+  /** twardy limit miejsc: po komplecie zapisy zamieniają się w listę oczekujących (limit miękki / brak limitu → false) */
+  hard: boolean;
+  /** miejsca zarezerwowane dla zaproszonych z listy oczekujących (liczą się do twardego limitu; inaczej 0) */
+  reserved: number;
+  /** liczba wpisów na liście oczekujących — SAMA LICZBA, bez żadnych danych osób; null = limit nie jest twardy */
+  waitlist: number | null;
   /** liczba zgłoszeń trzymających miejsce */
   registrations: number;
   /** zgłoszenia z zaksięgowaną wpłatą */
@@ -127,7 +133,11 @@ const ms = (d: string | Date | null | undefined): number => {
  */
 export function buildLiveStats(
   rows: LiveRegRow[],
-  opts: { now: number; capacity?: number | null; privacy: LivePrivacy; limit?: number },
+  opts: {
+    now: number; capacity?: number | null; privacy: LivePrivacy; limit?: number;
+    /** twardy limit miejsc + rezerwacje zaproszeń + liczba oczekujących (same liczby). Bez tych pól wynik jak przed 18.12.2026. */
+    hardCapacity?: boolean | null; reserved?: number | null; waitlistCount?: number | null;
+  },
 ): LiveStats {
   const privacy = cleanLivePrivacy(opts.privacy);
   const limit = Math.max(0, Math.trunc(opts.limit ?? LIVE_EVENTS_LIMIT));
@@ -160,11 +170,16 @@ export function buildLiveStats(
     }
   }
   events.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? -1 : 1));
+  const hard = cap !== null && opts.hardCapacity === true;
+  const reserved = hard ? Math.max(0, Math.trunc(Number(opts.reserved) || 0)) : 0;
   return {
     taken,
     capacity: cap,
-    left: cap === null ? null : Math.max(0, cap - taken),
-    full: cap !== null && taken >= cap,
+    left: cap === null ? null : Math.max(0, cap - taken - reserved),
+    full: cap !== null && taken + reserved >= cap,
+    hard,
+    reserved,
+    waitlist: hard ? Math.max(0, Math.trunc(Number(opts.waitlistCount) || 0)) : null,
     registrations,
     paidRegistrations,
     countries: countries.size,
@@ -176,7 +191,8 @@ export function buildLiveStats(
 
 /**
  * Zgodnie z `RegistrationsService.create`: zgłoszenie jest przyjmowane, gdy event ma status OPEN
- * i minął `registrationOpensAt`. Limit miejsc (`capacity`) zapisów NIE blokuje.
+ * i minął `registrationOpensAt`. Limit MIĘKKI zapisów nie blokuje; przy twardym (`LiveStats.hard`) faza zostaje
+ * `open`, a po komplecie ekran pokazuje „Full — waiting list open” (`liveCapacityNote`).
  */
 export function livePhase(input: { status: string; opensAt: string | Date | null | undefined; now: number }): LivePhase {
   if (input.status !== 'OPEN') return 'closed';
@@ -185,6 +201,20 @@ export function livePhase(input: { status: string; opensAt: string | Date | null
 }
 
 export type LiveLang = 'pl' | 'en';
+
+/**
+ * Jedno miejsce, które wybiera napis stanu limitu na ekranie:
+ *  - `none`           — są wolne miejsca albo brak limitu,
+ *  - `soft_open`      — limit miękki osiągnięty, zapisy działają dalej („Limit reached · Sign-ups are still open”),
+ *  - `hard_waitlist`  — twardy limit, komplet, zapisy otwarte → „Full — waiting list open”,
+ *  - `full_closed`    — komplet i zapisy zamknięte.
+ */
+export type LiveCapacityNote = 'none' | 'soft_open' | 'hard_waitlist' | 'full_closed';
+export function liveCapacityNote(stats: Pick<LiveStats, 'full' | 'hard'>, phase: LivePhase): LiveCapacityNote {
+  if (!stats.full) return 'none';
+  if (phase === 'closed') return 'full_closed';
+  return stats.hard ? 'hard_waitlist' : 'soft_open';
+}
 
 /** „przed chwilą” / „3 min temu” / „2 godz. temu” — krótko, do rzutnika. Ujemna różnica = „przed chwilą”. */
 export function liveAgo(diffMs: number, lang: LiveLang = 'en'): string {

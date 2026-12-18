@@ -6,6 +6,7 @@ import { getTheme, setTheme as applyTheme } from '@/lib/theme'
 import MailSettings from './MailSettings'
 import OnlinePaymentsSettings from './OnlinePaymentsSettings'
 import TranslationsSettings from './TranslationsSettings'
+import LegalLinksSettings from './LegalLinksSettings'
 
 const API_URL =
   (import.meta as ImportMeta & { env: Record<string, string> }).env.VITE_API_URL ?? ''
@@ -134,6 +135,9 @@ export default function SettingsScreen({ onLogout }: { onLogout: () => void }) {
 
       {/* Tłumaczenia: zaproszenia tłumaczy, tury poprawek do wdrożenia, polecenie dla Claude */}
       <TranslationsSettings />
+
+      {/* Dokumenty: adresy polityki prywatności / RODO i regulaminu (linki w kroku zgód formularza) */}
+      <LegalLinksSettings />
 
       {/* System */}
       <Section title="System">

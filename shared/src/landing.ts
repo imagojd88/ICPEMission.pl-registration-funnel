@@ -374,24 +374,29 @@ export function missingTranslationsTotal(config: LandingConfig, langs: readonly 
 export type LandingCta =
   /** zapisy jeszcze nie ruszyły → odliczanie + lista zainteresowanych */
   | { kind: 'countdown'; opensAt: string }
-  /** zapisy otwarte → formularz; `full` = limit miejsc osiągnięty (dziś limit NIE blokuje zapisów) */
+  /** zapisy otwarte → formularz; `full` = limit miejsc osiągnięty przy limicie MIĘKKIM (zapisy działają dalej) */
   | { kind: 'register'; full: boolean }
+  /** twardy limit miejsc i komplet → formularz zapisu na listę oczekujących („Komplet — zapisz się na listę oczekujących”) */
+  | { kind: 'waitlist' }
   /** event zamknięty / szkic → bez przycisku */
   | { kind: 'closed' };
 
 /**
  * Cel przycisku „Zarejestruj się” na landingu — te same warunki, którymi kieruje się lejek i API:
- * status `OPEN` + minął `registrationOpensAt`. Limit miejsc dziś niczego nie blokuje.
+ * status `OPEN` + minął `registrationOpensAt`. Limit MIĘKKI niczego nie blokuje (`register { full }`).
  *
- * MIEJSCE ZACZEPIENIA dla twardego limitu i listy oczekujących (wdrażane osobno): gdy serwer zacznie
- * odmawiać zapisów po osiągnięciu limitu, wystarczy tu zwrócić nowy rodzaj (np. `{ kind: 'waitlist' }`)
- * dla `full && hardLimit` — strona ma jedno miejsce (`LandingCtaButton`), które rysuje przycisk wg `kind`.
+ * Twardy limit (od 18.12.2026, `EventInstance.hardCapacity`): przy komplecie cel to `{ kind: 'waitlist' }` —
+ * formularz zapisu na listę oczekujących. Strona ma jedno miejsce (`CtaButton`), które rysuje przycisk wg `kind`.
  */
 export function landingCta(input: {
   status?: string | null;
   registrationOpensAt?: string | null;
   capacity?: number | null;
   registeredCount?: number | null;
+  /** twardy limit miejsc (pole wyboru w „Edytuj event”); brak / false = limit miękki, zachowanie jak dotąd */
+  hardCapacity?: boolean | null;
+  /** miejsca zarezerwowane dla zaproszonych z listy oczekujących (liczą się do twardego limitu) */
+  spotsReserved?: number | null;
   now?: number;
 }): LandingCta {
   if (input.status !== 'OPEN') return { kind: 'closed' };
@@ -399,7 +404,11 @@ export function landingCta(input: {
   const opens = input.registrationOpensAt ? new Date(input.registrationOpensAt).getTime() : NaN;
   if (Number.isFinite(opens) && opens > now) return { kind: 'countdown', opensAt: String(input.registrationOpensAt) };
   const cap = Number(input.capacity) || 0;
-  return { kind: 'register', full: cap > 0 && (Number(input.registeredCount) || 0) >= cap };
+  const taken = Number(input.registeredCount) || 0;
+  // Twardy limit (ta sama reguła co `capacityState` w capacity.ts): zajęte + zarezerwowane dla zaproszonych ≥ limit
+  // → serwer odmawia zapisów (409 EVENT_FULL), więc przycisk prowadzi do listy oczekujących.
+  if (cap > 0 && input.hardCapacity === true && taken + Math.max(0, Number(input.spotsReserved) || 0) >= cap) return { kind: 'waitlist' };
+  return { kind: 'register', full: cap > 0 && taken >= cap };
 }
 
 // ── Sekcje „z systemu”: cennik i harmonogram ────────────────────────────────────────────────

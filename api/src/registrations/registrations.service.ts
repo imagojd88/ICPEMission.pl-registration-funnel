@@ -4,6 +4,7 @@ import { CourseAccessService } from '../courses/course-access.service';
 import { PricingService } from '../pricing/pricing.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { buildIcs, googleCalendarUrl } from '../shared';
+import { coded } from '../common/coded-error';
 import { CreateRegistrationDto } from './dto/create-registration.dto';
 import { v4 as uuid } from 'uuid';
 import { guestInviteConfig, guestInvitePageLink, publicAppUrl } from '../invitations/guest-invite-config';
@@ -16,6 +17,8 @@ import type { MailAccommodation } from '../notifications/notifications.service';
 import { assertRoomStock, instanceRoomAvailability } from './room-stock';
 import { assertAddonStock, lockInstanceStock } from './addon-stock';
 import { LeadsService } from './leads.service';
+import { assertCapacity, closeSpotEntriesAfterRegistration, hasHardCapacity, instanceCapacityState } from '../spots/capacity-guard';
+import { EVENT_FULL_CODE, overLimitBy } from '../shared';
 import { applyDeclarationChoice, cleanDeclarationChoice, declarationOpenForGuest, declaredLines, publicDeclarations, matchParticipants, orderAfterSave, remapRoomIndexes } from '../shared';
 import { declarationsField, guestDeclarationsView, readDeclarationsConfig } from '../declarations/declarations.store';
 
@@ -126,19 +129,19 @@ function assertRooms(rooms: RoomsInput, n: number, cfg: PricingConfig | null) {
   for (const r of rooms) {
     const def = cfg.rooms.find((x) => x.id === r.roomId);
     if (def && r.participantIndexes.length > def.cap) {
-      throw new BadRequestException(`Pokój „${roomLabel(def.name)}" mieści maks. ${def.cap} os.`);
+      throw coded(new BadRequestException(`Pokój „${roomLabel(def.name)}" mieści maks. ${def.cap} os.`), 'ROOM_OVER_CAPACITY', { name: roomLabel(def.name), cap: def.cap });
     }
   }
   if (!cfg.accommodationOptional) {
     const assigned = rooms.reduce((s, r) => s + r.participantIndexes.length, 0);
-    if (assigned < n) throw new BadRequestException('Każdy uczestnik musi mieć przypisany pokój.');
+    if (assigned < n) throw coded(new BadRequestException('Każdy uczestnik musi mieć przypisany pokój.'), 'ROOM_REQUIRED');
   }
 }
 
 /** Podsumowanie noclegu do maili. */
-/** Język maili: PL, EN, KO, ZH — inne języki gościa (np. IT) dostają angielski. */
-export const mailLang = (locale: string | null | undefined): 'pl' | 'en' | 'ko' | 'zh' =>
-  !locale || locale === 'pl' ? 'pl' : locale === 'ko' || locale === 'zh' ? locale : 'en';
+/** Język maili: PL, EN, IT, KO, ZH — inne języki gościa dostają angielski. */
+export const mailLang = (locale: string | null | undefined): 'pl' | 'en' | 'it' | 'ko' | 'zh' =>
+  !locale || locale === 'pl' ? 'pl' : locale === 'it' || locale === 'ko' || locale === 'zh' ? locale : 'en';
 
 /** Tytuł eventu w języku `lng`; brak → EN (dla gości spoza PL), potem PL. */
 export function titleFor(title: unknown, lng: string | null | undefined): string {
@@ -190,11 +193,11 @@ export class RegistrationsService {
     });
     if (!instance) throw new NotFoundException('Event instance not found');
     if (instance.status !== 'OPEN') {
-      throw new ForbiddenException('Zapisy na to wydarzenie są już zamknięte.');
+      throw coded(new ForbiddenException('Zapisy na to wydarzenie są już zamknięte.'), 'REGISTRATION_CLOSED');
     }
     // Strona eventu może być widoczna wcześniej (licznik do startu) — zapisy dopiero od `registrationOpensAt`.
     if (instance.registrationOpensAt && instance.registrationOpensAt.getTime() > Date.now()) {
-      throw new ForbiddenException('Zapisy na to wydarzenie jeszcze się nie rozpoczęły.');
+      throw coded(new ForbiddenException('Zapisy na to wydarzenie jeszcze się nie rozpoczęły.'), 'REGISTRATION_NOT_OPEN');
     }
 
     // Event „na zaproszenie": udział potwierdza się wyłącznie zaproszeniem (link /i/:token
@@ -202,9 +205,9 @@ export class RegistrationsService {
     // na poziomie API — samo ukrycie formularza w UI to nie jest zabezpieczenie.
     const seriesType = (instance.series as { type?: string })?.type;
     if (seriesType === 'INVITE') {
-      throw new ForbiddenException(
+      throw coded(new ForbiddenException(
         'To jest wydarzenie tylko dla zaproszonych gości — rejestracja odbywa się przez osobisty link z zaproszenia.',
-      );
+      ), 'INVITE_ONLY');
     }
 
     // Pokoje (nocleg) — przy noclegu opcjonalnym osoby bez pokoju płacą formację + wyżywienie.
@@ -219,12 +222,17 @@ export class RegistrationsService {
     if (dto.paymentMethod === 'LEADER_DEPOSIT') {
       const allowed = ((instance as { paymentMethods?: string[] }).paymentMethods ?? []).includes('LEADER_DEPOSIT');
       const c = dto.contact as unknown as { community?: string; communityOther?: boolean };
-      if (!allowed) throw new BadRequestException('Zaliczka u lidera nie jest dostępna dla tego wydarzenia.');
+      if (!allowed) throw coded(new BadRequestException('Zaliczka u lidera nie jest dostępna dla tego wydarzenia.'), 'LEADER_DEPOSIT_UNAVAILABLE');
       if (!c.community?.trim() || c.communityOther) {
-        throw new BadRequestException('Zaliczka u lidera jest dostępna tylko dla członków wspólnot z listy ICPE.');
+        throw coded(new BadRequestException('Zaliczka u lidera jest dostępna tylko dla członków wspólnot z listy ICPE.'), 'LEADER_DEPOSIT_MEMBERS_ONLY');
       }
     }
     const n = dto.participants.length;
+    // TWARDY LIMIT MIEJSC (`EventInstance.hardCapacity`; wyłączony = nic się nie zmienia): zgłoszenie musi zmieścić się
+    // w całości — inaczej 409 `EVENT_FULL` z liczbą wolnych miejsc (front proponuje listę oczekujących).
+    // Tu sprawdzenie WSTĘPNE (bez blokady); wiążące jest niżej, w transakcji z blokadą eventu.
+    const hardCap = hasHardCapacity(instance as { capacity?: number | null; hardCapacity?: boolean | null });
+    if (hardCap) await assertCapacity(this.prisma, instance, n, { lng: dto.locale, waitlistToken: dto.waitlistToken });
     const rooms = normalizeRooms(dto.rooms, n, cfg);
     assertRooms(rooms, n, cfg);
     // Limit pokoi: nie przyjmujemy zgłoszenia na wyczerpany typ pokoju (409 z nazwą pokoju w języku gościa).
@@ -313,14 +321,22 @@ export class RegistrationsService {
     // i zapis w JEDNEJ transakcji — dwa równoczesne zgłoszenia nie wezmą tego samego ostatniego pokoju
     // ani tej samej sztuki dodatku. Gdy limit wyczerpał się w międzyczasie → 409 z nazwą pokoju /
     // dodatku w języku gościa; nic nie zostaje zapisane.
-    const registration = hasAddons || limitedRooms
+    // Twardy limit miejsc: ZAWSZE ta ścieżka — JEDNA blokada eventu (ta sama co dla pokoi i dodatków), brana jako
+    // pierwsza operacja transakcji; kolejność sprawdzeń pod blokadą: miejsca → pokoje → dodatki → zapis. Dwóch gości
+    // na ostatnie miejsce: drugi czeka na blokadę, liczy zajętość już z pierwszym i dostaje 409 `EVENT_FULL`.
+    const registration = hasAddons || limitedRooms || hardCap
       ? await this.prisma.$transaction(async (txc: unknown) => {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const tx = txc as any;
           await lockInstanceStock(tx, dto.instanceId);
+          const spot = hardCap ? await assertCapacity(tx, instance, n, { lng: dto.locale, waitlistToken: dto.waitlistToken }) : null;
           if (limitedRooms) await assertRoomStock(tx, dto.instanceId, cfg, rooms, undefined, dto.locale);
           if (hasAddons) await assertAddonStock(tx, dto.instanceId, addonDefs, addons, addonPeople, dto.locale);
-          return createRegistration(tx);
+          const created = await createRegistration(tx);
+          // Rejestracja z zaproszenia z listy oczekujących (albo osoby, która na niej czekała): wpis → „zarejestrowany”,
+          // rezerwacja znika w tej samej transakcji (miejsca zajęło prawdziwe zgłoszenie).
+          if (spot) await closeSpotEntriesAfterRegistration(tx, dto.instanceId, created.id, { entryId: spot.entryId, email: (dto.contact as { email?: string }).email });
+          return created;
         }, { maxWait: 10_000, timeout: 15_000 })
       : await createRegistration(this.prisma);
 
@@ -451,6 +467,11 @@ export class RegistrationsService {
     /** Pokoje z puli zarezerwowanej dla gości specjalnych (nie zmniejszają puli publicznej). */
     roomsReserved?: boolean;
     /**
+     * Twardy limit miejsc: admin świadomie zwiększa liczbę osób ponad limit. Bez tej flagi edycja, która
+     * przekroczyłaby limit, kończy się 409 `EVENT_FULL` (z `overBy`) i niczego nie zapisuje.
+     */
+    overCapacity?: boolean;
+    /**
      * Zmiana WALUTY zgłoszenia (tylko admin): cena jest liczona od nowa z cennika tej waluty.
      * Wymaga `confirmCurrencyChange: true`; odmowa, gdy zgłoszenie ma zaksięgowane wpłaty w starej walucie.
      * Brak pola = waluta bez zmian (klienci, którzy jej nie znają, np. Personal OS).
@@ -460,9 +481,14 @@ export class RegistrationsService {
   }) {
     const reg = await this.prisma.registration.findUnique({
       where: { id },
-      include: { instance: { select: { pricingConfig: true } }, participants: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
+      include: { instance: { select: { pricingConfig: true, capacity: true, hardCapacity: true } }, participants: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
     });
     if (!reg) throw new NotFoundException('Registration not found');
+    // Twardy limit miejsc: liczy się tylko ZWIĘKSZENIE liczby osób w zgłoszeniu, które trzyma miejsce.
+    const capInst = { id: reg.instanceId, ...(((reg as { instance?: unknown }).instance ?? {}) as { capacity?: number | null; hardCapacity?: boolean | null }) };
+    const peopleBefore = Math.max(1, reg.participants.length);
+    const peopleAfter = Math.max(1, dto.participants.length);
+    const capacityGrows = hasHardCapacity(capInst) && addonHolding(reg.status) && peopleAfter > peopleBefore;
 
     // Stabilne id uczestników (Karta Uczestnika, etap 0 — docs/24): nowa lista osób jest DOPASOWANA do dotychczasowej
     // (jawne id → pozycja + nazwisko → nazwisko → pozycja przy tej samej liczbie osób). Dopasowane osoby są niżej
@@ -597,16 +623,27 @@ export class RegistrationsService {
         },
       }),
     ];
-    if (addonsIncreased && addonHolding(reg.status)) {
-      // Admin dokłada dodatek: blokada eventu + przeliczenie zajętości + zapis w jednej transakcji.
-      // Ponad limit tylko po wyraźnym potwierdzeniu (`addonsOverLimit: true`) — inaczej 409 z nazwą dodatku.
+    const addonsLocked = addonsIncreased && addonHolding(reg.status);
+    if (addonsLocked || capacityGrows) {
+      // Admin dokłada dodatek albo osoby przy twardym limicie miejsc: blokada eventu + przeliczenie zajętości + zapis
+      // w jednej transakcji. Ponad limit tylko po wyraźnym potwierdzeniu (`addonsOverLimit: true` / `overCapacity: true`).
       await this.prisma.$transaction(async (txc: unknown) => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const tx = txc as any;
         await lockInstanceStock(tx, reg.instanceId);
+        if (capacityGrows) {
+          const state = await instanceCapacityState(tx, capInst, { excludeRegistrationId: id });
+          const overBy = overLimitBy(state, peopleAfter);
+          if (overBy > 0 && dto.overCapacity !== true) {
+            throw new ConflictException({
+              statusCode: 409, error: 'Conflict', code: EVENT_FULL_CODE, overBy, available: state.free ?? 0, requested: peopleAfter,
+              message: `Twardy limit miejsc: po tej zmianie zgłoszenie będzie miało ${peopleAfter} os., a wolnych miejsc (z jego dotychczasowymi) jest ${state.free ?? 0} — to przekroczy limit o ${overBy}. Zapis wymaga wyraźnego potwierdzenia.`,
+            });
+          }
+        }
         // Sprawdzamy tylko dodatki, których admin zamawia więcej niż dotąd (pozostałe już trzymają swoje sztuki).
         const increased = Object.fromEntries(Object.entries(addons).filter(([k, q]) => q > (prevAddons[k] ?? 0)));
-        await assertAddonStock(tx, reg.instanceId, addonDefs, increased, [], 'pl', {
+        if (addonsLocked) await assertAddonStock(tx, reg.instanceId, addonDefs, increased, [], 'pl', {
           excludeRegistrationId: id, adminOverride: true, ignoreLimit: dto.options?.addonsOverLimit === true,
         });
         for (const op of ops(tx)) await op;
@@ -718,7 +755,7 @@ export class RegistrationsService {
     const inst = reg.instance;
     const cfg = pricingFor((inst.pricingConfig ?? null) as unknown as PricingConfig | null, reg.currency);
     const lock = this.accommodationLock(reg, inst, cfg);
-    if (lock) throw new ForbiddenException(`Nocleg nie może być teraz zmieniony (${lock}). Skontaktuj się z organizatorem.`);
+    if (lock) throw coded(new ForbiddenException(`Nocleg nie może być teraz zmieniony (${lock}). Skontaktuj się z organizatorem.`), 'ACCOMMODATION_LOCKED');
 
     const n = reg.participants.length;
     const rooms = normalizeRooms(dto.rooms, n, cfg);

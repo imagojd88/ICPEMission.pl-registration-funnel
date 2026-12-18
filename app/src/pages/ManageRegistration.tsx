@@ -4,6 +4,7 @@ import { useParams } from 'react-router-dom'
 import { Calendar, MapPin } from 'lucide-react'
 import { computePrice, formatMoney, roomLabel, roomStockShortages, eventAddons, addonLines } from '@icpe/shared'
 import { getManagedRegistration, pickLang, updateManagedAccommodation, type ManagedRegistration } from '../lib/api'
+import { apiErrorText } from '../lib/apiErrors'
 import { funnelPriceInput, isAccommodationOptional } from '../lib/funnelPrice'
 import { formatDateRange } from '../lib/utils'
 import { setAnalyticsContext, track } from '../lib/analytics'
@@ -164,7 +165,8 @@ export default function ManageRegistration() {
           .then((fresh) => setReg((prev) => (prev ? { ...prev, roomAvailability: fresh.roomAvailability } : prev)))
           .catch(() => undefined)
       }
-      setMsg({ kind: 'err', text: `${t('manage.save_error')}${e instanceof Error && e.message ? ` (${e.message})` : ''}` })
+      const why = apiErrorText(e, t)
+      setMsg({ kind: 'err', text: `${t('manage.save_error')}${why ? ` (${why})` : ''}` })
     } finally {
       setSaving(false)
     }

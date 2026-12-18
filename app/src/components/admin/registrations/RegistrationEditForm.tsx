@@ -120,6 +120,8 @@ export default function RegistrationEditForm({
   }
   // Limit dodatku wyczerpany → pytanie, czy przekroczyć (API zwraca 409 z kodem ADDON_SOLD_OUT).
   const [overLimitAsk, setOverLimitAsk] = useState<string | null>(null)
+  // Twardy limit miejsc: zwiększenie liczby osób ponad limit → pytanie, czy przekroczyć (API zwraca 409 EVENT_FULL z `overBy`).
+  const [overCapAsk, setOverCapAsk] = useState<{ message: string; overBy?: number; addons: boolean } | null>(null)
   const stalePanel = usePanelStale()
   const [dietaryNotes, setDietaryNotes] = useState(registration.dietaryNotes ?? '')
   // Pokoje z puli zarezerwowanej dla gości specjalnych (nie zmniejszają puli zapisów publicznych).
@@ -220,7 +222,7 @@ export default function RegistrationEditForm({
     return null
   }
 
-  async function handleSave(overLimit = false) {
+  async function handleSave(overLimit = false, overCapacity = false) {
     if (stalePanel) { setError(STALE_SAVE_MESSAGE); return }
     const err = validate()
     if (err) {
@@ -230,6 +232,7 @@ export default function RegistrationEditForm({
     setSaving(true)
     setError(null)
     setOverLimitAsk(null)
+    setOverCapAsk(null)
     try {
       await adminUpdateRegistration(registration.id, {
         contact: {
@@ -263,6 +266,8 @@ export default function RegistrationEditForm({
         discountCode: registration.discountCode,
         dietaryNotes: dietaryNotes.trim() || null,
         roomsReserved,
+        // Świadome przekroczenie twardego limitu miejsc (po potwierdzeniu w oknie niżej).
+        ...(overCapacity ? { overCapacity: true } : {}),
         // Waluta idzie do API tylko przy świadomej zmianie (potwierdzonej w oknie przy wyborze).
         ...(regCurrency !== origCurrency ? { currency: regCurrency, confirmCurrencyChange: true } : {}),
       })
@@ -270,6 +275,7 @@ export default function RegistrationEditForm({
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : String(e)
       if ((e as { code?: string } | null)?.code === 'ADDON_SOLD_OUT' && !overLimit) setOverLimitAsk(message)
+      else if ((e as { code?: string } | null)?.code === 'EVENT_FULL' && !overCapacity) setOverCapAsk({ message, overBy: (e as { overBy?: number }).overBy, addons: overLimit })
       else setError(message)
     } finally {
       setSaving(false)
@@ -628,6 +634,16 @@ export default function RegistrationEditForm({
             <textarea value={dietaryNotes} onChange={(e) => setDietaryNotes(e.target.value)} rows={2} className={inputCls} style={{ ...inputStyle, resize: 'vertical' }} placeholder="alergie, dieta, uwagi…" />
           </section>
 
+          {overCapAsk && (
+            <div className="px-4 py-3 rounded-[12px] text-sm flex flex-col gap-2" role="alert" data-testid="over-capacity-ask" style={{ background: 'var(--warn-soft)', color: 'var(--ink)', border: '1px solid var(--warn)' }}>
+              <span><strong>To przekroczy limit miejsc{typeof overCapAsk.overBy === 'number' ? ` o ${overCapAsk.overBy}` : ''}.</strong> {overCapAsk.message} Nic nie zostało zapisane.</span>
+              <span>Możesz świadomie dodać osoby ponad twardy limit — goście z listy oczekujących nie dostaną przez to miejsca, a licznik pokaże przekroczenie.</span>
+              <div className="flex gap-2">
+                <Button size="sm" onClick={() => { void handleSave(overCapAsk.addons, true) }} disabled={saving || stalePanel}>Zapisz ponad limit</Button>
+                <Button size="sm" variant="outline" onClick={() => setOverCapAsk(null)} disabled={saving}>Anuluj</Button>
+              </div>
+            </div>
+          )}
           {error && (
             <div className="px-4 py-3 rounded-[12px] text-sm" style={{ background: 'var(--err-soft)', color: 'var(--err)', border: '1px solid var(--err)' }}>
               {error}

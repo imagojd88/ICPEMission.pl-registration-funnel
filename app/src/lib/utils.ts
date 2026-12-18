@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
+import { dateRangeText } from '@icpe/shared'
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -15,13 +16,10 @@ export function bcp47(lng?: string): string {
   return l === 'en' ? 'en-GB' : l === 'it' ? 'it-IT' : l === 'ko' ? 'ko-KR' : l === 'zh' ? 'zh-CN' : 'pl-PL'
 }
 
-/** Zakres dat w bieżącym języku (np. „4 September – 5 September 2026"). */
+/**
+ * Zakres dat w bieżącym języku (np. „4 September – 5 September 2026”; zh „2027年8月22日–27日”,
+ * ko „2027년 8월 22일–27일”) — reguły w `shared/src/dateRange.ts`.
+ */
 export function formatDateRange(startIso?: string, endIso?: string, lng?: string): string {
-  if (!startIso) return ''
-  const loc = bcp47(lng)
-  const s = new Date(startIso)
-  const e = endIso ? new Date(endIso) : s
-  const full = (d: Date) => d.toLocaleDateString(loc, { day: 'numeric', month: 'long', year: 'numeric' })
-  if (s.toDateString() === e.toDateString()) return full(s)
-  return `${s.toLocaleDateString(loc, { day: 'numeric', month: 'long' })} – ${full(e)}`
+  return dateRangeText(startIso, endIso, lng)
 }

@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { publicAppUrl } from '../invitations/guest-invite-config';
 import { toLocalized } from '../admin/personal-os.mapper';
 import {
-  buildLiveStats, cleanLivePrivacy, countRoomsByType, isLiveKeyFormat, livePhase, liveRooms, roomAvailability,
+  buildLiveStats, cleanLivePrivacy, countRoomsByType, isLiveKeyFormat, livePhase, liveRooms, roomAvailability, reservedSpots, waitingCount,
   type LivePayload, type LivePrivacy, type LiveRegRow, type LiveRoom, type PricingConfig,
 } from '../shared';
 
@@ -150,7 +150,7 @@ export class LiveScreenService {
         where: { id: c.instanceId },
         select: {
           title: true, startsAt: true, endsAt: true, location: true, capacity: true, status: true,
-          registrationOpensAt: true, pricingConfig: true,
+          registrationOpensAt: true, pricingConfig: true, hardCapacity: true,
         },
       }),
       this.prisma.registration.findMany({
@@ -185,7 +185,19 @@ export class LiveScreenService {
         paidAt: paidTimes.length ? new Date(Math.min(...paidTimes)) : null,
       };
     });
-    const stats = buildLiveStats(rows, { now, capacity: inst.capacity, privacy: c.privacy });
+    // Twardy limit miejsc: rezerwacje zaproszeń i liczba oczekujących — WYŁĄCZNIE liczby (z wpisów czytamy tylko
+    // status, termin i liczbę osób; nigdy imię, e-mail ani kraj). Limit miękki → żadnego zapytania, wynik jak dotąd.
+    const hard = (inst as { hardCapacity?: boolean | null }).hardCapacity === true && Number(inst.capacity) > 0;
+    const spotEntries = hard
+      ? ((await (this.prisma as unknown as { spotWaitlistEntry: { findMany: (a: unknown) => Promise<unknown> } }).spotWaitlistEntry.findMany({
+          where: { instanceId: c.instanceId, status: { in: ['WAITING', 'INVITED'] } },
+          select: { status: true, inviteExpiresAt: true, adults: true, children: true },
+        })) as Array<{ status: string; inviteExpiresAt: Date | null; adults: number; children: number }>)
+      : [];
+    const stats = buildLiveStats(rows, {
+      now, capacity: inst.capacity, privacy: c.privacy,
+      ...(hard ? { hardCapacity: true, reserved: reservedSpots(spotEntries, now), waitlistCount: waitingCount(spotEntries, now) } : {}),
+    });
 
     // Stany pokoi — ta sama reguła co `instanceRoomUsage` / `roomAvailability`: pokój trzyma każde
     // zgłoszenie poza anulowanym; zgłoszenia „z rezerwy” (goście specjalni) liczone osobno.

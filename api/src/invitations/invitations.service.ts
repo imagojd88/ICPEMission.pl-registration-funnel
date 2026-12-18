@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CourseAccessService } from '../courses/course-access.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { guestInviteConfig, guestInvitePageLink, personalInviteLink } from './guest-invite-config';
+import { cleanMailLang, dateRangeText, invitationMailLang, pickMailText, withLangParam, type MailLang } from '../shared';
 import { matchParticipants } from '../shared';
 
 /** Personalizacja maila z zaproszeniem — ustawiana w panelu per osoba. */
@@ -11,6 +12,8 @@ export interface MailPersonalization {
   mailNote?: string | null;
   mailSubject?: string | null;
   mailFormal?: boolean;
+  /** Język maila i strony z linku: pl / en / it / ko / zh; null / '' = domyślny język wydarzenia. */
+  mailLocale?: string | null;
 }
 
 interface Invitee extends MailPersonalization {
@@ -20,6 +23,12 @@ interface Invitee extends MailPersonalization {
   phone?: string;
 }
 
+/** Zastępcze określenia osób bez imienia w mailu „udział potwierdzony” (per język maila). */
+const NO_NAME: Record<'spouse' | 'child', Record<MailLang, string>> = {
+  spouse: { pl: 'Współmałżonek', en: 'Spouse', it: 'Coniuge', ko: '배우자', zh: '配偶' },
+  child: { pl: 'Dziecko', en: 'Child', it: 'Bambino', ko: '자녀', zh: '孩子' },
+};
+
 /** Przycięcie pól personalizacji do zapisu (undefined = bez zmiany). */
 function mailData(p: MailPersonalization): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -28,6 +37,7 @@ function mailData(p: MailPersonalization): Record<string, unknown> {
   if (p.mailNote !== undefined) out.mailNote = clip(p.mailNote, 3000);
   if (p.mailSubject !== undefined) out.mailSubject = clip(p.mailSubject, 200);
   if (p.mailFormal !== undefined) out.mailFormal = p.mailFormal === true;
+  if (p.mailLocale !== undefined) out.locale = cleanMailLang(p.mailLocale);
   return out;
 }
 
@@ -113,6 +123,8 @@ export interface InvitationRow {
   mailNote: string | null;
   mailSubject: string | null;
   mailFormal: boolean;
+  /** Język maila zapisany przy zaproszeniu (null = domyślny język wydarzenia). */
+  mailLocale: string | null;
   /** PENDING / CONFIRMED / DECLINED — wyliczone z confirmedAt i declinedAt. */
   status: InvitationStatus;
   /** Kto potwierdził: GUEST (link/dopasowanie) albo ADMIN (panel). null = niepotwierdzone. */
@@ -155,6 +167,7 @@ export type InvitationRecord = {
   mailNote?: string | null;
   mailSubject?: string | null;
   mailFormal?: boolean | null;
+  locale?: string | null;
   confirmedBy?: string | null;
   guestRespondedAt?: Date | null;
   declinedAt?: Date | null;
@@ -381,6 +394,7 @@ export class InvitationsService {
       mailNote: r.mailNote ?? null,
       mailSubject: r.mailSubject ?? null,
       mailFormal: r.mailFormal === true,
+      mailLocale: cleanMailLang(r.locale),
       status: invitationStatus(r),
       confirmedBy: confirmedByOf(r),
       guestRespondedAt: r.guestRespondedAt ? r.guestRespondedAt.toISOString() : null,
@@ -390,18 +404,43 @@ export class InvitationsService {
     };
   }
 
-  /** Tytuł eventu po polsku (title bywa mapą {pl,en,it}). */
-  titleOf(title: unknown): string {
+  /** Tytuł eventu w języku maila (title bywa mapą {pl,en,it,…}); domyślnie po polsku — jak dotąd. */
+  titleOf(title: unknown, lang: MailLang = 'pl'): string {
     if (typeof title === 'string') return title;
     const m = (title ?? {}) as Record<string, string>;
+    if (lang !== 'pl') return pickMailText(m, lang) || 'event';
     return m.pl ?? m.en ?? m.it ?? Object.values(m)[0] ?? 'wydarzenie';
   }
 
-  whenOf(startsAt: Date, endsAt: Date): string {
+  /** Termin w języku maila; polski bez zmian (dwie pełne daty), pozostałe wg `dateRangeText` w czasie polskim. */
+  whenOf(startsAt: Date, endsAt: Date, lang: MailLang = 'pl'): string {
+    if (lang !== 'pl') return dateRangeText(startsAt, endsAt, lang, 'Europe/Warsaw');
     const f = (d: Date) =>
       d.toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' });
     const same = startsAt.toDateString() === endsAt.toDateString();
     return same ? f(startsAt) : `${f(startsAt)} – ${f(endsAt)}`;
+  }
+
+  /**
+   * Miejsce w języku maila: tłumaczenie z `customFields.locationI18n` (tylko gdy powstało z obecnej wersji PL —
+   * ta sama reguła co na stronie wydarzenia), inaczej tekst wpisany w panelu.
+   */
+  locationOf(location: string | null | undefined, customFields: unknown, lang: MailLang = 'pl'): string {
+    const base = location ?? '';
+    if (lang === 'pl') return base;
+    const m = ((customFields ?? {}) as { locationI18n?: Record<string, unknown> | null }).locationI18n;
+    if (!m || typeof m !== 'object' || String(m.pl ?? '').trim() !== base.trim()) return base;
+    const v = m[lang] ?? m.en;
+    return typeof v === 'string' && v.trim() ? v.trim() : base;
+  }
+
+  /**
+   * Język maila z zaproszeniem: zapisany przy zaproszeniu (panel „Język maila” albo język zapraszającego uczestnika),
+   * inaczej domyślny język wydarzenia (polski, gdy event ma polski). `explicit` = język zapisany jawnie —
+   * wtedy link z maila dostaje `?lang=`, żeby strona otworzyła się w tym samym języku.
+   */
+  mailLangFor(row: { locale?: string | null }, pageLocales: unknown): { lang: MailLang; explicit: boolean } {
+    return { lang: invitationMailLang(row.locale, pageLocales), explicit: cleanMailLang(row.locale) !== null };
   }
 
   /**
@@ -505,6 +544,8 @@ export class InvitationsService {
     });
     if (!inst) throw new NotFoundException('Instance not found');
     const type = (inst.series as { type?: string }).type;
+    const { lang, explicit } = this.mailLangFor(row, inst.series.page?.locales);
+    const cf = inst.series.page?.customFields;
     // Potwierdzony przez organizatora → zamiast zaproszenia („Potwierdzam udział") mail
     // „udział potwierdzony, podaj dietę". Wybór z rekordu sprawia, że „Wyślij ponownie",
     // „Wyślij niewysłane" i podgląd same używają właściwego szablonu.
@@ -515,24 +556,24 @@ export class InvitationsService {
       if (spouse) {
         // Bez nazwiska małżonka → samo imię (dziedziczenie nazwiska dałoby np. „Anna Kowalski").
         people.push({
-          name: `${(row.spouseFirstName ?? '').trim() || 'Współmałżonek'} ${(row.spouseLastName ?? '').trim()}`.trim(),
+          name: `${(row.spouseFirstName ?? '').trim() || NO_NAME.spouse[lang]} ${(row.spouseLastName ?? '').trim()}`.trim(),
         });
       }
-      for (const c of childrenOf(row)) people.push({ name: (c.firstName ?? '').trim() || 'Dziecko', age: c.age });
+      for (const c of childrenOf(row)) people.push({ name: (c.firstName ?? '').trim() || NO_NAME.child[lang], age: c.age });
       return {
         to: row.email,
         type: 'INVITE_PRECONFIRMED',
-        locale: 'pl',
+        locale: lang,
         data: {
           firstName: row.firstName,
           spouseFirstName: spouse ? (row.spouseFirstName ?? '').trim() : '',
           household: people.length > 1,
           people,
-          eventTitle: this.titleOf(inst.title),
-          when: this.whenOf(inst.startsAt, inst.endsAt),
-          location: inst.location ?? '',
-          link: personalInviteLink(row.token, 'INVITE', null),
-          guestInviteLink: gi.enabled && !isParticipantGuest(row) ? guestInvitePageLink(row.token) : '',
+          eventTitle: this.titleOf(inst.title, lang),
+          when: this.whenOf(inst.startsAt, inst.endsAt, lang),
+          location: this.locationOf(inst.location, cf, lang),
+          link: withLangParam(personalInviteLink(row.token, 'INVITE', null), lang, explicit),
+          guestInviteLink: gi.enabled && !isParticipantGuest(row) ? withLangParam(guestInvitePageLink(row.token), lang, explicit) : '',
           maxGuests: gi.maxPerInviter,
           privacyUrl: (process.env.PRIVACY_POLICY_URL || '').trim(),
           reminder: opts.reminder === true,
@@ -546,13 +587,13 @@ export class InvitationsService {
     return {
       to: row.email,
       type: isParticipantGuest(row) ? 'GUEST_INVITATION' : 'INVITATION',
-      locale: 'pl',
+      locale: lang,
       data: {
         firstName: row.firstName,
-        eventTitle: this.titleOf(inst.title),
-        when: this.whenOf(inst.startsAt, inst.endsAt),
-        location: inst.location ?? '',
-        link: personalInviteLink(row.token, type, inst.series.page?.slug),
+        eventTitle: this.titleOf(inst.title, lang),
+        when: this.whenOf(inst.startsAt, inst.endsAt, lang),
+        location: this.locationOf(inst.location, cf, lang),
+        link: withLangParam(personalInviteLink(row.token, type, inst.series.page?.slug), lang, explicit),
         mode: type === 'INVITE' ? 'CONFIRM' : 'REGISTER',
         inviterName: row.invitedByName ?? '',
         salutation: row.mailSalutation ?? '',
@@ -839,16 +880,17 @@ export class InvitationsService {
       const rec = inv as unknown as InvitationRecord;
       const gi = guestInviteConfig(inv.instance.series.page?.customFields);
       if (!gi.enabled || isParticipantGuest(rec)) return 'SKIPPED';
+      const { lang, explicit } = this.mailLangFor(rec, inv.instance.series.page?.locales);
       return await this.notifications.sendMail({
         to: inv.email,
         type: 'INVITE_CONFIRMED',
-        locale: 'pl',
+        locale: lang,
         data: {
           firstName: inv.firstName,
-          eventTitle: this.titleOf(inv.instance.title),
-          when: this.whenOf(inv.instance.startsAt, inv.instance.endsAt),
-          link: personalInviteLink(inv.token, 'INVITE', null),
-          guestInviteLink: guestInvitePageLink(inv.token),
+          eventTitle: this.titleOf(inv.instance.title, lang),
+          when: this.whenOf(inv.instance.startsAt, inv.instance.endsAt, lang),
+          link: withLangParam(personalInviteLink(inv.token, 'INVITE', null), lang, explicit),
+          guestInviteLink: withLangParam(guestInvitePageLink(inv.token), lang, explicit),
           maxGuests: gi.maxPerInviter,
         },
       });
@@ -1267,6 +1309,7 @@ export class InvitationsService {
         for (const k of ['mailSalutation', 'mailNote', 'mailSubject', 'mailFormal', 'adminNote']) {
           if ((h as Record<string, unknown>)[k] === undefined) delete data[k];
         }
+        if ((h as Record<string, unknown>).mailLocale === undefined) delete data.locale;
         if (!email) delete data.email;
         if (h.phone === undefined || !String(h.phone).trim()) delete data.phone;
         await this.prisma.invitation.update({

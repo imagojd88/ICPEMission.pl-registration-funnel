@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { guestInviteLang, mailLangOf, withLangParam } from '../shared';
 import { NotificationsService } from '../notifications/notifications.service';
 import { InvitationsService, isParticipantGuest, type InvitationRecord } from './invitations.service';
 import {
@@ -21,6 +22,8 @@ export interface GuestInput {
   lastName?: string;
   email?: string;
   phone?: string;
+  /** Język, w którym zapraszający ma otwartą stronę „Zaproś gościa” — w nim idzie mail do gościa. */
+  locale?: string;
 }
 
 /** Dlaczego uczestnik nie może (już) zapraszać — front tłumaczy to na komunikat. */
@@ -51,6 +54,8 @@ interface Inviter {
   firstName: string;
   lastName: string;
   email: string;
+  /** Język zapraszającego: `locale` jego zgłoszenia albo zaproszenia (null = nieznany). */
+  locale: string | null;
   instance: InstanceWithPage;
   config: GuestInviteConfig;
   blocked: BlockedReason;
@@ -109,8 +114,8 @@ export class GuestInvitesService {
 
     const regs = (await this.prisma.registration.findMany({
       where: { instanceId, status: { in: ACTIVE_REGISTRATION_STATUSES } } as never,
-      select: { id: true, contact: true, editToken: true },
-    })) as Array<{ id: string; contact: unknown; editToken: string }>;
+      select: { id: true, contact: true, editToken: true, locale: true },
+    })) as Array<{ id: string; contact: unknown; editToken: string; locale?: string | null }>;
     const guestRegIds = new Set(
       ((await this.prisma.invitation.findMany({
         where: {
@@ -131,13 +136,14 @@ export class GuestInvitesService {
         await this.notifications.sendMail({
           to: c.email,
           type: 'GUEST_INVITE_LINK',
-          locale: 'pl',
+          // Język zgłoszenia uczestnika (polskie i stare zgłoszenia bez języka → polski, jak dotąd).
+          locale: mailLangOf(r.locale),
           registrationId: r.id,
           data: {
             firstName: c.firstName ?? '',
-            eventTitle: this.invitations.titleOf(inst.title),
-            when: this.invitations.whenOf(inst.startsAt, inst.endsAt),
-            guestInviteLink: guestInvitePageLink(r.editToken),
+            eventTitle: this.invitations.titleOf(inst.title, mailLangOf(r.locale)),
+            when: this.invitations.whenOf(inst.startsAt, inst.endsAt, mailLangOf(r.locale)),
+            guestInviteLink: withLangParam(guestInvitePageLink(r.editToken), mailLangOf(r.locale), false),
             maxGuests: gi.maxPerInviter,
           },
         }),
@@ -164,6 +170,7 @@ export class GuestInvitesService {
         firstName: inv.firstName,
         lastName: inv.lastName,
         email: inv.email,
+        locale: (rec as { locale?: string | null }).locale ?? null,
         instance,
         config,
         blocked,
@@ -193,6 +200,7 @@ export class GuestInvitesService {
       firstName: contact.firstName ?? '',
       lastName: contact.lastName ?? '',
       email: contact.email ?? '',
+      locale: (reg as { locale?: string | null }).locale ?? null,
       instance,
       config,
       blocked,
@@ -305,6 +313,8 @@ export class GuestInvitesService {
         email,
         phone,
         invitedByName: `${inviter.firstName} ${inviter.lastName}`.trim() || null,
+        // Mail do gościa i strona z linku: język, w którym zapraszający korzysta ze strony → język jego zgłoszenia → domyślny eventu.
+        locale: guestInviteLang(input.locale, inviter.locale, inviter.instance.series.page?.locales),
         ...this.whereInvitedBy(inviter),
       } as never,
     })) as InvitationRecord;

@@ -71,6 +71,11 @@ export class CreateRegistrationDto {
   /** Token osobistego zaproszenia (link z maila `/r/:slug?inv=`) — spina zaproszenie ze zgłoszeniem. */
   @IsOptional() @IsString() invitationToken?: string;
   /**
+   * Osobisty link z zaproszenia z listy oczekujących (`/r/:slug?wl=`) — przy twardym limicie miejsc pozwala
+   * skorzystać z miejsc zarezerwowanych dla tego wpisu. Nieważny / wygasły token = zwykłe zgłoszenie (bez rezerwacji).
+   */
+  @IsOptional() @IsString() waitlistToken?: string;
+  /**
    * Klucz sesji formularza (losowy, z przeglądarki) — zamyka wszystkie „niedokończone zgłoszenia” tej sesji,
    * także założone na wcześniej wpisany adres e-mail. Opcjonalny; nieczytelna wartość jest ignorowana.
    */

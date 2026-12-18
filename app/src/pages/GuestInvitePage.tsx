@@ -81,6 +81,7 @@ export default function GuestInvitePage() {
         lastName: form.lastName.trim(),
         email: form.email.trim(),
         phone: form.phone.trim(),
+        locale: (i18n.language || '').slice(0, 2),
       })
       setView(next)
       const who = `${form.firstName.trim()} ${form.lastName.trim()}`

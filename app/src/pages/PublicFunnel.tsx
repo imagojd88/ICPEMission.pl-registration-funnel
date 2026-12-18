@@ -7,6 +7,7 @@ import { computePrice, DEFAULT_PRICING, validateRoomCapacity, roomLabel, hasAcco
 import type { PricingConfig, OnlineProvider, LandingConfig, DeclarationDef } from '@icpe/shared'
 import { declarationOpenForGuest } from '@icpe/shared'
 import { getEventBySlug, getEventConfig, createRegistration, registerGuest, getInvitation, getRegistrationLead, saveRegistrationLead, pickLang, getPaymentsConfig, startManagedPayment, getEventLanding, hasValidAdminToken, type EventConfig } from '../lib/api'
+import { apiErrorText } from '../lib/apiErrors'
 import { funnelPriceInput, isAccommodationOptional, funnelSteps, effectiveStep, showsRoomStep, ROOM_STEP } from '../lib/funnelPrice'
 import { setAnalyticsContext, track } from '../lib/analytics'
 
@@ -51,6 +52,9 @@ import RsvpScreen from '../components/funnel/RsvpScreen'
 import LandingHero from '../components/funnel/LandingHero'
 import InviteMatchScreen from '../components/funnel/InviteMatchScreen'
 import LandingScreen from '../components/funnel/LandingScreen'
+import { SpotWaitlistForm, EventFullDialog, SpotEntryStatus, type SpotPrefill } from '../components/funnel/SpotWaitlist'
+import { EVENT_FULL_CODE, capacityDecision, eventCapacityState } from '@icpe/shared'
+import { apiFetch, getSpotWaitlistEntry, type SpotEntryView } from '../lib/api'
 import StepperHeader from '../components/funnel/StepperHeader'
 import StickyPriceBar from '../components/funnel/StickyPriceBar'
 import PaymentMethodScreen from '../components/funnel/PaymentMethodScreen'
@@ -587,6 +591,28 @@ export default function PublicFunnel() {
       .catch(() => setInvite(null)) // nieważny link = zwykła rejestracja, bez blokowania
   }, [invToken])
 
+  // ── Twardy limit miejsc i „Lista oczekujących (komplet miejsc)” ────────────────────────────
+  // Osobisty link z maila (`?wl=token`): ważne zaproszenie → zwykły formularz z miejscami zarezerwowanymi dla gościa;
+  // w pozostałych stanach → strona wpisu (stan + wypisanie się). `&leave=1` — link „wypisz się” z maila.
+  const wlToken = preview ? null : searchParams.get('wl')
+  const wlAskLeave = searchParams.get('leave') === '1'
+  const [wlEntry, setWlEntry] = useState<SpotEntryView | null>(null)
+  const [wlState, setWlState] = useState<'none' | 'loading' | 'ready' | 'missing'>(wlToken ? 'loading' : 'none')
+  useEffect(() => {
+    if (!wlToken) return
+    let alive = true
+    getSpotWaitlistEntry(wlToken)
+      .then((v) => { if (alive) { setWlEntry(v); setWlState('ready') } })
+      .catch(() => { if (alive) { setWlEntry(null); setWlState('missing') } })
+    return () => { alive = false }
+  }, [wlToken])
+  /** Zaproszenie z listy oczekujących jest ważne — formularz działa z rezerwacją dla tej liczby osób. */
+  const wlInvite = wlToken && wlEntry?.state === 'invited' ? wlEntry : null
+  /** Okno po odmowie limitu miejsc („zostały 3 miejsca, a zgłaszasz 5”). Dane formularza zostają. */
+  const [fullDialog, setFullDialog] = useState<{ available: number; requested: number } | null>(null)
+  /** Otwarty formularz zapisu na listę oczekujących (zamiast formularza rejestracji). */
+  const [waitlistView, setWaitlistView] = useState<{ prefill?: SpotPrefill; group?: { available: number; requested: number } | null; fromForm?: boolean } | null>(null)
+
   // Link z przypomnienia o niedokończonym zgłoszeniu (`?lead=token`): imię i e-mail wpisujemy w formularz.
   const leadToken = searchParams.get('lead')
   const [leadPrefill, setLeadPrefill] = useState<{ firstName: string; lastName: string; email: string } | null>(null)
@@ -807,11 +833,59 @@ export default function PublicFunnel() {
     if (registrationNotOpenYet && screen !== 'landing') setScreen('landing')
   }, [registrationNotOpenYet, screen])
 
-  const handleStartRegister = () => {
+  // Stan limitu z publicznych liczb eventu (te same reguły co serwer: `capacityState`). Limit miękki → `hard: false`.
+  const capState = eventCapacityState(event)
+  /** Ile osób zmieści się w zgłoszeniu tego gościa: wolne miejsca + jego własna rezerwacja z zaproszenia. */
+  const spotsForMe = capState.hard ? (capState.free ?? 0) + (wlInvite ? wlInvite.people : 0) : null
+  /** Twardy limit i komplet (a gość nie ma ważnego zaproszenia) → zamiast formularza zapis na listę oczekujących. */
+  const spotsFull = !preview && capState.hard && event?.status === 'OPEN' && !registrationNotOpenYet && (spotsForMe ?? 1) <= 0
+
+  /** Świeże liczby miejsc z serwera (po odmowie 409 albo gdy lista zgłosiła, że są wolne miejsca). Błąd sieci → bez zmian. */
+  const refreshSpots = async (): Promise<void> => {
+    if (!slug) return
+    try {
+      const res = await apiFetch<EventInstanceDto | { instance: EventInstanceDto }>(`/r/${slug}`)
+      const fresh = 'instance' in (res as object) ? (res as { instance: EventInstanceDto }).instance : (res as EventInstanceDto)
+      setEvent((prev) => (prev ? { ...prev, capacity: fresh.capacity, hardCapacity: fresh.hardCapacity, registeredCount: fresh.registeredCount, spotsReserved: fresh.spotsReserved } : prev))
+    } catch { /* zostają dotychczasowe liczby */ }
+  }
+
+  /** Zapis na listę oczekujących z danymi już wpisanymi w formularzu (cała grupa). */
+  const openWaitlistFromForm = (group: { available: number; requested: number } | null) => {
+    const a = stepper.applicant
+    track('spot_waitlist_opened', { source: group ? 'too_many' : 'full', people: stepper.participants.length })
+    setFullDialog(null)
+    setWaitlistView({
+      fromForm: true,
+      group: group && group.available > 0 ? group : null,
+      prefill: {
+        firstName: a.firstName, lastName: a.lastName, email: a.email, phone: a.phone, countryCode: normalizeCountryCode(a.countryCode) ?? '',
+        adults: Math.max(1, stepper.participants.filter((p) => p.type === 'adult').length),
+        children: stepper.participants.filter((p) => p.type === 'child').length,
+      },
+    })
+    window.scrollTo(0, 0)
+  }
+
+  const handleStartRegister = (opts?: { force?: boolean }) => {
     if (registrationNotOpenYet) return
+    // Komplet przy twardym limicie: przycisk zapisu prowadzi do listy oczekujących (bez pokoju i bez płatności).
+    if (spotsFull && opts?.force !== true) {
+      track('spot_waitlist_opened', { source: 'cta' })
+      setWaitlistView({ prefill: { countryCode: defaultCountryFor(lng) } })
+      window.scrollTo(0, 0)
+      return
+    }
     track('registration_started', { invited: !!invite, had_draft: !!draft })
     const base = buildInitialStepper(lng)
-    if (invite) {
+    if (wlInvite) {
+      // Zaproszenie z listy oczekujących: dane z wpisu trafiają do formularza (gość może je poprawić).
+      base.applicant = {
+        ...base.applicant, firstName: wlInvite.firstName, lastName: wlInvite.lastName, email: wlInvite.email, phone: wlInvite.phone ?? '',
+        countryCode: normalizeCountryCode(wlInvite.countryCode) ?? base.applicant.countryCode,
+      }
+      base.participants = [{ ...base.participants[0], name: `${wlInvite.firstName} ${wlInvite.lastName}`.trim() }]
+    } else if (invite) {
       base.applicant = { ...base.applicant, firstName: invite.firstName, lastName: invite.lastName, email: invite.email, phone: invite.phone }
       base.participants = [{ ...base.participants[0], name: `${invite.firstName} ${invite.lastName}`.trim() }]
     } else if (leadPrefill) {
@@ -943,6 +1017,16 @@ export default function PublicFunnel() {
       const a = stepper.applicant
       if (!a.community) { setStepError(t('community.err_required')); return }
       if (a.community === COMMUNITY_OTHER && !a.communityOther.trim()) { setStepError(t('community.err_other')); return }
+    }
+    // Krok „Uczestnicy" (1), twardy limit miejsc: grupa większa niż liczba wolnych miejsc → od razu jasny komunikat
+    // i dwie drogi (zmniejszyć liczbę osób / cała grupa na listę oczekujących). Wiążąco sprawdza to serwer przy wysyłce.
+    if (curStep === 1 && !preview && spotsForMe !== null) {
+      const d = capacityDecision({ ...capState, free: spotsForMe }, stepper.participants.length)
+      if (!d.ok) {
+        setFullDialog({ available: d.available, requested: d.requested })
+        track('registration_step_blocked', { step: 1, step_name: 'participants', reason: 'event_full' })
+        return
+      }
     }
     // Krok „Pokój" (3): nie przepuszczamy dalej bez poprawnego wyboru pokoju.
     if (curStep === ROOM_STEP) {
@@ -1139,6 +1223,8 @@ export default function PublicFunnel() {
         paymentMethod: toPaymentMethod(stepper.paymentMethod),
         consents: stepper.consents,
         ...(invite ? { invitationToken: invite.token } : {}),
+        // Zaproszenie z listy oczekujących: miejsca zarezerwowane dla tego wpisu.
+        ...(wlToken && wlEntry ? { waitlistToken: wlToken } : {}),
         // Zamyka wszystkie „niedokończone zgłoszenia” tej sesji formularza (także pod wcześniej wpisanym adresem).
         ...(getLeadKey(draftSlug) ? { leadKey: getLeadKey(draftSlug) } : {}),
       }
@@ -1191,6 +1277,18 @@ export default function PublicFunnel() {
     } catch (e: unknown) {
       const detail = e instanceof Error ? e.message : String(e)
       const addonSoldOut = (e as { code?: string } | null)?.code === 'ADDON_SOLD_OUT'
+      // Twardy limit miejsc: ktoś zajął ostatnie miejsca albo grupa jest większa niż liczba wolnych (409 EVENT_FULL).
+      // Zgłoszenie NIE przepada — dane zostają; pokazujemy okno z liczbą wolnych miejsc i propozycją listy oczekujących.
+      const eventFull = (e as { code?: string } | null)?.code === EVENT_FULL_CODE
+      if (eventFull) {
+        const info = e as { available?: number; requested?: number }
+        track('registration_submit_failed', { reason: 'event_full', payment_method: stepper.paymentMethod })
+        void refreshSpots()
+        setSubmitNetworkError(false)
+        setSubmitError(null)
+        setFullDialog({ available: Math.max(0, Number(info.available) || 0), requested: Number(info.requested) || stepper.participants.length })
+        return
+      }
       // Limit pokoi: kod z API (od 26.11.2026); treść komunikatu — dla starszej wersji API.
       const roomSoldOut = (e as { code?: string } | null)?.code === 'ROOM_SOLD_OUT' || /wolnych pokoi/i.test(detail)
       // Brak sieci (telefon stracił zasięg) albo serwer nieosiągalny: fetch rzuca TypeError
@@ -1219,7 +1317,8 @@ export default function PublicFunnel() {
         }).catch(() => undefined)
       }
       setSubmitNetworkError(network)
-      setSubmitError(network ? t('summary.network_error') : t('summary.submit_error', { error: detail.replace(/[.\s]+$/, '') }))
+      // Znany kod błędu z API → komunikat w języku gościa (apierr.*); inaczej tekst z API jak dotąd.
+      setSubmitError(network ? t('summary.network_error') : t('summary.submit_error', { error: (apiErrorText(e, t) || detail).replace(/[.。\s]+$/, '') }))
     } finally {
       setSubmitting(false)
     }
@@ -1310,7 +1409,7 @@ export default function PublicFunnel() {
   landingActiveRef.current = landingActive
   // Formularz zamiast landingu: kotwica `#rejestracja` albo link z maila (zaproszenie, przypomnienie) —
   // ale tylko, gdy zapisy są otwarte; przed startem zapisów i po zamknięciu zawsze landing.
-  const formRequested = formMode || !!invToken || !!leadToken
+  const formRequested = formMode || !!invToken || !!leadToken || !!wlToken
   const showLanding = landingActive && !(formRequested && !registrationNotOpenYet && event?.status === 'OPEN')
   useEffect(() => { setLandingShown(showLanding) }, [showLanding])
   // Wejście prosto na `/r/<slug>#rejestracja` (link, odświeżenie): bez wersji roboczej od razu pierwszy krok.
@@ -1366,6 +1465,37 @@ export default function PublicFunnel() {
     )
   }
 
+  // Osobisty link z listy oczekujących (`?wl=`) bez ważnego zaproszenia: strona wpisu — stan i wypisanie się.
+  // (Z ważnym zaproszeniem gość przechodzi niżej do zwykłego formularza z banerem o rezerwacji.)
+  if (wlToken && wlState === 'loading') {
+    return (
+      <div className="min-h-screen" style={{ background: 'var(--bg)' }}>
+        <FunnelSkeleton />
+      </div>
+    )
+  }
+  if (wlToken && screen !== 'success' && (wlAskLeave || (!wlInvite && (wlState === 'missing' || wlEntry?.state !== 'registered')))) {
+    return (
+      <div className="min-h-screen mx-auto relative" style={{ maxWidth: 452, background: 'var(--bg)' }}>
+        <ThemeToggle />
+        <LanguageSwitch locales={eventConfig?.locales} />
+        <LandingHero isOpen={event.status === 'OPEN'} theme={eventConfig?.theme} title={getEventTitle(event.title, lng)} />
+        <SpotEntryStatus
+          token={wlToken}
+          entry={wlEntry}
+          notFound={wlState === 'missing'}
+          askLeave={wlAskLeave}
+          onChanged={(state) => setWlEntry((prev) => (prev ? { ...prev, state, inviteExpiresAt: null } : prev))}
+        />
+        <div className="px-[22px] pb-8">
+          <a href={`/r/${encodeURIComponent(slug ?? '')}`} className="block w-full text-center text-sm font-medium rounded-[14px] py-3" style={{ color: 'var(--brand)', border: '1px solid var(--border)', textDecoration: 'none' }}>
+            {t('spotwl.to_event')}
+          </a>
+        </div>
+      </div>
+    )
+  }
+
   if (showLanding && landingCfg) {
     return (
       <div className="min-h-screen relative" style={{ background: 'var(--bg)' }}>
@@ -1392,6 +1522,40 @@ export default function PublicFunnel() {
     )
   }
 
+  // Twardy limit miejsc: formularz zapisu na listę oczekujących zamiast formularza rejestracji
+  // (komplet → z przycisku zapisu; grupa większa niż wolne miejsca → z okna „za mało miejsc”, z danymi z formularza).
+  if (waitlistView && screen !== 'success') {
+    const closeWaitlist = () => {
+      const fromForm = waitlistView.fromForm
+      setWaitlistView(null)
+      if (!fromForm && landingActiveRef.current) leaveForm()
+      window.scrollTo(0, 0)
+    }
+    return (
+      <div className="min-h-screen mx-auto relative" style={{ maxWidth: 452, background: 'var(--bg)' }}>
+        <ThemeToggle />
+        <LanguageSwitch locales={eventConfig?.locales} />
+        <LandingHero isOpen={event.status === 'OPEN'} theme={eventConfig?.theme} title={getEventTitle(event.title, lng)} />
+        <SpotWaitlistForm
+          instanceId={event.id}
+          prefill={waitlistView.prefill}
+          group={waitlistView.group}
+          backLabel={waitlistView.fromForm ? undefined : t('common.back')}
+          onBack={closeWaitlist}
+          onRegisterNow={() => {
+            // Serwer zgłosił, że są wolne miejsca: odświeżamy liczby i wracamy do rejestracji (formularz albo pierwszy krok).
+            const fromForm = waitlistView.fromForm
+            void refreshSpots().then(() => {
+              setWaitlistView(null)
+              if (!fromForm) handleStartRegister({ force: true })
+              window.scrollTo(0, 0)
+            })
+          }}
+        />
+      </div>
+    )
+  }
+
   return (
     <div
       className="min-h-screen mx-auto relative"
@@ -1399,6 +1563,30 @@ export default function PublicFunnel() {
     >
       <ThemeToggle />
       <LanguageSwitch locales={eventConfig?.locales} />
+      {fullDialog && (
+        <EventFullDialog
+          available={fullDialog.available}
+          requested={fullDialog.requested}
+          onClose={() => setFullDialog(null)}
+          onReduce={() => {
+            // „Zmniejszę liczbę osób” → krok „Uczestnicy”, z zachowanymi danymi.
+            setFullDialog(null)
+            patchStepper({ step: effectiveStep(1, steps) })
+            setScreen('stepper')
+            window.scrollTo(0, 0)
+          }}
+          onJoin={() => openWaitlistFromForm(fullDialog)}
+        />
+      )}
+      {wlInvite && screen !== 'success' && (
+        <div className="mx-[22px] mt-4 px-4 py-3 rounded-[12px] text-sm" data-testid="spotwl-invite-banner" style={{ background: 'var(--brand-soft)', color: 'var(--ink)', border: '1px solid var(--brand)' }}>
+          {t('spotwl.invite_banner', {
+            people: wlInvite.people,
+            date: wlInvite.inviteExpiresAt ? new Date(wlInvite.inviteExpiresAt).toLocaleString(lng, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '',
+          })}{' '}
+          {t('spotwl.invite_price')}
+        </div>
+      )}
       {landingPreview && previewLandingState === 'denied' && (
         <div className="fixed bottom-2 left-2 right-2 z-50 text-xs font-semibold px-3 py-2 rounded-[10px]" role="status" style={{ background: 'rgba(0,0,0,0.78)', color: '#fff' }}>
           Podgląd strony wydarzenia jest dostępny tylko po zalogowaniu w panelu (w tej samej przeglądarce). Poniżej strona w wersji dla gości.
@@ -1439,7 +1627,7 @@ export default function PublicFunnel() {
               onDiscard={handleDiscardDraft}
             />
           )}
-          <LandingScreen event={event} onRegister={handleStartRegister} pricingConfig={pricingConfig} content={eventConfig?.customFields} currencyNote={multiCurrency} />
+          <LandingScreen event={event} onRegister={() => handleStartRegister()} reservedForGuest={wlInvite?.people} pricingConfig={pricingConfig} content={eventConfig?.customFields} currencyNote={multiCurrency} />
         </>
       )}
 

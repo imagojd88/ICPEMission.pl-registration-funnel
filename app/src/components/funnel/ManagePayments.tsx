@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { CreditCard } from 'lucide-react'
 import { onlinePayAmount, parsePayAmount, planLabel } from '@icpe/shared'
 import { getManagedPayments, refreshManagedPayment, startManagedPayment, type ManagedPayments as Overview, type OnlineOperator } from '../../lib/api'
+import { apiErrorText } from '../../lib/apiErrors'
 import { bcp47 } from '../../lib/utils'
 import { track } from '../../lib/analytics'
 import Spinner from '../ui/Spinner'
@@ -185,7 +186,8 @@ export default function ManagePayments({ token, onChanged, refreshKey }: {
       window.location.assign(res.redirectUrl)
       // Zostawiamy „Przekierowujemy…” do czasu opuszczenia strony.
     } catch (e) {
-      setErr(`${t('pay.start_error')}${e instanceof Error && e.message ? ` ${e.message}` : ''}`)
+      const why = apiErrorText(e, t)
+      setErr(`${t('pay.start_error')}${why ? ` ${why}` : ''}`)
       setBusy(null)
       void load().catch(() => undefined)
     }

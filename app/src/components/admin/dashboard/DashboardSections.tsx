@@ -682,9 +682,15 @@ export function RecentCard({ d, onNavigate }: { d: EventDashboard; onNavigate?: 
           </tbody>
         </table>
       ) : <Muted>Brak zgłoszeń.</Muted>}
+      {d.people.spotWaitlist && (
+        <p className="text-xs mt-3" data-testid="dash-spot-waitlist" style={{ color: 'var(--ink)' }}>
+          <strong>Twardy limit miejsc:</strong> {d.people.spotWaitlist.label}. Lista oczekujących (komplet miejsc): <strong>{d.people.spotWaitlist.waiting}</strong> {plural(d.people.spotWaitlist.waiting, 'wpis', 'wpisy', 'wpisów')} ({d.people.spotWaitlist.waitingPeople} os.)
+          {d.people.spotWaitlist.invited > 0 ? `, z ważnym zaproszeniem: ${d.people.spotWaitlist.invited}` : ''} — zapraszasz w „Zgłoszenia”.
+        </p>
+      )}
       {(d.people.waitlistSignups > 0 || d.people.cancelledRegistrations > 0) && (
         <p className="text-xs mt-3" style={{ color: 'var(--muted)' }}>
-          {d.people.waitlistSignups > 0 && <>Powiadomienie o starcie zapisów: {d.people.waitlistSignups} {plural(d.people.waitlistSignups, 'adres', 'adresy', 'adresów')}{d.people.waitlistNotified ? ` (wysłane: ${d.people.waitlistNotified})` : ''}. </>}
+          {d.people.waitlistSignups > 0 && <>Lista zainteresowanych przed otwarciem (powiadomienie o starcie zapisów): {d.people.waitlistSignups} {plural(d.people.waitlistSignups, 'adres', 'adresy', 'adresów')}{d.people.waitlistNotified ? ` (wysłane: ${d.people.waitlistNotified})` : ''}. </>}
           {d.people.cancelledRegistrations > 0 && <>Anulowane: {d.people.cancelledRegistrations} zgł. ({d.people.cancelledPeople} os.).</>}
         </p>
       )}

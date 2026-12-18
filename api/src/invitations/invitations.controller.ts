@@ -16,6 +16,7 @@ interface Invitee {
   mailNote?: string | null;
   mailSubject?: string | null;
   mailFormal?: boolean;
+  mailLocale?: string | null;
 }
 
 @ApiTags('invitations')

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CourseAccessService } from '../courses/course-access.service';
 import { RoomsService } from '../rooms/rooms.service';
@@ -17,6 +17,9 @@ import { netPaidByPayment } from '../payments/refund-ledger';
 // Czysty helper (bez importu PaymentsModule): wygaszanie otwartych prób płatności online przy anulowaniu.
 import { expireOpenOnlineAttempts } from '../payments/online-attempts';
 import { declarationsField } from '../declarations/declarations.store';
+import { lockInstanceStock } from '../registrations/addon-stock';
+import { hasHardCapacity, instanceCapacityState } from '../spots/capacity-guard';
+import { EVENT_FULL_CODE, overLimitBy, spotHolding } from '../shared';
 
 interface RegRow { totalPrice: { toString(): string }; currency?: string | null }
 interface CapRow { capacity: number | null; _count: { registrations: number } }
@@ -83,7 +86,7 @@ export class AdminService {
    * Nie wysyła żadnego maila do gościa. Miejsce i pokoje zwalniają się same: liczniki miejsc
    * i limit pokoi pomijają zgłoszenia CANCELLED.
    */
-  async updateRegistrationStatus(id: string, status: string) {
+  async updateRegistrationStatus(id: string, status: string, opts: { overCapacity?: boolean } = {}) {
     const next = contractStatusToInternal(status) as
       | 'DRAFT'
       | 'PENDING_PAYMENT'
@@ -93,6 +96,33 @@ export class AdminService {
       | 'CANCELLED';
     const current = await this.prisma.registration.findUnique({ where: { id }, select: { status: true } });
     if (!current) throw new NotFoundException('Registration not found');
+    // TWARDY LIMIT MIEJSC: zmiana statusu, po której zgłoszenie ZACZYNA trzymać miejsce (z anulowanego albo z listy
+    // rezerwowej na aktywne), nie może po cichu przekroczyć limitu. Bez `overCapacity: true` → 409 `EVENT_FULL` z `overBy`
+    // (tak samo dla panelu i dla tokenu serwisowego Personal OS). Limit miękki: nic się nie zmienia.
+    if (spotHolding(next) && !spotHolding(current.status)) {
+      const info = (await this.prisma.registration.findUnique({
+        where: { id },
+        select: { instanceId: true, instance: { select: { capacity: true, hardCapacity: true } }, _count: { select: { participants: true } } },
+      } as never)) as unknown as { instanceId: string; instance: { capacity: number | null; hardCapacity?: boolean | null } | null; _count: { participants: number } } | null;
+      if (info && hasHardCapacity(info.instance)) {
+        const inst = { id: info.instanceId, capacity: info.instance?.capacity, hardCapacity: true };
+        const people = Math.max(1, info._count.participants);
+        await this.prisma.$transaction(async (txc: unknown) => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const tx = txc as any;
+          await lockInstanceStock(tx, info.instanceId);
+          const state = await instanceCapacityState(tx, inst, { excludeRegistrationId: id });
+          const overBy = overLimitBy(state, people);
+          if (overBy > 0 && opts.overCapacity !== true) {
+            throw new ConflictException({
+              statusCode: 409, error: 'Conflict', code: EVENT_FULL_CODE, overBy, available: state.free ?? 0, requested: people,
+              message: `Twardy limit miejsc: wolnych miejsc ${state.free ?? 0}, a zgłoszenie ma ${people} os. — to przekroczy limit o ${overBy}. Zmiana statusu wymaga wyraźnego potwierdzenia (overCapacity: true).`,
+            });
+          }
+          await tx.registration.updateMany({ where: { id, status: current.status }, data: { status: next, statusBeforeCancel: null } });
+        }, { maxWait: 10_000, timeout: 15_000 });
+      }
+    }
     const remember =
       next === 'CANCELLED'
         ? current.status !== 'CANCELLED' ? { statusBeforeCancel: current.status } : {}

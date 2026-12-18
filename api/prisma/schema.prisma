@@ -200,6 +200,11 @@ model EventInstance {
   countryCode          String?
   nights               Int             @default(0)
   capacity             Int?
+  // Twardy limit miejsc (od 18.12.2026): true = po osiągnięciu `capacity` zapis publiczny jest odmawiany (409 EVENT_FULL),
+  // a formularz zamienia się w zapis na listę oczekujących (`SpotWaitlistEntry`). false (domyślnie) = jak dotąd, sam licznik.
+  hardCapacity         Boolean         @default(false)
+  // Ile godzin ważne jest zaproszenie z listy oczekujących (na ten czas rezerwuje miejsca). Domyślnie 72.
+  waitlistInviteHours  Int             @default(72)
   // Cel frekwencji na dashboardzie (np. minimum osób z umowy z ośrodkiem) — tylko informacja dla panelu,
   // nic nie blokuje. null = bez celu (dashboard porównuje wtedy z limitem miejsc).
   targetPeople         Int?
@@ -228,6 +233,7 @@ model EventInstance {
   registrations        Registration[]
   leads                RegistrationLead[]
   waitlist             WaitlistEntry[]
+  spotWaitlist         SpotWaitlistEntry[]
   staffGrants          EventStaffGrant[]
   rsvps                EventRsvp[]
   invitations          Invitation[]
@@ -675,6 +681,9 @@ model Invitation {
   mailNote       String?  @db.Text
   mailSubject    String?
   mailFormal     Boolean  @default(false)
+  // Język maila z zaproszeniem i strony z linku (pl / en / it / ko / zh). null = domyślny język wydarzenia.
+  // Ustawiany w panelu („Język maila”) albo z języka uczestnika, który zaprasza gościa.
+  locale         String?
   // Kto potwierdził udział: 'GUEST' (link / dopasowanie) | 'ADMIN' (panel — „Dodaj jako potwierdzonego"
   // albo „Potwierdź ręcznie"). null = niepotwierdzone albo potwierdzone przed wprowadzeniem pola (= GUEST).
   confirmedBy      String?
@@ -782,6 +791,7 @@ model SiteSettings {
   footerText        String?
   defaultOgImageUrl String?
   hero              Json?    // { rotate: bool, defaultUrl: string|null, images: [{url, position?, alt?}] }
+  legalLinks        Json?    // adresy dokumentów: { privacy: {pl?,en?,it?,ko?,zh?}, terms: {…} } — panel ▸ Ustawienia (shared/src/legalLinks.ts)
   updatedAt         DateTime @updatedAt
 }
 
@@ -968,6 +978,47 @@ model WaitlistEntry {
 
   @@unique([instanceId, email])
   @@index([instanceId, notifiedAt])
+}
+
+/// „Lista oczekujących (komplet miejsc)” — twardy limit miejsc eventu (`EventInstance.hardCapacity`).
+/// NIE mylić z `WaitlistEntry` (lista zainteresowanych przed otwarciem zapisów) ani ze statusem zgłoszenia WAITLIST
+/// (lista rezerwowa — pełne zgłoszenie odłożone przez admina). Wpis nie ma pokoju, kwoty ani harmonogramu.
+model SpotWaitlistEntry {
+  id              String        @id @default(cuid())
+  instanceId      String
+  instance        EventInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  firstName       String
+  lastName        String
+  email           String        // małe litery
+  countryCode     String?
+  phone           String?
+  note            String?
+  adults          Int           @default(1)
+  children        Int           @default(0)
+  locale          String        @default("pl")
+  /// Osobisty link (stan wpisu, wypisanie się, a po zaproszeniu — formularz rejestracji): /r/<slug>?wl=<token>
+  token           String        @unique
+  /// WAITING | INVITED | REGISTERED | LEFT (gość wypisał się sam) | REMOVED (usunął admin).
+  /// „Zaproszenie wygasło” NIE jest zapisywane: INVITED z `inviteExpiresAt` w przeszłości = wpis z powrotem na liście.
+  status          String        @default("WAITING")
+  invitedAt       DateTime?
+  /// Do kiedy zaproszenie rezerwuje miejsca (liczba osób wpisu liczy się do limitu tylko do tej chwili).
+  inviteExpiresAt DateTime?
+  inviteCount     Int           @default(0)
+  invitedBy       String?
+  /// Zgłoszenie utworzone z zaproszenia (status REGISTERED).
+  registrationId  String?
+  /// GUEST (formularz publiczny) | ADMIN (wpis dodany w panelu)
+  source          String        @default("GUEST")
+  consentAt       DateTime?
+  /// status ostatniego maila: SENT | FAILED | LOGGED
+  mailStatus      String?
+  closedAt        DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@unique([instanceId, email])
+  @@index([instanceId, status])
 }
 
 model RegistrationLead {

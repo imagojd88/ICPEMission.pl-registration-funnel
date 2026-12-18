@@ -100,7 +100,7 @@ export class WaitlistService implements OnModuleInit, OnModuleDestroy {
       const slug = e.instance.series?.page?.slug;
       if (!slug) continue;
       const titles = (e.instance.title ?? {}) as Record<string, string>;
-      const lang = e.locale === 'pl' || e.locale === 'ko' || e.locale === 'zh' ? e.locale : 'en';
+      const lang = e.locale === 'pl' || e.locale === 'it' || e.locale === 'ko' || e.locale === 'zh' ? e.locale : 'en';
       const title = typeof e.instance.title === 'string'
         ? e.instance.title
         : titles[lang]?.trim() || titles.en?.trim() || titles.pl || 'Event';

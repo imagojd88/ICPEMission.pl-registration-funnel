@@ -46,7 +46,7 @@ import {
   type Place,
 } from '@/lib/api'
 import { SUPERTITLE_PRESETS, isPresetSupertitle } from '@/lib/supertitles'
-import { DEFAULT_PRICING, mergePricingConfig, overlayKnown, PAYMENT_INFO_MANAGED } from '@icpe/shared'
+import { DEFAULT_PRICING, mergePricingConfig, overlayKnown, PAYMENT_INFO_MANAGED, cleanInviteHours } from '@icpe/shared'
 import type { PricingConfig } from '@icpe/shared'
 
 /** Języki dodatkowe eventu (PL i EN są zawsze). */
@@ -151,6 +151,9 @@ export default function EventEditForm({
   // Wersja PL, z której zrobiono tłumaczenia miejsca — gdy PL się zmieni, ostrzegamy.
   const [locTrSrc, setLocTrSrc] = useState('')
   const [capacity, setCapacity] = useState('')
+  // Twardy limit miejsc (po komplecie zapis publiczny → lista oczekujących) i czas ważności zaproszenia z tej listy (godziny).
+  const [hardCapacity, setHardCapacity] = useState(false)
+  const [inviteHours, setInviteHours] = useState('72')
   const [payOnline, setPayOnline] = useState(false)
   const [payTransfer, setPayTransfer] = useState(false)
   const [payCash, setPayCash] = useState(false)
@@ -327,6 +330,8 @@ export default function EventEditForm({
           setLocTrSrc((cfg.location ?? '').trim())
         }
         setCapacity(cfg.capacity != null ? String(cfg.capacity) : '')
+        setHardCapacity(cfg.hardCapacity === true)
+        setInviteHours(String(cleanInviteHours(cfg.waitlistInviteHours)))
         setShareIcpeGo(cfg.shareWithIcpeGo === true)
         setUnlisted(cfg.unlisted === true)
         const pm = cfg.paymentMethods ?? []
@@ -612,6 +617,9 @@ export default function EventEditForm({
         countryCode: countryCode || null,
         nights: n,
         capacity: capacity ? parseInt(capacity) : null,
+        // Twardy limit ma sens tylko z limitem miejsc; bez limitu zapisujemy „wyłączony”.
+        hardCapacity: hardCapacity && !!capacity && parseInt(capacity) > 0,
+        waitlistInviteHours: cleanInviteHours(inviteHours),
         paymentMethods,
         pricingConfig: pricingToSave,
         shareWithIcpeGo: shareIcpeGo,
@@ -776,7 +784,7 @@ export default function EventEditForm({
         <RegistrationOpensFields date={regOpenDate} time={regOpenTime} onDate={setRegOpenDate} onTime={setRegOpenTime} />
         {waitlist && waitlist.count > 0 && (
           <p className="text-xs flex items-center gap-2 flex-wrap" style={{ color: 'var(--muted)' }}>
-            Lista oczekujących: <strong style={{ color: 'var(--ink)' }}>{waitlist.count}</strong> adresów
+            Lista zainteresowanych przed otwarciem: <strong style={{ color: 'var(--ink)' }}>{waitlist.count}</strong> adresów
             {waitlist.notified > 0 ? ` (powiadomionych: ${waitlist.notified})` : ' — dostaną jeden mail w chwili otwarcia zapisów'}
             <button type="button" className="underline" style={{ background: 'none', border: 'none', color: 'var(--brand)', cursor: 'pointer' }} onClick={() => { void navigator.clipboard?.writeText(waitlist.entries.map((e) => e.email).join('\n')) }}>
               kopiuj adresy
@@ -790,6 +798,42 @@ export default function EventEditForm({
           <Field label="Limit miejsc (puste = bez limitu)">
             <Input value={capacity} onChange={(e) => setCapacity(e.target.value)} inputMode="numeric" placeholder="—" />
           </Field>
+        </div>
+        {/* Twardy limit miejsc + „Lista oczekujących (komplet miejsc)” — patrz Pomoc ▸ „Twardy limit miejsc i lista oczekujących”. */}
+        <div className="flex flex-col gap-2 px-3 py-3 rounded-[10px]" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
+          <label className="flex items-center gap-2 text-sm font-medium" style={{ color: 'var(--ink)', opacity: capacity && parseInt(capacity) > 0 ? 1 : 0.55 }}>
+            <input
+              type="checkbox"
+              checked={hardCapacity && !!capacity && parseInt(capacity) > 0}
+              disabled={!(capacity && parseInt(capacity) > 0)}
+              onChange={(e) => setHardCapacity(e.target.checked)}
+              className="accent-[var(--brand)] w-4 h-4"
+              data-testid="hard-capacity"
+            />
+            Twardy limit miejsc
+          </label>
+          <p className="text-xs" style={{ color: 'var(--faint)' }}>
+            Wyłączony (domyślnie): limit jest tylko licznikiem — zapisy działają także po jego przekroczeniu. Włączony: gdy zajęte
+            będą wszystkie miejsca (liczone są osoby, razem z dziećmi; zgłoszenia nieopłacone też trzymają miejsce), formularz zamienia
+            się w zapis na listę oczekujących, a zwolnione miejsce nie przechodzi samo na kolejną osobę — zapraszasz z listy w
+            „Zgłoszenia” ▸ „Lista oczekujących (komplet miejsc)”. {!(capacity && parseInt(capacity) > 0) ? 'Najpierw wpisz limit miejsc.' : 'Zmiana działa po kliknięciu „Zapisz”.'}
+          </p>
+          {hardCapacity && !!capacity && parseInt(capacity) > 0 && (
+            <label className="flex items-center gap-2 text-sm flex-wrap" style={{ color: 'var(--ink)' }}>
+              Zaproszenie z listy oczekujących jest ważne
+              <input
+                value={inviteHours}
+                onChange={(e) => setInviteHours(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+                onBlur={() => setInviteHours(String(cleanInviteHours(inviteHours)))}
+                inputMode="numeric"
+                aria-label="Czas ważności zaproszenia z listy oczekujących w godzinach"
+                className="rounded-[8px] px-2 py-1 text-sm text-center"
+                style={{ width: 64, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--ink)' }}
+                data-testid="invite-hours"
+              />
+              godz. (na ten czas rezerwuje miejsca; domyślnie 72)
+            </label>
+          )}
         </div>
         <Field label={`Lokalizacja${multi ? ` — ${LANG_LABEL[editLang]}` : ''}`}>
           {editLang !== 'pl' ? (

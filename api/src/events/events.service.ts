@@ -15,6 +15,8 @@ import { resumeUptimeMonitor } from '../integrations/uptime-keepalive';
 import { netPaidByPayment } from '../payments/refund-ledger';
 import { readPublicLanding } from '../landing/landing.service';
 import { readPublicDeclarations } from '../declarations/declarations.store';
+import { hasHardCapacity, publicSpotsReserved } from '../spots/capacity-guard';
+import { cleanInviteHours } from '../shared';
 
 /** Po ilu dniach od końca eventu automat przełącza go na CLOSED (→ zakładka „Poprzednie"). */
 export const AUTO_CLOSE_DAYS = 7;
@@ -149,6 +151,8 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       // panel na tej podstawie ukrywa event na liście i pokazuje „Przywróć z archiwum”.
       archived: inst.status === 'ARCHIVED',
       capacity: inst.capacity ?? 0,
+      // Opcjonalne (od 18.12.2026): twardy limit miejsc — po komplecie zapis publiczny jest odmawiany (lista oczekujących).
+      hardCapacity: (inst as { hardCapacity?: boolean }).hardCapacity === true,
       registeredCount: agg.registeredCount,
       confirmedCount: agg.confirmedCount,
       revenue: agg.revenueByCurrency[base] ?? 0,
@@ -192,11 +196,15 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     // Zajęte miejsca dla licznika na landingu („X wolnych miejsc z N"). Bez tego pola front
     // liczył capacity − 0 i event wyglądał na pusty mimo zapisów.
     const registeredCount = await this.takenSpots(raw.id);
+    // Twardy limit miejsc: sama LICZBA miejsc zarezerwowanych dla zaproszonych z listy oczekujących (bez danych osób) —
+    // front liczy wolne miejsca jako capacity − registeredCount − spotsReserved. Limit miękki → pola nie ma (jak dotąd).
+    const hard = hasHardCapacity(raw as { capacity?: number | null; hardCapacity?: boolean | null });
     const instance = {
       ...raw,
       type: (page.series as { type?: string }).type ?? 'ONE_TIME',
       slug: page.slug,
       registeredCount,
+      ...(hard ? { spotsReserved: await publicSpotsReserved(this.prisma, raw as { id: string; capacity?: number | null; hardCapacity?: boolean | null }) } : {}),
     };
     return { page, instance };
   }
@@ -407,6 +415,9 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       countryCode: (instance as { countryCode?: string | null }).countryCode ?? null,
       nights: instance.nights,
       capacity: instance.capacity,
+      // Twardy limit miejsc + czas ważności zaproszenia z listy oczekujących (edycja eventu w panelu).
+      hardCapacity: (instance as { hardCapacity?: boolean }).hardCapacity === true,
+      waitlistInviteHours: cleanInviteHours((instance as { waitlistInviteHours?: number }).waitlistInviteHours),
       // Przełącznik „Udostępniaj dane ICPE Go" (edycja eventu w panelu).
       shareWithIcpeGo: (instance as { shareWithIcpeGo?: boolean }).shareWithIcpeGo === true,
       // Ukryty event: publiczny lejek dokłada <meta name="robots" content="noindex">, panel — przełącznik.
@@ -677,6 +688,10 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       location?: string | null;
       nights?: number;
       capacity?: number | null;
+      /** Twardy limit miejsc (pole wyboru w „Edytuj event”); brak pola = bez zmian. */
+      hardCapacity?: boolean;
+      /** Czas ważności zaproszenia z listy oczekujących w godzinach (1–720; domyślnie 72); brak pola = bez zmian. */
+      waitlistInviteHours?: number;
       paymentMethods?: string[];
       pricingConfig?: unknown;
       registrationOpensAt?: string;
@@ -705,6 +720,8 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     if (dto.location !== undefined) data.location = dto.location ?? null;
     if (dto.nights !== undefined) data.nights = dto.nights;
     if (dto.capacity !== undefined) data.capacity = dto.capacity ?? null;
+    if (dto.hardCapacity !== undefined) data.hardCapacity = dto.hardCapacity === true;
+    if (dto.waitlistInviteHours !== undefined) data.waitlistInviteHours = cleanInviteHours(dto.waitlistInviteHours);
     if (dto.paymentMethods !== undefined) data.paymentMethods = dto.paymentMethods as any;
     if (dto.pricingConfig !== undefined) data.pricingConfig = dto.pricingConfig as any;
     if (dto.registrationOpensAt !== undefined) data.registrationOpensAt = new Date(dto.registrationOpensAt);

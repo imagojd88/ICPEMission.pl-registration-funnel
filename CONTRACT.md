@@ -289,3 +289,43 @@ Tłumacz (bez logowania, tajny klucz w adresie `/tlumaczenia/<klucz>`) proponuje
 - **Tabele (nowe):** `TranslatorInvite`, `TranslationProposal` (statusy `DRAFT` / `SUBMITTED` / `DEPLOYED` / `REJECTED` / `STALE`), `TranslationRound` (`WAITING` / `DEPLOYED`).
 - **Limity:** propozycja 2000 znaków, komentarz 1000, uwaga ogólna 4000; 240 zapytań i 30 nieudanych prób na IP na minutę, 120 zapisów na klucz na minutę.
 - **Prywatność:** strona tłumacza nie pokazuje żadnych danych gości; poza analityką; klucze nie trafiają do logów.
+
+### Pakiet językowy: kody błędów, język zaproszeń, adresy dokumentów (od 18.12.2026; wyłącznie addytywne)
+
+**Pole `code` w błędach pokazywanych gościowi.** Odpowiedzi błędów zachowują dotychczasowe pola (`statusCode`, `message` po polsku, `error`) i dostają DODATKOWO `code` oraz — gdy komunikat ma zmienne — `params`. Integracje czytające `message` (Personal OS, ICPE Go) nie wymagają zmian. Front tłumaczy znane kody kluczem locale `apierr.<KOD>`; nieznany kod → `message`. Lista (`shared/src/apiErrors.ts`):
+
+| Kod | HTTP | Gdzie | `params` |
+|---|---|---|---|
+| `REGISTRATION_CLOSED`, `REGISTRATION_NOT_OPEN`, `INVITE_ONLY` | 403 | `POST /registrations` | — |
+| `ROOM_OVER_CAPACITY` | 400 | `POST /registrations`, zmiana noclegu | `name`, `cap` |
+| `ROOM_REQUIRED`, `LEADER_DEPOSIT_UNAVAILABLE`, `LEADER_DEPOSIT_MEMBERS_ONLY` | 400 | `POST /registrations` | — |
+| `ACCOMMODATION_LOCKED` | 403 | zmiana noclegu tokenem | — |
+| `PAY_NOT_CONFIGURED` (503), `PAY_NOTHING_TO_PAY` (400), `PAY_EVENT_DISABLED`, `PAY_CURRENCY`, `PAY_NOT_ELIGIBLE`, `PAY_CANCELLED`, `PAY_BELOW_PROVIDER_MIN`, `PAY_PROVIDER_NOT_AVAILABLE` (403) | — | start płatności online | `currency` (tylko `PAY_CURRENCY`) |
+| `PAY_AMOUNT_INVALID`, `PAY_AMOUNT_BELOW_MIN`, `PAY_AMOUNT_ABOVE_MAX` | 400 | start płatności online | `min`, `max` (kwoty sformatowane) |
+| `PAY_NO_EMAIL` (400), `PAY_TOO_MANY_ATTEMPTS` (429), `PAY_START_FAILED`, `PAY_CARD_START_FAILED` (502), `PAY_CARD_UNAVAILABLE` (503) | — | start płatności online | — |
+
+Wcześniejsze kody bez zmian: `ROOM_SOLD_OUT`, `ADDON_SOLD_OUT` (409; komunikat już w języku gościa).
+
+**Język zaproszeń.** `Invitation.locale` (nowe pole, `null` = domyślny język wydarzenia: polski, gdy event ma `pl`, inaczej pierwszy język eventu). `POST /guest-invites/:token` przyjmuje opcjonalne `locale` (język strony zapraszającego). Trasy panelu z personalizacją maila (`mailSalutation`, `mailNote`, `mailSubject`, `mailFormal`) przyjmują też `mailLocale` (`pl` / `en` / `it` / `ko` / `zh` / `null`); lista zaproszeń zwraca `mailLocale`. Maile `INVITATION`, `GUEST_INVITATION`, `INVITE_PRECONFIRMED`, `INVITE_CONFIRMED`, `GUEST_INVITE_LINK` wychodzą w 5 językach; link w mailu dostaje `?lang=<język>`, gdy język jest zapisany przy zaproszeniu (dla `GUEST_INVITE_LINK`: gdy język zgłoszenia ≠ pl). Maile gościa mają też wersję włoską (`locale: 'it'` → włoski, dotąd angielski).
+
+**Adresy dokumentów prawnych.** `SiteSettings.legalLinks` (JSON `{ privacy: { pl?, en?, it?, ko?, zh? }, terms: { … } }`, tylko `https://`).
+
+| Metoda | Ścieżka | Kto | Uwagi |
+|---|---|---|---|
+| GET | `/legal-links` | publiczne | zawsze 200; brak adresów → `{ privacy: {}, terms: {} }`; `Cache-Control: public, max-age=60`. |
+| GET | `/admin/legal-links` | JWT admina | `{ links }`. |
+| PUT | `/admin/legal-links` | JWT admina (token serwisowy → 403) | body `{ links }`; odpowiedź `{ links, notes }` (odrzucone adresy opisane po polsku). |
+
+### Twardy limit miejsc i „Lista oczekujących (komplet miejsc)” (od 18.12.2026; wyłącznie addytywne)
+Nie mylić z listą zainteresowanych przed otwarciem zapisów (`POST /registrations/waitlist`, tabela `WaitlistEntry`) ani ze statusem zgłoszenia `WAITLIST` (lista rezerwowa). Logika wspólna: `shared/src/capacity.ts`; serwer: `api/src/spots/`.
+
+- **Ustawienie:** `EventInstance.hardCapacity` (bool, domyślnie `false`) + `waitlistInviteHours` (int, domyślnie 72; zakres 1–720). `PATCH /admin/instances/:id` przyjmuje opcjonalne `hardCapacity`, `waitlistInviteHours` (brak pola = bez zmian). Przy `false` albo bez `capacity` wszystko działa jak dotąd — `capacity` jest tylko licznikiem.
+- **Definicja limitu:** zajęte = OSOBY (uczestnicy, min. 1 na zgłoszenie) w zgłoszeniach o statusie innym niż `CANCELLED` i `WAITLIST` (to samo co `registeredCount`). Zgłoszenie nieopłacone trzyma miejsce; nic nie wygasa samo. Do limitu liczą się też rezerwacje ważnych zaproszeń z listy (liczba osób wpisu, do `inviteExpiresAt`). Wolne = `capacity − zajęte − zarezerwowane` (nie mniej niż 0).
+- **Odpowiedzi publiczne:** `GET /r/:slug` → `instance.hardCapacity`, `instance.waitlistInviteHours` oraz (tylko przy twardym limicie) `instance.spotsReserved` — sama liczba. `GET /r/:slug/config` → `hardCapacity`, `waitlistInviteHours`. `GET /live/:slug` → `stats.hard`, `stats.reserved`, `stats.waitlist` (liczba wpisów albo `null`); `stats.left` i `stats.full` uwzględniają rezerwacje. Żadna publiczna odpowiedź nie zawiera danych osób z listy.
+- **`POST /registrations` przy twardym limicie:** zgłoszenie musi zmieścić się w całości. Inaczej **409** `{ code: "EVENT_FULL", available, requested, waitlist: true, message }` (`available` = 0 → komplet; > 0 → grupa większa niż liczba wolnych miejsc). Nic nie jest zapisywane. Nowe opcjonalne pole `waitlistToken` (osobisty link z zaproszenia): przy ważnym zaproszeniu gość mieści się co najmniej do liczby osób swojego wpisu; nieważny / wygasły token = zwykłe zgłoszenie. Sprawdzenie i zapis w jednej transakcji z blokadą eventu (ta sama `pg_advisory_xact_lock` co pokoje i dodatki; kolejność: miejsca → pokoje → dodatki → zapis).
+- **Lista — publicznie:** `POST /spot-waitlist` `{ instanceId, firstName, lastName, email, countryCode, adults, children, phone?, note?, locale, consent: true }` → `{ ok: true }` (bez numeru na liście i bez tokenu). 400 przy błędnych danych / wyłączonym twardym limicie; **409** `{ code: "SPOTS_AVAILABLE", available }`, gdy grupa mieści się w wolnych miejscach. `GET /spot-waitlist/:token` → własny wpis (`state`: `waiting | invited | expired | registered | left | removed`, `inviteExpiresAt` tylko przy `invited`). `POST /spot-waitlist/:token/leave` → wypisanie (idempotentne).
+- **Lista — panel:** `GET /admin/instances/:id/spot-waitlist` → `{ hardCapacity, inviteHours, capacity: { capacity, taken, reserved, free, over, full, label }, counts: { waiting, waitingPeople, invited, reservedSpots }, entries[] }`. `POST /admin/instances/:id/spot-waitlist` (dopisanie osoby), `POST /admin/spot-waitlist/:entryId/invite` `{ force? }` (bez `force`, gdy rezerwacja przekroczyłaby limit: 200 `{ ok: false, needsConfirm: true, overBy, warning }`), `.../revoke`, `.../remove`.
+- **Admin ponad limit — zawsze jawnie:** `POST /admin/registrations/:id/restore` (ostrzeżenie „to przekroczy limit o N”, `force: true`); `PATCH /admin/registrations/:id` zwiększające liczbę osób → 409 `EVENT_FULL` z `overBy`, przechodzi z `overCapacity: true`; `PATCH /admin/registrations/:id/status` z nieaktywnego (`CANCELLED` / `WAITLIST`) na aktywny → 409 `EVENT_FULL` z `overBy`, przechodzi z `overCapacity: true`.
+- **Token serwisowy (Personal OS):** te same reguły co panel — bez flagi `overCapacity: true` dostaje 409 `EVENT_FULL`, więc dotychczasowe wywołania nie przekroczą twardego limitu po cichu (przy limicie miękkim nic się nie zmienia). Może CZYTAĆ listę (`GET …/spot-waitlist`, bez osobistych linków gości); dopisywanie, zapraszanie, cofanie i usuwanie wymagają zalogowanego administratora (403 dla tokenu serwisowego). `GET /admin/instances` / `:id` zwracają dodatkowo `hardCapacity`.
+- **ICPE Go (`GET /icpe-go/events`):** bez zmian w kształcie. `capacity` liczone jak dotąd z zajętych miejsc — NIE uwzględnia rezerwacji zaproszeń ani flagi twardego limitu (aplikacja może pokazać wolne miejsca, których zapis publiczny już nie przyjmie).
+- **Maile:** `SPOT_WAITLIST_JOINED`, `SPOT_WAITLIST_INVITE` (pl / en / it / ko / zh). Wpis na liście nie ma kwoty; zgłoszenie z zaproszenia dostaje cenę z dnia rejestracji przez link.

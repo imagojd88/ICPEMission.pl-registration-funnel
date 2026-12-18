@@ -3,6 +3,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { coded } from '../common/coded-error';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PaymentPlanService, PaymentSummary, summarize } from '../registrations/payment-plan.service';
 import { manageRegistrationLink, mailLang, titleFor } from '../registrations/registrations.service';
@@ -344,9 +345,14 @@ export class OnlinePaymentsService {
         BELOW_PROVIDER_MIN: 'Tak małą kwotę prosimy wpłacić przelewem.',
         PROVIDER_NOT_AVAILABLE: 'Ten sposób płatności online nie jest dostępny dla tego zgłoszenia. Odśwież stronę i wybierz inny.',
       };
-      if (reason === 'NOT_CONFIGURED') throw new HttpException(msg[reason], HttpStatus.SERVICE_UNAVAILABLE);
-      if (reason === 'NOTHING_TO_PAY') throw new BadRequestException(msg[reason]);
-      throw new ForbiddenException(msg[reason]);
+      // `code` — front tłumaczy komunikat na język gościa (apierr.<KOD>); `message` zostaje po polsku.
+      if (reason === 'NOT_CONFIGURED') throw coded(new HttpException(msg[reason], HttpStatus.SERVICE_UNAVAILABLE), 'PAY_NOT_CONFIGURED');
+      if (reason === 'NOTHING_TO_PAY') throw coded(new BadRequestException(msg[reason]), 'PAY_NOTHING_TO_PAY');
+      const unavailableCode = ({
+        EVENT_DISABLED: 'PAY_EVENT_DISABLED', CURRENCY: 'PAY_CURRENCY', NOT_ELIGIBLE: 'PAY_NOT_ELIGIBLE', CANCELLED: 'PAY_CANCELLED',
+        BELOW_PROVIDER_MIN: 'PAY_BELOW_PROVIDER_MIN', PROVIDER_NOT_AVAILABLE: 'PAY_PROVIDER_NOT_AVAILABLE',
+      } as const)[reason];
+      throw coded(new ForbiddenException(msg[reason]), unavailableCode, reason === 'CURRENCY' ? { currency } : undefined);
     }
     const provider: OnlineProvider = (wanted as OnlineProvider | null) ?? av.providers[0];
     const bounds = this.boundsFor(provider, currency, summary);
@@ -358,12 +364,13 @@ export class OnlinePaymentsService {
         BELOW_MIN: `Kwota nie może być mniejsza niż ${fm(bounds.min, currency, reg.locale)}.`,
         ABOVE_MAX: `Kwota nie może być większa niż ${fm(bounds.max, currency, reg.locale)} (tyle pozostało do zapłaty).`,
       }[picked.reason];
-      throw new BadRequestException(msg);
+      const amountCode = ({ NOTHING_TO_PAY: 'PAY_NOTHING_TO_PAY', INVALID: 'PAY_AMOUNT_INVALID', BELOW_MIN: 'PAY_AMOUNT_BELOW_MIN', ABOVE_MAX: 'PAY_AMOUNT_ABOVE_MAX' } as const)[picked.reason];
+      throw coded(new BadRequestException(msg), amountCode, { min: fm(bounds.min, currency, reg.locale), max: fm(bounds.max, currency, reg.locale) });
     }
     const amount = picked.amount;
     const contact = (reg.contact ?? {}) as { firstName?: string; lastName?: string; email?: string };
     const email = String(contact.email ?? '').trim();
-    if (!email) throw new BadRequestException('Zgłoszenie nie ma adresu e-mail — skontaktuj się z organizatorem.');
+    if (!email) throw coded(new BadRequestException('Zgłoszenie nie ma adresu e-mail — skontaktuj się z organizatorem.'), 'PAY_NO_EMAIL');
 
     await this.expireStale(reg.id).catch(() => undefined);
 
@@ -383,7 +390,7 @@ export class OnlinePaymentsService {
       where: { registrationId: reg.id, createdAt: { gt: new Date(Date.now() - EXPIRE_AFTER_MS) } },
     })) as number;
     if (recent >= MAX_ATTEMPTS_PER_DAY) {
-      throw new HttpException('Zbyt wiele prób płatności. Spróbuj ponownie jutro albo skontaktuj się z organizatorem.', HttpStatus.TOO_MANY_REQUESTS);
+      throw coded(new HttpException('Zbyt wiele prób płatności. Spróbuj ponownie jutro albo skontaktuj się z organizatorem.', HttpStatus.TOO_MANY_REQUESTS), 'PAY_TOO_MANY_ATTEMPTS');
     }
 
     const crc = `icpe-${randomUUID().replace(/-/g, '')}`;
@@ -415,7 +422,7 @@ export class OnlinePaymentsService {
       await this.db.onlinePayment.update({ where: { id: attempt.id }, data: { status: 'FAILED' } }).catch(() => undefined);
       // W logu tylko nasz identyfikator próby i ogólny powód (bez danych płatnika i odpowiedzi operatora).
       this.logger.error(`Utworzenie płatności Tpay nieudane (próba ${attempt.id}): ${e instanceof TpayError ? e.message : 'błąd wewnętrzny'}`);
-      throw new BadGatewayException('Nie udało się rozpocząć płatności online. Spróbuj ponownie za chwilę.');
+      throw coded(new BadGatewayException('Nie udało się rozpocząć płatności online. Spróbuj ponownie za chwilę.'), 'PAY_START_FAILED');
     }
   }
 
@@ -445,7 +452,7 @@ export class OnlinePaymentsService {
       await this.db.onlinePayment.update({ where: { id: attemptId }, data: { status: 'FAILED' } }).catch(() => undefined);
       // W logu: nasz identyfikator próby, stały kod powodu, ewentualnie kod błędu i nazwa pola (bez treści odpowiedzi).
       this.logger.error(`Utworzenie płatności Stripe nieudane (próba ${attemptId}): ${e instanceof StripeError ? `${e.code} — ${e.message}` : 'błąd wewnętrzny'}`);
-      throw new BadGatewayException('Nie udało się rozpocząć płatności kartą. Spróbuj ponownie za chwilę albo wybierz inny sposób płatności.');
+      throw coded(new BadGatewayException('Nie udało się rozpocząć płatności kartą. Spróbuj ponownie za chwilę albo wybierz inny sposób płatności.'), 'PAY_CARD_START_FAILED');
     }
     // Klucz innego trybu niż STRIPE_ENV (pomylone klucze) — nie wysyłamy gościa na taką stronę.
     if (session.livemode !== (cfg.env === 'live')) {
@@ -453,7 +460,7 @@ export class OnlinePaymentsService {
       this.logger.error(`Stripe: sesja w trybie innym niż STRIPE_ENV (próba ${attemptId}) — sprawdź klucze.`);
       void this.stripe.expireSession(session.id).catch(() => undefined);
       await this.alert({ reason: 'LIVEMODE_MISMATCH', provider: 'stripe', registrationId: reg.id, expectedAmount: amount, currency });
-      throw new HttpException('Płatność kartą nie jest teraz dostępna. Wybierz inny sposób płatności albo spróbuj później.', HttpStatus.SERVICE_UNAVAILABLE);
+      throw coded(new HttpException('Płatność kartą nie jest teraz dostępna. Wybierz inny sposób płatności albo spróbuj później.', HttpStatus.SERVICE_UNAVAILABLE), 'PAY_CARD_UNAVAILABLE');
     }
     await this.db.onlinePayment.update({
       where: { id: attemptId },

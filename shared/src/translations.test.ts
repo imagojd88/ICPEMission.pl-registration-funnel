@@ -196,7 +196,7 @@ test('generator katalogu: nie wywraca się, liczba pozycji locale = liczbie kluc
   const unknown = Object.entries(cat.groups).filter(([k, g]) => k.startsWith('locale:') && !g.known).map(([k]) => k);
   assert.deepEqual(unknown, [], 'sekcje locale bez opisu w LOCALE_GROUPS');
   for (const it of cat.items) assert.ok(cat.groups[it.group], `brak grupy ${it.group}`);
-  // maile i słowniki: są, mają plik i wiersz; maile bez włoskiego; lista niesparsowanych to lista
+  // maile i słowniki: są, mają plik i wiersz; maile także po włosku; lista niesparsowanych to lista
   assert.ok(cat.stats.mail >= 40, `za mało pozycji maili: ${cat.stats.mail}`);
   assert.ok(cat.stats.shared >= 15, `za mało pozycji słowników: ${cat.stats.shared}`);
   assert.ok(Array.isArray(cat.unparsed));
@@ -206,7 +206,8 @@ test('generator katalogu: nie wywraca się, liczba pozycji locale = liczbie kluc
     assert.ok(Object.keys(it.values).length >= 2, it.id);
     for (const v of Object.values(it.values)) assert.ok(typeof v === 'string' && v.length > 0, it.id);
   }
-  assert.ok(cat.items.filter((i) => i.kind === 'mail').every((i) => i.values.it === undefined));
+  // od 18.12.2026 maile gościa mają też wersję włoską (pakiet językowy) — każda pozycja maila ma `it`
+  assert.ok(cat.items.filter((i) => i.kind === 'mail').every((i) => typeof i.values.it === 'string' && i.values.it.length > 0));
   assert.ok(cat.items.some((i) => i.kind === 'mail' && i.id.startsWith('mail:CONFIRMATION:')));
   assert.ok(cat.items.some((i) => i.kind === 'shared' && i.values.zh === '定金'), 'nazwy rat (planLabel) w katalogu');
   assert.ok(cat.items.some((i) => i.kind === 'shared' && i.values.pl === 'Bez mleka'), 'diety w katalogu');

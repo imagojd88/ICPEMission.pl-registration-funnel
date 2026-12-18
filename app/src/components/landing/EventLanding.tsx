@@ -114,8 +114,8 @@ function Head({ s, lng, id }: { s: LandingSection; lng: string; id: string }) {
  * JEDYNE miejsce, które rysuje przycisk zapisu wg celu z `landingCta` (shared/src/landing.ts):
  *  - `register`  → formularz rejestracji,
  *  - `countdown` → przewinięcie do odliczania i listy zainteresowanych,
+ *  - `waitlist`  → twardy limit miejsc i komplet: formularz zapisu na listę oczekujących (ten sam adres `#rejestracja`),
  *  - `closed`    → sama informacja.
- * Twardy limit / lista oczekujących: nowy rodzaj celu dopisuje się w `landingCta` i tutaj.
  */
 function CtaButton({ cta, section, onRegister, label, small, ghost }: {
   cta: LandingCta
@@ -141,6 +141,14 @@ function CtaButton({ cta, section, onRegister, label, small, ghost }: {
         }}
       >
         {small ? t('lp.notify_short') : t('waitlist.title')}
+      </button>
+    )
+  }
+  if (cta.kind === 'waitlist') {
+    // Własna etykieta przycisku z konfiguracji landingu mówi „Zarejestruj się” — przy komplecie zawsze tekst systemowy.
+    return (
+      <button type="button" className={cls} data-cta="waitlist" onClick={() => onRegister(section)}>
+        {small ? t('spotwl.cta_short') : t('spotwl.cta')}
       </button>
     )
   }
@@ -411,9 +419,12 @@ export default function EventLanding({ event, eventConfig, landing, rawPricing, 
   // Stan zapisów → cel przycisku (jedno miejsce: `landingCta`). `tick` wymusza przeliczenie, gdy odliczanie dojdzie do zera.
   const [tick, setTick] = useState(0)
   const cta = useMemo(
-    () => landingCta({ status: event.status, registrationOpensAt: event.registrationOpensAt, capacity: event.capacity, registeredCount: event.registeredCount }),
+    () => landingCta({
+      status: event.status, registrationOpensAt: event.registrationOpensAt, capacity: event.capacity, registeredCount: event.registeredCount,
+      hardCapacity: event.hardCapacity, spotsReserved: event.spotsReserved,
+    }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [event.status, event.registrationOpensAt, event.capacity, event.registeredCount, tick],
+    [event.status, event.registrationOpensAt, event.capacity, event.registeredCount, event.hardCapacity, event.spotsReserved, tick],
   )
 
   const table = useMemo(() => landingPriceTable(rawPricing, currency, ENGINE), [rawPricing, currency])
@@ -493,7 +504,8 @@ export default function EventLanding({ event, eventConfig, landing, rawPricing, 
     .filter((g) => g.nameText)
 
   const capacity = event.capacity ?? 0
-  const taken = event.registeredCount ?? 0
+  // Twardy limit: do zajętych doliczamy miejsca zarezerwowane dla zaproszonych z listy oczekujących (limit miękki: 0).
+  const taken = (event.registeredCount ?? 0) + (event.hardCapacity ? event.spotsReserved ?? 0 : 0)
 
   let band = 0
   const render = (s: LandingSection): ReactNode => {

@@ -15,6 +15,9 @@ import type {
   DeclarationDef,
   DeclarationsConfig,
   DeclarationLock,
+  CapacityState,
+  SpotEntryRow,
+  SpotEntryState,
 } from '@icpe/shared'
 
 // ---------------------------------------------------------------------------
@@ -161,9 +164,16 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     // Wyciągnij czytelny komunikat z ciała odpowiedzi (NestJS: { message: string | string[] }).
     let detail = ''
     let errCode: string | undefined
+    let errParams: unknown
+    // Liczby z odmowy limitu miejsc (409 EVENT_FULL / SPOTS_AVAILABLE): wolne miejsca, liczba osób, przekroczenie.
+    const errExtra: { available?: number; requested?: number; overBy?: number } = {}
     try {
-      const body = (await res.json()) as { message?: unknown; error?: unknown; code?: unknown }
+      const body = (await res.json()) as { message?: unknown; error?: unknown; code?: unknown; params?: unknown; available?: unknown; requested?: unknown; overBy?: unknown }
       if (typeof body?.code === 'string') errCode = body.code
+      errParams = body?.params
+      if (typeof body?.available === 'number') errExtra.available = body.available
+      if (typeof body?.requested === 'number') errExtra.requested = body.requested
+      if (typeof body?.overBy === 'number') errExtra.overBy = body.overBy
       const m = body?.message ?? body?.error
       if (Array.isArray(m)) detail = m.filter((x) => typeof x === 'string').join(' ')
       else if (typeof m === 'string') detail = m
@@ -171,7 +181,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
       /* brak JSON w odpowiedzi */
     }
     // Kod HTTP i (gdy API go podało) kod błędu — np. 409 + ADDON_SOLD_OUT przy wyczerpanym dodatku.
-    throw Object.assign(new Error(detail || `Błąd serwera (${res.status})`), { status: res.status, code: errCode })
+    throw Object.assign(new Error(detail || `Błąd serwera (${res.status})`), { status: res.status, code: errCode, params: errParams, ...errExtra })
   }
   return res.json() as Promise<T>
 }
@@ -650,10 +660,12 @@ export interface Invitee {
   mailNote?: string | null
   mailSubject?: string | null
   mailFormal?: boolean
+  /** Język maila i strony z linku (pl / en / it / ko / zh); puste = domyślny język wydarzenia. */
+  mailLocale?: string | null
 }
 
 /** Pola personalizacji maila — edytowane w panelu przy gościu. */
-export type MailPersonalization = Pick<Invitee, 'mailSalutation' | 'mailNote' | 'mailSubject' | 'mailFormal'>
+export type MailPersonalization = Pick<Invitee, 'mailSalutation' | 'mailNote' | 'mailSubject' | 'mailFormal' | 'mailLocale'>
 
 export interface MailPreview {
   to: string | null
@@ -1081,6 +1093,8 @@ export interface GuestInput {
   lastName: string
   email: string
   phone: string
+  /** język strony zapraszającego — w nim idzie mail z zaproszeniem */
+  locale?: string
 }
 
 export async function getGuestInvites(token: string): Promise<GuestInviteView> {
@@ -1230,6 +1244,8 @@ export interface AdminEditRegistrationDto {
   locale?: string
   /** Pokoje z puli zarezerwowanej dla gości specjalnych. */
   roomsReserved?: boolean
+  /** Twardy limit miejsc: admin świadomie zwiększa liczbę osób ponad limit (bez tego 409 EVENT_FULL z `overBy`). */
+  overCapacity?: boolean
   /**
    * Zmiana waluty zgłoszenia (PLN / EUR / USD) — cena liczona od nowa z cennika tej waluty.
    * Wysyłane tylko przy zmianie, razem z `confirmCurrencyChange: true`. API odmawia (409), gdy są
@@ -1253,6 +1269,115 @@ export async function adminUpdateRegistration(
 /** Strona z licznikiem: zapis e-maila na listę oczekujących (jeden mail w chwili startu zapisów). */
 export async function joinWaitlist(input: { instanceId: string; email: string; locale?: string }): Promise<{ ok: boolean }> {
   return apiFetch<{ ok: boolean }>('/registrations/waitlist', { method: 'POST', body: JSON.stringify(input) })
+}
+
+// ── „Lista oczekujących (komplet miejsc)” — twardy limit miejsc ─────────────────────────────
+// (Powyżej `joinWaitlist` = lista zainteresowanych PRZED otwarciem zapisów — inna funkcja.)
+
+export interface SpotJoinPayload {
+  instanceId: string
+  firstName: string
+  lastName: string
+  email: string
+  countryCode: string
+  adults: number
+  children: number
+  phone?: string
+  note?: string
+  locale: string
+  consent: boolean
+}
+
+/** Komplet miejsc: zapis na listę oczekujących. 409 `SPOTS_AVAILABLE` (z `available`) = grupa mieści się, można rejestrować. */
+export async function joinSpotWaitlist(input: SpotJoinPayload): Promise<{ ok: boolean }> {
+  return apiFetch<{ ok: boolean }>('/spot-waitlist', { method: 'POST', body: JSON.stringify(input) })
+}
+
+export interface SpotEntryView {
+  state: SpotEntryState
+  instanceId: string
+  slug: string | null
+  firstName: string
+  lastName: string
+  email: string
+  phone: string | null
+  countryCode: string | null
+  adults: number
+  children: number
+  people: number
+  locale: string
+  inviteExpiresAt: string | null
+  serverTime: string
+}
+
+/** Własny wpis gościa (osobisty link `?wl=`). */
+export async function getSpotWaitlistEntry(token: string): Promise<SpotEntryView> {
+  return apiFetch<SpotEntryView>(`/spot-waitlist/${encodeURIComponent(token)}`)
+}
+
+export async function leaveSpotWaitlist(token: string): Promise<{ ok: boolean; state: SpotEntryState }> {
+  return apiFetch(`/spot-waitlist/${encodeURIComponent(token)}/leave`, { method: 'POST', body: '{}' })
+}
+
+export interface SpotWaitlistAdminEntry extends SpotEntryRow {
+  state: SpotEntryState
+  status: string
+  people: number
+  adults: number
+  children: number
+  createdAt: string
+  invitedBy: string | null
+  registrationId: string | null
+  closedAt: string | null
+  /** osobisty link wpisu (tylko zalogowany admin, tylko wpisy aktywne) */
+  link?: string
+}
+
+export interface SpotWaitlistAdmin {
+  instanceId: string
+  hardCapacity: boolean
+  inviteHours: number
+  capacity: CapacityState & { waiting: number; label: string }
+  counts: { waiting: number; waitingPeople: number; invited: number; reservedSpots: number }
+  entries: SpotWaitlistAdminEntry[]
+  serverTime: string
+}
+
+export async function getSpotWaitlist(instanceId: string, token?: string): Promise<SpotWaitlistAdmin> {
+  return apiFetch<SpotWaitlistAdmin>(`/admin/instances/${encodeURIComponent(instanceId)}/spot-waitlist`, { headers: authHeaders(token) })
+}
+
+export async function addSpotWaitlistEntry(
+  instanceId: string,
+  input: Omit<SpotJoinPayload, 'instanceId' | 'consent'>,
+  token?: string,
+): Promise<{ ok: boolean; id: string }> {
+  return apiFetch(`/admin/instances/${encodeURIComponent(instanceId)}/spot-waitlist`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(input) })
+}
+
+export interface SpotInviteResult {
+  ok: boolean
+  /** true = nic nie zmieniono: zaproszenie zarezerwowałoby miejsca ponad limit — ponów z `force` */
+  needsConfirm?: boolean
+  overBy?: number
+  warning?: string
+  inviteExpiresAt?: string
+  /** status maila: SENT | FAILED | LOGGED */
+  mail?: string
+  link?: string
+}
+
+/** „Zaproś do rejestracji”: mail z osobistym linkiem + rezerwacja miejsc na czas ważności zaproszenia. */
+export async function inviteSpotEntry(entryId: string, force = false, token?: string): Promise<SpotInviteResult> {
+  return apiFetch<SpotInviteResult>(`/admin/spot-waitlist/${encodeURIComponent(entryId)}/invite`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ force }) })
+}
+
+export async function revokeSpotEntry(entryId: string, token?: string): Promise<{ ok: boolean }> {
+  return apiFetch(`/admin/spot-waitlist/${encodeURIComponent(entryId)}/revoke`, { method: 'POST', headers: authHeaders(token), body: '{}' })
+}
+
+export async function removeSpotEntry(entryId: string, token?: string): Promise<{ ok: boolean }> {
+  return apiFetch(`/admin/spot-waitlist/${encodeURIComponent(entryId)}/remove`, { method: 'POST', headers: authHeaders(token), body: '{}' })
 }
 
 export interface WaitlistInfo {
@@ -1439,11 +1564,13 @@ export async function patchRegistrationStatus(
   id: string,
   status: string,
   token?: string,
+  /** twardy limit miejsc: świadome przekroczenie limitu (bez tego API odpowiada 409 EVENT_FULL z `overBy`) */
+  overCapacity?: boolean,
 ): Promise<void> {
   await apiFetch(`/admin/registrations/${id}/status`, {
     method: 'PATCH',
     headers: authHeaders(token),
-    body: JSON.stringify({ status }),
+    body: JSON.stringify(overCapacity ? { status, overCapacity: true } : { status }),
   })
 }
 
@@ -1485,6 +1612,10 @@ export interface UpdateInstancePayload {
   location?: string | null
   nights?: number
   capacity?: number | null
+  /** Twardy limit miejsc: po komplecie zapis publiczny zamienia się w listę oczekujących. */
+  hardCapacity?: boolean
+  /** Czas ważności zaproszenia z listy oczekujących (godziny, 1–720). */
+  waitlistInviteHours?: number
   paymentMethods?: string[]
   pricingConfig?: PricingConfig
   /** „Udostępniaj dane ICPE Go" — event widoczny w GET /icpe-go/events. */
@@ -1668,6 +1799,9 @@ export interface EventEditConfig {
   location?: string | null
   nights: number
   capacity?: number | null
+  /** Twardy limit miejsc (EventInstance.hardCapacity) i czas ważności zaproszeń z listy oczekujących w godzinach. */
+  hardCapacity?: boolean
+  waitlistInviteHours?: number
   /** „Udostępniaj dane ICPE Go" (EventInstance.shareWithIcpeGo). */
   shareWithIcpeGo?: boolean
   /** Ukryty event (EventInstance.unlisted). */
@@ -2305,6 +2439,8 @@ export interface EventDashboard {
     cancelledRegistrations: number
     cancelledPeople: number
     waitlistRegistrations: number
+    /** „Lista oczekujących (komplet miejsc)” przy twardym limicie; null / brak = limit nie jest twardy */
+    spotWaitlist?: { waiting: number; waitingPeople: number; invited: number; reservedSpots: number; free: number; label: string } | null
     waitlistSignups: number
     waitlistNotified: number
     leadsOpen: number

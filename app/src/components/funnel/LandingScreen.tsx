@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Calendar, MapPin, Clock, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { priceLevels, formatMoney } from '@icpe/shared'
+import { priceLevels, formatMoney, eventCapacityState } from '@icpe/shared'
 import type { EventInstanceDto, PricingConfig } from '@icpe/shared'
 import { pickLang, eventLocation, type EventContent } from '../../lib/api'
 import { formatDateRange, bcp47 } from '../../lib/utils'
@@ -13,6 +13,8 @@ import { showsRoomStep } from '../../lib/funnelPrice'
 interface Props {
   event: EventInstanceDto
   onRegister: () => void
+  /** miejsca zarezerwowane dla TEGO gościa (ważne zaproszenie z listy oczekujących) — przy komplecie przycisk nadal prowadzi do rejestracji */
+  reservedForGuest?: number
   pricingConfig?: PricingConfig
   content?: EventContent | null
   /** Event ma cenniki w kilku walutach — dopisek, że waluta zależy od kraju zamieszkania. */
@@ -55,7 +57,7 @@ function MetaRow({
   )
 }
 
-export default function LandingScreen({ event, onRegister, pricingConfig, content, currencyNote }: Props) {
+export default function LandingScreen({ event, onRegister, pricingConfig, content, currencyNote, reservedForGuest }: Props) {
   const { t, i18n } = useTranslation()
   const lng = i18n.language
   const [showProgram, setShowProgram] = useState(false)
@@ -65,8 +67,14 @@ export default function LandingScreen({ event, onRegister, pricingConfig, conten
   const isOpen = event.status === 'OPEN'
   const capacity = event.capacity ?? 0
   const hasCapacity = capacity > 0
-  const free = Math.max(0, capacity - (event.registeredCount ?? 0))
-  const filledPct = capacity > 0 ? Math.min(100, Math.round(((event.registeredCount ?? 0) / capacity) * 100)) : 0
+  // Twardy limit miejsc: wolne = limit − zajęte − zarezerwowane dla zaproszonych z listy oczekujących (`eventCapacityState`).
+  // Limit miękki: liczby jak dotąd.
+  const cap = eventCapacityState(event)
+  const spotsTaken = (event.registeredCount ?? 0) + cap.reserved
+  const free = Math.max(0, capacity - spotsTaken)
+  const filledPct = capacity > 0 ? Math.min(100, Math.round((spotsTaken / capacity) * 100)) : 0
+  /** komplet przy twardym limicie → przycisk prowadzi do zapisu na listę oczekujących */
+  const spotsFull = cap.hard && cap.full && !((reservedForGuest ?? 0) > 0)
 
   // Liczbę nocy pokazujemy tylko, gdy event faktycznie oferuje nocleg (są pokoje) — event bez pokoi nie ma „1 noc”.
   const nights = pricingConfig && !showsRoomStep(pricingConfig) ? 0 : pricingConfig?.nights ?? 1
@@ -266,13 +274,15 @@ export default function LandingScreen({ event, onRegister, pricingConfig, conten
               cursor: 'pointer',
             }}
           >
-            {t('landing.cta')}
+            {spotsFull ? t('spotwl.cta') : t('landing.cta')}
           </button>
 
           {/* Hint */}
-          <p className="text-center" style={{ fontSize: 12, color: 'var(--faint)' }}>
-            {t('landing.cta_hint')}
-          </p>
+          {!spotsFull && (
+            <p className="text-center" style={{ fontSize: 12, color: 'var(--faint)' }}>
+              {t('landing.cta_hint')}
+            </p>
+          )}
         </>
       )}
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   formatMoney, DONATION_PRESETS, DONATION_MAX, cleanDonation, hasDiscountCodes,
@@ -6,6 +6,8 @@ import {
 } from '@icpe/shared'
 import type { PricingConfig, AddonDef, AddonPerson } from '@icpe/shared'
 import { Input } from '../../ui/Input'
+import { emptyLegalLinks, pickLegalUrl, type LegalLinks } from '@icpe/shared'
+import { getLegalLinks } from '../../../lib/legalLinks'
 
 interface Options {
   transport: boolean
@@ -195,6 +197,16 @@ export default function Step4Options({
   onConsentsChange,
 }: Props) {
   const { t, i18n } = useTranslation()
+  // Adresy dokumentów z panelu ▸ Ustawienia. Brak adresu = słowo zwykłym tekstem (nigdy martwy link);
+  // link zawsze w nowej karcie, żeby gość nie tracił formularza.
+  const [legal, setLegal] = useState<LegalLinks>(emptyLegalLinks())
+  useEffect(() => {
+    let alive = true
+    void getLegalLinks().then((l) => { if (alive) setLegal(l) })
+    return () => { alive = false }
+  }, [])
+  const privacyUrl = pickLegalUrl(legal, 'privacy', i18n.language)
+  const termsUrl = pickLegalUrl(legal, 'terms', i18n.language)
   const money = (n: number) => formatMoney(n, pricingConfig.currency, i18n.language)
   const [discountError, setDiscountError] = useState(false)
   const discountVisible = showDiscount ?? hasDiscountCodes(pricingConfig)
@@ -449,10 +461,13 @@ export default function Step4Options({
             onChange={(e) => onConsentsChange({ ...consents, rodo: e.target.checked })}
           />
           <span className="text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
+            {/* Zdanie zgody samo wymienia RODO / regulamin; słowo-link dokładamy tylko, gdy jest adres dokumentu. */}
             {t('options.rodo')}{' '}
-            <a href="/rodo" className="underline" style={{ color: 'var(--brand)' }}>
-              {t('options.rodo_link')}
-            </a>
+            {privacyUrl ? (
+              <a href={privacyUrl} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: 'var(--brand)' }} onClick={(e) => e.stopPropagation()}>
+                {t('options.rodo_link')}
+              </a>
+            ) : null}
           </span>
         </label>
 
@@ -487,9 +502,11 @@ export default function Step4Options({
           />
           <span className="text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
             {t('options.regulamin')}{' '}
-            <a href="/regulamin" className="underline" style={{ color: 'var(--brand)' }}>
-              {t('options.terms_link')}
-            </a>
+            {termsUrl ? (
+              <a href={termsUrl} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: 'var(--brand)' }} onClick={(e) => e.stopPropagation()}>
+                {t('options.terms_link')}
+              </a>
+            ) : null}
           </span>
         </label>
       </div>

@@ -70,8 +70,9 @@ export class AdminController {
 
   @Patch('registrations/:id/status')
   @ApiOperation({ summary: 'Update registration status' })
-  updateStatus(@Param('id') id: string, @Body() dto: { status: string }) {
-    return this.admin.updateRegistrationStatus(id, dto.status);
+  updateStatus(@Param('id') id: string, @Body() dto: { status: string; overCapacity?: boolean }) {
+    // `overCapacity: true` — świadome przekroczenie twardego limitu miejsc (bez flagi: 409 EVENT_FULL).
+    return this.admin.updateRegistrationStatus(id, dto.status, { overCapacity: dto?.overCapacity === true });
   }
 
   @Post('registrations/:id/mark-paid')

@@ -591,6 +591,7 @@ export default function InvitedGuestsSection({
       mailSalutation: inv.mailSalutation ?? '',
       mailSubject: inv.mailSubject ?? '',
       mailNote: inv.mailNote ?? '',
+      mailLocale: inv.mailLocale ?? '',
     })
   }
 

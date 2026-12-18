@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import {
-  isLiveKeyFormat, liveAgo, liveFlag, livePeopleLabel, qrMatrix, qrSvgPath, roomLabel,
+  isLiveKeyFormat, liveAgo, liveCapacityNote, liveFlag, livePeopleLabel, qrMatrix, qrSvgPath, roomLabel,
   type LiveEvent, type LiveLang, type LivePayload,
 } from '@icpe/shared'
 import { fetchLiveScreen } from '../lib/api'
@@ -27,6 +27,7 @@ const T = {
     recent: (n: number) => `+${n} new ${n === 1 ? 'registration' : 'registrations'} in the last 10 minutes`,
     opensIn: 'Registration opens in', opensAt: 'Opens', waiting: 'Waiting for the first registration…',
     limit: 'Limit reached', stillOpen: 'Sign-ups are still open', fullClosed: 'Full · registration closed', closed: 'Registration closed',
+    fullWaitlist: 'Full — waiting list open', waitingN: (n: number) => `On the waiting list: ${n}`,
     register: 'Register', roomsTitle: 'Rooms', roomLeft: (l: number, t: number) => `${l} of ${t} left`, soldOut: 'sold out',
     live: 'live', offline: 'no connection', unavailable: 'This screen is not available', unavailableHint: 'Check the link or turn the live screen on in the admin panel.',
     loading: 'Connecting…', demoNote: 'DEMO · sample data, not real registrations', d: 'days', h: 'hours', m: 'min', s: 'sec', listOff: 'Scan to register',
@@ -38,6 +39,7 @@ const T = {
     recent: (n: number) => `+${n} ${n === 1 ? 'nowe zgłoszenie' : n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) ? 'nowe zgłoszenia' : 'nowych zgłoszeń'} w ostatnich 10 minutach`,
     opensIn: 'Start zapisów za', opensAt: 'Start', waiting: 'Czekamy na pierwsze zgłoszenie…',
     limit: 'Limit osiągnięty', stillOpen: 'Zapisy nadal otwarte', fullClosed: 'Komplet · zapisy zamknięte', closed: 'Zapisy zamknięte',
+    fullWaitlist: 'Komplet — otwarta lista oczekujących', waitingN: (n: number) => `Na liście oczekujących: ${n}`,
     register: 'Zapisz się', roomsTitle: 'Pokoje', roomLeft: (l: number, t: number) => `${l === 1 ? 'został' : l >= 2 && l <= 4 ? 'zostały' : 'zostało'} ${l} z ${t}`, soldOut: 'wyprzedane',
     live: 'na żywo', offline: 'brak połączenia', unavailable: 'Ten ekran jest niedostępny', unavailableHint: 'Sprawdź link albo włącz „Ekran na żywo” w panelu.',
     loading: 'Łączenie…', demoNote: 'DEMO · dane przykładowe, to nie są prawdziwe zgłoszenia', d: 'dni', h: 'godz.', m: 'min', s: 'sek', listOff: 'Zeskanuj, aby się zapisać',
@@ -452,7 +454,12 @@ export default function LiveScreen() {
   const pct = cap ? Math.min(100, Math.max(0, (s.taken / cap) * 100)) : 0
   const title = (lang === 'pl' ? data.title.pl ?? data.title.en : data.title.en ?? data.title.pl) ?? data.title.it ?? ''
   const closed = data.phase === 'closed'
-  const stateLine = s.full ? (closed ? t.fullClosed : t.stillOpen) : closed ? t.closed : ''
+  // Twardy limit miejsc: po komplecie „Full — waiting list open” + SAMA liczba oczekujących (bez nazwisk).
+  // Limit miękki: napisy jak dotąd („Limit reached · Sign-ups are still open”).
+  const hardWaitlist = liveCapacityNote(s, data.phase) === 'hard_waitlist'
+  const stateLine = s.full
+    ? (closed ? t.fullClosed : hardWaitlist ? ((s.waitlist ?? 0) > 0 ? t.waitingN(s.waitlist ?? 0) : '') : t.stillOpen)
+    : closed ? t.closed : ''
   const maxRows = compact ? 5 : 7 // ile się faktycznie zmieści, rozstrzyga CSS (zawijanie listy)
   const events = s.events.slice(0, maxRows)
   const shortUrl = data.registerUrl.replace(/^https?:\/\//, '')
@@ -495,7 +502,7 @@ export default function LiveScreen() {
                   <div className={`lv-fill${s.full ? ' lv-fullbar' : ''}`} style={{ width: `${pct}%` }} />
                 </div>
                 <div className="lv-leftrow">
-                  {s.full ? <div className="lv-limit">{closed ? t.fullClosed : t.limit}</div> : <div className="lv-leftn">{t.leftN(s.left ?? 0)}</div>}
+                  {s.full ? <div className="lv-limit" data-capacity-note={hardWaitlist ? 'hard_waitlist' : closed ? 'full_closed' : 'soft_open'}>{closed ? t.fullClosed : hardWaitlist ? t.fullWaitlist : t.limit}</div> : <div className="lv-leftn">{t.leftN(s.left ?? 0)}</div>}
                   {stateLine && !(s.full && closed) && <div className="lv-state">{stateLine}</div>}
                 </div>
               </>

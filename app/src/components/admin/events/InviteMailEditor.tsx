@@ -8,7 +8,7 @@ const NOTE_MAX = 3000
 
 /** Czy gość ma cokolwiek niestandardowego w mailu (do znacznika na liście). */
 export function isPersonalized(p: MailPersonalization): boolean {
-  return !!(p.mailFormal || (p.mailSalutation ?? '').trim() || (p.mailNote ?? '').trim() || (p.mailSubject ?? '').trim())
+  return !!(p.mailFormal || (p.mailLocale ?? '').trim() || (p.mailSalutation ?? '').trim() || (p.mailNote ?? '').trim() || (p.mailSubject ?? '').trim())
 }
 
 /**
@@ -53,6 +53,22 @@ export default function InviteMailEditor({
           className="accent-[var(--brand)] w-4 h-4"
         />
         Forma grzecznościowa (bez „Ty”, np. dla biskupa, gościa honorowego)
+      </label>
+      <label className="flex items-center gap-2 text-sm flex-wrap" style={{ color: 'var(--ink)' }}>
+        Język maila i strony z linku:
+        <select
+          value={value.mailLocale ?? ''}
+          onChange={(e) => set({ mailLocale: e.target.value || null })}
+          className="rounded-[10px] border px-2 py-1 text-sm"
+          style={{ borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--ink)' }}
+        >
+          <option value="">domyślny język wydarzenia (polski, gdy event go ma)</option>
+          <option value="pl">polski</option>
+          <option value="en">angielski</option>
+          <option value="it">włoski</option>
+          <option value="ko">koreański</option>
+          <option value="zh">chiński</option>
+        </select>
       </label>
       <Input
         placeholder="Zwrot na początku, np. „Szanowny Księże Biskupie,” (puste = imię)"

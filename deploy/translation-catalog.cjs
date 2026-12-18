@@ -29,6 +29,7 @@ const LOCALE_GROUPS = {
   lp: { pl: 'Strona wydarzenia (landing) — teksty systemowe', en: 'Event landing page — system texts' },
   countdown: { pl: 'Odliczanie do startu zapisów', en: 'Countdown to the opening of registration' },
   waitlist: { pl: 'Lista oczekujących („Powiadom mnie”)', en: 'Waiting list ("Notify me")' },
+  spotwl: { pl: 'Komplet miejsc — lista oczekujących (formularz, okno „za mało miejsc”, zaproszenie, wypisanie się)', en: 'Fully booked — waiting list (form, "not enough places" dialog, invitation, leaving the list)' },
   nav: { pl: 'Formularz — nawigacja', en: 'Form — navigation' },
   stepper: { pl: 'Formularz — nazwy kroków', en: 'Form — step names' },
   draft: { pl: 'Formularz — niedokończone zgłoszenie (szkic)', en: 'Form — unfinished registration (draft)' },
@@ -45,6 +46,7 @@ const LOCALE_GROUPS = {
   cash: { pl: 'Ekran po zgłoszeniu — płatność gotówką', en: 'After submission — cash payment' },
   leader: { pl: 'Ekran po zgłoszeniu — zaliczka u lidera', en: 'After submission — deposit paid to the community leader' },
   pay: { pl: 'Płatności: harmonogram, płatność kartą / online, powrót z płatności', en: 'Payments: schedule, card / online payment, return from payment' },
+  apierr: { pl: 'Komunikaty błędów (rejestracja, płatność, zmiana noclegu) — tłumaczenia kodów z API', en: 'Error messages (registration, payment, accommodation change) — translations of API error codes' },
   manage: { pl: 'Strona zgłoszenia (link z maila) — podgląd i zmiana noclegu', en: '"Your registration" page (link from the e-mail) — view and change accommodation' },
   guest: { pl: 'Strona „Zaproś gościa”', en: '"Invite a guest" page' },
   invite: { pl: 'Zaproszenie imienne — potwierdzenie udziału', en: 'Personal invitation — confirming attendance' },
@@ -494,6 +496,7 @@ const SHARED_FILES = {
   card: { pl: 'Karta Uczestnika — gotowe treści', en: 'Participant Card — preset texts' },
   landing: { pl: 'Strona wydarzenia — słowniki', en: 'Event landing page — dictionaries' },
   liveScreen: { pl: 'Ekran na żywo', en: 'Live screen' },
+  capacity: { pl: 'Komplet miejsc — maile listy oczekujących i komunikat o braku miejsc', en: 'Fully booked — waiting-list e-mails and the "no places left" message' },
   guestGroups: { pl: 'Grupy gości', en: 'Guest groups' },
   linkPreview: { pl: 'Podgląd linku', en: 'Link preview' },
 };
