@@ -305,8 +305,8 @@ export function addonProblemMessage(p: AddonProblem, defs: AddonDef[], lng = 'pl
     },
     zh: {
       SOLD_OUT: `附加项目“${name}”已无名额（全部已被预订）。请在“选项”步骤中取消勾选后重新提交。`,
-      LEFT: `附加项目“${name}”仅剩 ${p.allowed} 个（您选择了 ${p.requested} 个）。请在“选项”步骤中减少数量后重新提交。`,
-      MAX_PER_REGISTRATION: `附加项目“${name}”：每份报名最多 ${p.allowed} 个。`,
+      LEFT: `附加项目“${name}”仅剩${p.allowed}个（您选择了${p.requested}个）。请在“选项”步骤中减少数量后重新提交。`,
+      MAX_PER_REGISTRATION: `附加项目“${name}”：每份报名最多${p.allowed}个。`,
       NOT_ELIGIBLE: `附加项目“${name}”不适用于当前的参加者组合。`,
     },
   };

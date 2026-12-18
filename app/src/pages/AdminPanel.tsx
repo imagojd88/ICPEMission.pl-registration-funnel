@@ -17,6 +17,7 @@ import LibraryScreen from '@/components/admin/library/LibraryScreen'
 import IcpebookScreen from '@/components/admin/icpebook/IcpebookScreen'
 import HelpScreen, { HELP_HASH } from '@/components/admin/help/HelpScreen'
 import PanelVersionBanner from '@/components/admin/PanelVersionBanner'
+import TranslationsBadge, { TRANSLATIONS_HASH } from '@/components/admin/settings/TranslationsBadge'
 import { markInternalBrowserOnce } from '@/lib/analytics'
 
 type AdminScreen =
@@ -55,7 +56,8 @@ export default function AdminPanel() {
     setAuthToken(null)
     return false
   })
-  const [view, setView] = useState<AdminScreen>(() => (window.location.hash.startsWith(HELP_HASH) ? 'help' : 'dashboard'))
+  // `#tlumaczenia` (link z maila o gotowej turze poprawek) otwiera Ustawienia ▸ Tłumaczenia.
+  const [view, setView] = useState<AdminScreen>(() => (window.location.hash.startsWith(HELP_HASH) ? 'help' : window.location.hash === TRANSLATIONS_HASH ? 'settings' : 'dashboard'))
   const [showWizard, setShowWizard] = useState(false)
 
   useEffect(() => {
@@ -168,6 +170,8 @@ export default function AdminPanel() {
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
         {/* Nowa wersja panelu na serwerze → nieusuwalny baner + blokada zapisów do odświeżenia */}
         <PanelVersionBanner />
+        {/* Tury poprawek od tłumaczy czekające na wdrożenie → Ustawienia ▸ Tłumaczenia */}
+        <TranslationsBadge onOpen={() => { handleNavigate('settings'); window.location.hash = TRANSLATIONS_HASH }} />
         {/* Page header — hidden when wizard is open (wizard has its own breadcrumb) */}
         {!(view === 'events' && showWizard) && (
           <PageHeader

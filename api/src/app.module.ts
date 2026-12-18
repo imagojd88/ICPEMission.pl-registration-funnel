@@ -25,6 +25,7 @@ import { BookNewsletterModule } from './book-newsletter/book-newsletter.module';
 import { LiveScreenModule } from './live/live-screen.module';
 import { LandingModule } from './landing/landing.module';
 import { DeclarationsModule } from './declarations/declarations.module';
+import { TranslationsModule } from './translations/translations.module';
 import { CardModule } from './card/card.module';
 
 @Module({
@@ -55,6 +56,7 @@ import { CardModule } from './card/card.module';
     LiveScreenModule,
     LandingModule,
     DeclarationsModule,
+    TranslationsModule,
     CardModule,
   ],
 })

@@ -5,6 +5,7 @@ import { getAdminEmail } from '@/lib/api'
 import { getTheme, setTheme as applyTheme } from '@/lib/theme'
 import MailSettings from './MailSettings'
 import OnlinePaymentsSettings from './OnlinePaymentsSettings'
+import TranslationsSettings from './TranslationsSettings'
 
 const API_URL =
   (import.meta as ImportMeta & { env: Record<string, string> }).env.VITE_API_URL ?? ''
@@ -130,6 +131,9 @@ export default function SettingsScreen({ onLogout }: { onLogout: () => void }) {
 
       {/* Płatności online (Tpay): tryb, środowisko, czy klucze ustawione, adres powiadomień */}
       <OnlinePaymentsSettings />
+
+      {/* Tłumaczenia: zaproszenia tłumaczy, tury poprawek do wdrożenia, polecenie dla Claude */}
+      <TranslationsSettings />
 
       {/* System */}
       <Section title="System">

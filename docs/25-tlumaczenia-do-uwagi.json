@@ -1,0 +1,69 @@
+{
+  "_opis": "Pozycje „do szczególnej uwagi” na stronie tłumacza (panel ▸ Ustawienia ▸ Tłumaczenia — poprawki od tłumaczy): per język lista { id, note }. Przypinane na górze listy tłumacza. id = identyfikator frazy z katalogu (locale:<klucz>, mail:<typ>:<nr>, shared:<plik>:<nr>). ZH: 15 miejsc wybranych z audytu docs/23-zh-audyt.md / docs/23-zh-locale-poprawki.json (zmiany znaczenia i terminologii naniesione 18.12.2026 przez model). Dodatkowe pozycje dla jednego tłumacza można wpisać w panelu przy zaproszeniu. Uwagi pisz po angielsku — czyta je tłumacz.",
+  "pl": [],
+  "en": [],
+  "it": [],
+  "ko": [],
+  "zh": [
+    {
+      "id": "locale:landing.desc",
+      "note": "Changed by the AI assistant on 18 Dec 2026 (it was: “欢迎参加 ICPE Mission 培育避静——这是祈祷、团体相聚和灵性更新的时光。活动包括讲座、朝拜圣体、弥撒和小组分享。”). Why: “community” is now rendered as 共融 (fellowship), as on the event page and in the brochure. Please confirm that the current text is correct and natural — or suggest a better one."
+    },
+    {
+      "id": "locale:landing.spots_free",
+      "note": "Changed by the AI assistant on 18 Dec 2026 (it was: “剩余名额”). Why: the system puts the number BEFORE this text (e.g. “187 个空位”), so the wording was reordered. Please confirm that the current text is correct and natural — or suggest a better one."
+    },
+    {
+      "id": "locale:landing.levels_note",
+      "note": "Changed by the AI assistant on 18 Dec 2026 (it was: “按报名当日的价格计费。费用包含住宿和全部餐食。”). Why: “full board” is rendered as 一日三餐, as on the event page. Please confirm that the current text is correct and natural — or suggest a better one."
+    },
+    {
+      "id": "locale:invite.invite_guest",
+      "note": "Changed by the AI assistant on 18 Dec 2026 (it was: “邀请嘉宾”). Why: 亲友 is used for a person the participant brings along (嘉宾 is used elsewhere for guest speakers). Please confirm that the current text is correct and natural — or suggest a better one."
+    },
+    {
+      "id": "locale:applicant.firstName",
+      "note": "Changed by the AI assistant on 18 Dec 2026 (it was: “名”). Why: the label asks for Latin spelling (拼音或英文), because the venue and the check-in desk work from a Latin-alphabet list. Please confirm that the current text is correct and natural — or suggest a better one."
+    },
+    {
+      "id": "locale:applicant.lastName",
+      "note": "Changed by the AI assistant on 18 Dec 2026 (it was: “姓”). Why: the label asks for Latin spelling (拼音或英文), because the venue and the check-in desk work from a Latin-alphabet list. Please confirm that the current text is correct and natural — or suggest a better one."
+    },
+    {
+      "id": "locale:participants.name",
+      "note": "Changed by the AI assistant on 18 Dec 2026 (it was: “姓名”). Why: the label asks for Latin spelling (拼音或英文), because the venue and the check-in desk work from a Latin-alphabet list. Please confirm that the current text is correct and natural — or suggest a better one."
+    },
+    {
+      "id": "locale:stepper.step2",
+      "note": "Changed by the AI assistant on 18 Dec 2026 (it was: “偏好”). Why: the step contains diets, allergies and notes; 偏好 was a literal copy of “Preferences”. Please confirm that the current text is correct and natural — or suggest a better one."
+    },
+    {
+      "id": "locale:options.title",
+      "note": "Changed by the AI assistant on 18 Dec 2026 (it was: “选项和同意”). Why: the previous heading sounded cut off; “consents” = 同意声明. Please confirm that the current text is correct and natural — or suggest a better one."
+    },
+    {
+      "id": "locale:options.discount_ok",
+      "note": "Changed by the AI assistant on 18 Dec 2026 (it was: “✓ 已享受 {{pct}}% 优惠”). Why: 减免 is unambiguous; “已享受 10% 优惠” could be read as 打一折. Please confirm that the current text is correct and natural — or suggest a better one."
+    },
+    {
+      "id": "locale:options.rodo",
+      "note": "Changed by the AI assistant on 18 Dec 2026 (it was: “我同意为组织培育避静而处理我的个人信息（GDPR）。”). Why: “personal data” in GDPR wording = 个人数据. Please confirm that the current text is correct and natural — or suggest a better one."
+    },
+    {
+      "id": "locale:summary.operator_note",
+      "note": "Changed by the AI assistant on 18 Dec 2026 (it was: “经 Executive Council 同意承办本次活动的机构：{{name}}”). Why: the previous sentence was hard to follow (long modifier with an English name inside). Please confirm that the current text is correct and natural — or suggest a better one."
+    },
+    {
+      "id": "locale:rsvp.see_you",
+      "note": "Changed by the AI assistant on 18 Dec 2026 (it was: “{{title}} 见。”). Why: the previous text sounded cut off and was unreadable with a Latin event title. Please confirm that the current text is correct and natural — or suggest a better one."
+    },
+    {
+      "id": "locale:cash.desc",
+      "note": "Changed by the AI assistant on 18 Dec 2026 (it was: “现场签到时请备好这笔金额（尽量准备零钱）。我们也已通过邮件发送给您。”). Why: “exact amount” = 正好的金额 (零钱 means small change); 报到 is used for arrival / check-in. Please confirm that the current text is correct and natural — or suggest a better one."
+    },
+    {
+      "id": "locale:lp.deposit_higher",
+      "note": "Changed by the AI assistant on 18 Dec 2026 (it was: “订金 {{pct}}%：{{rooms}}。”). Why: 定金 (non-refundable deposit) is used consistently instead of 订金; full sentence instead of a fragment. Please confirm that the current text is correct and natural — or suggest a better one."
+    }
+  ]
+}

@@ -262,3 +262,30 @@ Opcjonalne pole wyboru przy każdym uczestniku („Chcę wziąć udział w akcji
 - **Recepcja** — `GET /desk/…`: `people[].declared?: string[]` (polskie etykiety deklaracji z „tak”; tylko odczyt, pole tylko gdy niepuste).
 - **Mail potwierdzający** — gdy event ma włączoną deklarację: wiersz „Deklaracja udziału — <etykieta>: <imiona>.” + zdanie z linkiem do strony zgłoszenia; gdy nikt nie zaznaczył — zdanie, że można to zrobić później. Zmiana deklaracji nie wysyła maila.
 - **Prywatność** — deklaracja może ujawniać przekonania religijne: nie trafia do PostHoga (żadnych nowych zdarzeń analityki), na „Ekran na żywo”, na landing ani do adresów URL; w logach serwera tylko identyfikatory i liczba zmian.
+
+### „Poprawki tłumaczeń od tłumaczy” — strona tłumacza, tury, eksport (od 18.12.2026; wyłącznie addytywne)
+Tłumacz (bez logowania, tajny klucz w adresie `/tlumaczenia/<klucz>`) proponuje poprawki FRAZ SYSTEMOWYCH w swoim języku. Propozycje NIE zmieniają tekstów systemu — wdraża je asystent przez zmianę plików repo (`deploy/apply-translation-fixes.mjs`). Istniejące trasy i odpowiedzi bez zmian. Logika: `shared/src/translations.ts`; katalog fraz: `deploy/translation-catalog.cjs` (id: `locale:<klucz>`, `mail:<typ>:<nr>`, `shared:<plik>:<nr>`).
+
+| Metoda | Ścieżka | Dostęp | Co robi |
+|---|---|---|---|
+| GET | `/translations/t/:key` | publiczny, klucz zaproszenia (32 znaki base64url) | `{ invite: { lang, name, locked, lockedAt }, catalog: { hash }, limits, groups, items: [{ id, kind, group, label, en, pl, cur, staff?, readonly?, occ?, attention? }], rows: { [id]: { proposal, comment, reviewed, base, status, round, rejectReason? } }, generalNote, rounds }`. Zły / brak / wyłączony klucz → 404 (ta sama treść); 429 przy limicie; 503 `NO_CATALOG`. |
+| GET | `/translations/t/:key/others` | jw. | `{ langs, values: { [id]: { it?, ko?, zh? } } }` — pozostałe języki. |
+| PUT | `/translations/t/:key/items` | jw. | body `{ phraseId, proposal?, comment?, reviewed?, base?, clear? }` → `{ ok, row }` (autozapis szkicu; `clear` albo wszystko puste = usunięcie). 400 `VARS` (+ `missing`, `extra`, `expected`) / `TOO_LONG` / `COMMENT_TOO_LONG` / `READONLY` / `NO_LANG`; 409 `PHRASE_CHANGED` (+ `current`) gdy `base` ≠ wartość w katalogu; 409 `LOCKED` po „Gotowe”. |
+| PUT | `/translations/t/:key/note` | jw. | body `{ text }` — szkic uwagi ogólnej (do 4000 znaków). |
+| POST | `/translations/t/:key/submit` | jw. | „Gotowe”: nowa tura → `{ ok, round: { no, fixes, comments, generalNote }, staleLeft, mail }`; mail `TRANSLATION_ROUND_READY` do `MAIL_REPLY_TO`. 400 `NOTHING`, 409 `LOCKED`. |
+| POST | `/translations/t/:key/reopen` | jw. | odblokowuje stronę (kolejna tura). |
+| GET | `/translations/export/:roundId?k=<klucz odczytu>` | publiczny, klucz odczytu tury (tylko odczyt; 14 dni albo do wdrożenia tury) | `{ format: "icpe-translation-fixes", wersja: 1, tura: { id, nr, jezyk, autor, zgloszona, status }, katalog, poprawki: [{ id, jezyk, bylo, ma_byc (null = sam komentarz), komentarz, autor, status, konflikt?, klucz? / plik?, wiersz?, wystapien? }], uwagi_ogolne: [], pominiete: [{ id, status, powod }] }`. Zły klucz / nieznana tura → 404; po terminie / tura wdrożona → 410. |
+| GET | `/admin/translations` | tylko JWT admina (token serwisowy → 403) | `{ waiting, invites: [{ id, key, path, lang, name, email, enabled, locked, lastActiveAt, attention, progress: { total, reviewed, fixes, comments }, drafts, rounds }], rounds: [{ id, no, lang, status, fixes, comments, hasNote, author, submittedAt, deployedAt, readKeyExpiresAt, exportPath }], pendingLocale: [{ id, lang }], catalog: { hash, source, total, locale, mail, shared, unparsed }, appUrl }`; przy okazji odświeża automatyczne statusy. |
+| GET | `/admin/translations/badge` | jw. | `{ waiting }`. |
+| POST | `/admin/translations/sync` | jw. | body `{ values: [{ id: "locale:…", lang, value }] }` (wartości z wdrożonego frontu) → `{ deployed, stale, rounds }`. |
+| POST | `/admin/translations/invites` | jw. | body `{ lang, name, email? }` → zaproszenie (jak w liście). Mail do tłumacza NIE jest wysyłany. |
+| PATCH | `/admin/translations/invites/:id` | jw. | body `{ enabled?, name?, email?, attention?: [{ id, note }] }`. |
+| POST | `/admin/translations/invites/:id/rotate-key` | jw. | `{ ok, key, path }` — stary link przestaje działać. |
+| GET | `/admin/translations/rounds/:id` | jw. | `{ round, rows: [{ id, phraseId, lang, base, proposal, comment, status, rejectReason, current, en, pl, context, missing, conflict, others }], export, command, exportFileName }`. |
+| POST | `/admin/translations/rounds/:id/read-key` | jw. | `{ exportPath, readKeyExpiresAt, command }` — ważny klucz odczytu albo nowy na 14 dni. |
+| POST | `/admin/translations/rounds/:id/mark-deployed` | jw. | ręczne zamknięcie tury. |
+| POST | `/admin/translations/proposals/:id/reject` | jw. | body `{ reason }` albo `{ undo: true }`. |
+
+- **Tabele (nowe):** `TranslatorInvite`, `TranslationProposal` (statusy `DRAFT` / `SUBMITTED` / `DEPLOYED` / `REJECTED` / `STALE`), `TranslationRound` (`WAITING` / `DEPLOYED`).
+- **Limity:** propozycja 2000 znaków, komentarz 1000, uwaga ogólna 4000; 240 zapytań i 30 nieudanych prób na IP na minutę, 120 zapisów na klucz na minutę.
+- **Prywatność:** strona tłumacza nie pokazuje żadnych danych gości; poza analityką; klucze nie trafiają do logów.

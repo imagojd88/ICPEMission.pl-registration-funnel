@@ -93,13 +93,14 @@ function uiLang(): string | null {
 /** Część panelu admina — tam nie śledzimy. */
 function isAdminPath(path: string): boolean {
   // `/live/…` = „Ekran na żywo” (rzutnik): adres zawiera tajny klucz `?k=` — nie może trafić do analityki.
-  return path.startsWith('/admin') || path.startsWith('/panel') || path.startsWith('/live/')
+  // `/tlumaczenia/…` = strona tłumacza: tajny klucz jest w ŚCIEŻCE — też poza analityką.
+  return path.startsWith('/admin') || path.startsWith('/panel') || path.startsWith('/live/') || path.startsWith('/tlumaczenia/')
 }
 
 /** Wycina tokeny z adresów (linki osobiste z maili nie mogą trafić do analityki). */
 export function scrubUrl(value: unknown): unknown {
   if (typeof value !== 'string' || !value) return value
-  let out = value.replace(/\/(z|g|i)\/[^/?#]+/g, '/$1/[token]')
+  let out = value.replace(/\/(z|g|i|tlumaczenia)\/[^/?#]+/g, '/$1/[token]')
   out = out.replace(/([?&])(inv|token|lead|k)=[^&#]*/g, '$1$2=[token]')
   return out
 }

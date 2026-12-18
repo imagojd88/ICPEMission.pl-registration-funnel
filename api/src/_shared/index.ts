@@ -21,3 +21,4 @@ export * from './linkPreview';
 export * from './declarations';
 export * from './participants';
 export * from './card';
+export * from './translations';

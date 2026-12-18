@@ -30,6 +30,7 @@ const TYPE_LABEL: Record<string, string> = {
   COURSE_ACCESS: 'Kurs: nowy dostęp',
   MEMBER_PASSWORD_RESET: 'Kurs: reset hasła',
   COURSE_NEW_MATERIALS: 'Kurs: nowe materiały',
+  TRANSLATION_ROUND_READY: 'Tłumaczenia: tura poprawek gotowa (do organizatora)',
   TEST: 'Test',
 }
 

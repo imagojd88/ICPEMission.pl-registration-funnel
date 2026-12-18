@@ -157,7 +157,7 @@ function paymentLines(method: unknown, amount: string, lang: MailLang, total: nu
       pl: [`Płatność: gotówką przy rejestracji na miejscu.`, `Prosimy mieć przy sobie ${amount} gotówką (najlepiej odliczoną kwotę).`],
       en: [`Payment: cash at registration desk.`, `Please bring ${amount} in cash (the exact amount if possible).`],
       ko: ['결제: 현장 접수 시 현금 결제.', `준비하실 현금: ${amount} (가능하면 정확한 금액으로).`],
-      zh: ['付款方式：现场报到时以现金支付。', `请携带现金 ${amount}（尽量准备零钱）。`],
+      zh: ['付款方式：现场报到时以现金支付。', `请携带现金 ${amount}（最好是正好的金额）。`],
     });
   }
   if (method === 'BANK_TRANSFER') {
@@ -589,7 +589,7 @@ export class NotificationsService {
               pl: `Serdecznie dziękujemy za darowiznę w wysokości ${donationAmount}. Dzięki niej w wydarzeniu będzie mógł wziąć udział ktoś, kogo nie stać na pokrycie kosztów pobytu. Darowizna jest wliczona w kwotę zgłoszenia.`,
               en: `Thank you very much for your donation of ${donationAmount}. It will help someone who cannot afford the cost of the stay to take part in the event. The donation is included in your registration total.`,
               ko: `${donationAmount}의 후원금에 진심으로 감사드립니다. 이 후원금은 체류비를 부담하기 어려운 분이 행사에 참가할 수 있도록 돕는 데 쓰입니다. 후원금은 신청 금액에 포함되어 있습니다.`,
-              zh: `衷心感谢您捐款 ${donationAmount}。这笔捐款将帮助无力承担住宿费用的人参加本次活动。捐款已计入报名总金额。`,
+              zh: `衷心感谢您捐款 ${donationAmount}。这笔捐款将帮助无力承担食宿费用的人参加本次活动。捐款已计入报名总金额。`,
             })]
           : []),
         ...accommodationLines(acc, lang),
@@ -644,9 +644,9 @@ export class NotificationsService {
             pl: 'Chcesz zabrać kogoś ze sobą? Możesz zaprosić gościa — dostanie od nas zaproszenie z linkiem do rejestracji:',
             en: 'Would you like to bring someone along? You can invite a guest — we will send them an invitation with a registration link:',
             ko: '함께 오고 싶은 분이 있나요? 손님을 초대하시면 신청 링크가 담긴 초대장을 저희가 보내 드립니다:',
-            zh: '想带朋友一起来吗？您可以邀请一位嘉宾——我们会给对方发送一封附有报名链接的邀请：',
+            zh: '想带朋友一起来吗？您可以邀请一位亲友——我们会给对方发送一封附有报名链接的邀请：',
           })],
-          { label: L(lang, { pl: 'Zaproś gościa', en: 'Invite a guest', ko: '손님 초대하기', zh: '邀请嘉宾' }), href: guestLink },
+          { label: L(lang, { pl: 'Zaproś gościa', en: 'Invite a guest', ko: '손님 초대하기', zh: '邀请亲友' }), href: guestLink },
           ['', ...sig],
           lang,
         );
@@ -973,7 +973,7 @@ export class NotificationsService {
             pl: `Zapisy na wydarzenie „${title}” właśnie ruszyły. Jesteś na liście oczekujących, dlatego piszemy do Ciebie w pierwszej kolejności.`,
             en: `Registration for "${title}" has just opened. You are on the waiting list, so we are letting you know first.`,
             ko: `「${title}」 신청이 방금 시작되었습니다. 대기자 명단에 등록하셨기에 가장 먼저 알려 드립니다.`,
-            zh: `「${title}」的报名刚刚开放。您在候补名单上，所以我们第一时间通知您。`,
+            zh: `“${title}”的报名刚刚开放。您在候补名单上，所以我们第一时间通知您。`,
           }),
           L(lang, {
             pl: 'Liczba miejsc jest ograniczona.',
@@ -1016,13 +1016,13 @@ export class NotificationsService {
             pl: `Termin wpłaty za udział w wydarzeniu „${title}” minął ${due}, a nie odnotowaliśmy jeszcze pełnej kwoty.`,
             en: `The payment for "${title}" was due on ${due} and we have not yet recorded the full amount.`,
             ko: `「${title}」 참가비 납부 기한(${due})이 지났으나 아직 전액이 확인되지 않았습니다.`,
-            zh: `「${title}」的付款期限（${due}）已过，我们尚未收到全部应付款项。`,
+            zh: `“${title}”的付款期限（${due}）已过，我们尚未收到全部应付款项。`,
           })
         : L(lang, {
             pl: `Przypominamy, że ${due} mija termin kolejnej wpłaty za udział w wydarzeniu „${title}”.`,
             en: `A reminder that the next payment for "${title}" is due on ${due}.`,
             ko: `「${title}」 참가비의 다음 납부 기한은 ${due}입니다.`,
-            zh: `提醒您：「${title}」的下一笔付款将于 ${due} 到期。`,
+            zh: `提醒您：“${title}”的下一笔付款将于 ${due} 到期。`,
           });
       const intro = [
         greetingLine(lang),
@@ -1040,7 +1040,7 @@ export class NotificationsService {
               pl: `Przelew: ${d.recipient ? `${String(d.recipient)}, ` : ''}rachunek ${String(d.account)}. W tytule podaj numer zgłoszenia: ${regNo}.`,
               en: `Bank transfer: ${d.recipient ? `${String(d.recipient)}, ` : ''}account ${String(d.account)}. Please put your registration number in the transfer title: ${regNo}.`,
               ko: `계좌 이체: ${d.recipient ? `${String(d.recipient)}, ` : ''}계좌 ${String(d.account)}. 이체 메모에 신청 번호를 적어 주세요: ${regNo}.`,
-              zh: `银行转账：${d.recipient ? `${String(d.recipient)}，` : ''}账号 ${String(d.account)}。请在转账备注中填写报名编号：${regNo}。`,
+              zh: `银行转账：${d.recipient ? `${String(d.recipient)}，` : ''}账号 ${String(d.account)}。请在转账附言中填写报名编号：${regNo}。`,
             })]
           : ['', L(lang, { pl: `Numer zgłoszenia: ${regNo}`, en: `Registration number: ${regNo}`, ko: `신청 번호: ${regNo}`, zh: `报名编号：${regNo}` })]),
         // Przelewy z zagranicy: SWIFT, bank, adres banku — poza wersją polską i tylko wypełnione.
@@ -1057,7 +1057,7 @@ export class NotificationsService {
               pl: `Podmiot obsługujący wydarzenie za zgodą Executive Council: ${String(d.operator)}`,
               en: `Event operator, with the consent of the Executive Council: ${String(d.operator)}`,
               ko: `Executive Council의 동의를 받아 행사를 운영하는 주체: ${String(d.operator)}`,
-              zh: `经 Executive Council 同意承办本次活动的机构：${String(d.operator)}`,
+              zh: `活动承办方（经 Executive Council 同意）：${String(d.operator)}`,
             })]
           : []),
         '',
@@ -1117,7 +1117,7 @@ export class NotificationsService {
           pl: `Otrzymaliśmy Twoją wpłatę ${f(d.amount)} za udział w wydarzeniu „${title}”. Dziękujemy!`,
           en: `We have received your payment of ${f(d.amount)} for "${title}". Thank you!`,
           ko: `「${title}」 참가비 ${f(d.amount)} 납부가 확인되었습니다. 감사합니다!`,
-          zh: `我们已收到您为「${title}」支付的 ${f(d.amount)}。谢谢！`,
+          zh: `我们已收到您为“${title}”支付的 ${f(d.amount)}。谢谢！`,
         }),
         L(lang, {
           pl: `Dotychczas wpłacono ${f(d.paid)} z ${f(d.total)}.`,
@@ -1183,7 +1183,7 @@ export class NotificationsService {
           pl: `Zwróciliśmy ${f(d.amount)} z Twojej wpłaty za udział w wydarzeniu „${title}”. Pieniądze wrócą tą samą drogą, którą zapłacono; zwykle trwa to kilka dni roboczych.`,
           en: `We have refunded ${f(d.amount)} of your payment for "${title}". The money will be returned the same way it was paid; this usually takes a few business days.`,
           ko: `「${title}」 참가비 중 ${f(d.amount)}을(를) 환불해 드렸습니다. 환불금은 결제하신 수단으로 반환되며, 보통 영업일 기준 며칠이 걸립니다.`,
-          zh: `我们已退还您为「${title}」支付的款项中的 ${f(d.amount)}。款项将按原支付方式退回，通常需要几个工作日。`,
+          zh: `我们已退还您为“${title}”支付的款项中的 ${f(d.amount)}。款项将按原支付方式退回，通常需要几个工作日。`,
         }),
         L(lang, {
           pl: `Po zwrocie wpłacono ${f(d.paid)} z ${f(d.total)}.`,
@@ -1280,6 +1280,13 @@ export class NotificationsService {
         d.transferTitle ?? '',
       )}).\n\nSzczęść Boże,\nICPE Mission Polska`;
       return { subject, text, html: `<p>${text.replace(/\n/g, '<br/>')}</p>` };
+    }
+
+    if (payload.type === 'TRANSLATION_ROUND_READY') {
+      // Tłumacz oddał turę poprawek (panel ▸ Ustawienia ▸ Tłumaczenia). Temat i treść składa TranslationsService; tylko do organizatora.
+      const subject = String(d.subject ?? 'Tłumaczenia: tura gotowa do wdrożenia');
+      const text = String(d.text ?? '');
+      return { subject, text, html: `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;white-space:pre-wrap">${esc(text)}</div>` };
     }
 
     const subject = `Powiadomienie — ICPE Mission`;

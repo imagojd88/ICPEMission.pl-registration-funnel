@@ -690,7 +690,7 @@ export function roomShortageMessage(
     case 'en': return `Only ${n} ${n === 1 ? 'room' : 'rooms'} of type "${name}" ${n === 1 ? 'is' : 'are'} left (you selected ${m}).`;
     case 'it': return `${n === 1 ? 'È rimasta solo 1 camera' : `Sono rimaste solo ${n} camere`} del tipo «${name}» (ne hai selezionate ${m}).`;
     case 'ko': return `"${name}" 객실이 ${n}개만 남았습니다(선택: ${m}개).`;
-    case 'zh': return `“${name}”房型仅剩 ${n} 间（您选择了 ${m} 间）。`;
+    case 'zh': return `“${name}”房型仅剩${n}间（您选择了${m}间）。`;
     default: return `Zostało tylko ${n} wolnych pokoi typu „${name}" (wybrano ${m}).`;
   }
 }

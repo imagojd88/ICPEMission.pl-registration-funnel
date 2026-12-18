@@ -11,6 +11,7 @@ const GuestInvitePage = lazy(() => import('./pages/GuestInvitePage'))
 const ManageRegistration = lazy(() => import('./pages/ManageRegistration'))
 const DeskPage = lazy(() => import('./pages/DeskPage'))
 const LiveScreen = lazy(() => import('./pages/LiveScreen'))
+const TranslatorPage = lazy(() => import('./pages/TranslatorPage'))
 
 function LoadingFallback() {
   return (
@@ -37,6 +38,8 @@ export default function App() {
           {/* Recepcja: stanowisko przyjęć gości (pomocnicy eventu i admini), PL / EN / IT. */}
           {/* „Ekran na żywo” na rzutnik: liczniki zapisów eventu (publiczny, z tajnym kluczem ?k=). */}
           <Route path="/live/:slug" element={<LiveScreen />} />
+          {/* „Zgłoś poprawki tłumaczenia”: strona tłumacza (bez logowania, tajny klucz w adresie). */}
+          <Route path="/tlumaczenia/:key" element={<TranslatorPage />} />
           <Route path="/recepcja" element={<DeskPage />} />
           <Route path="/recepcja/:instanceId" element={<DeskPage />} />
           {/* Wejście panelu przez prawdziwy plik panel.html — omija zatruty cache
