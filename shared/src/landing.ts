@@ -79,7 +79,11 @@ export interface LandingSection {
   buttonLabel?: LText;
 }
 
-export interface LandingSeo { title?: LText; description?: LText; image?: string }
+/**
+ * „Podgląd linku” (WhatsApp, Messenger, Facebook…) i meta strony: tytuł, opis, obraz (zalecane 1200 × 630 px, JPEG,
+ * do ok. 300 kB) oraz język podglądu (`lang`; puste = pierwszy język eventu). Patrz `linkPreview.ts`.
+ */
+export interface LandingSeo { title?: LText; description?: LText; image?: string; lang?: LandingLang }
 export interface LandingConfig { version: 1; sections: LandingSection[]; seo?: LandingSeo }
 
 /** Pola treści dozwolone w sekcji danego typu (normalizacja wycina pozostałe; panel pokazuje tylko te). */
@@ -308,6 +312,7 @@ export function normalizeLandingConfig(raw: unknown): { config: LandingConfig; p
     if (title) seo.title = title;
     if (description) seo.description = description;
     if (typeof src.seo.image === 'string' && isLandingImageSrc(src.seo.image.trim())) seo.image = src.seo.image.trim();
+    if (typeof src.seo.lang === 'string' && (LANDING_LANGS as readonly string[]).includes(src.seo.lang)) seo.lang = src.seo.lang as LandingLang;
     if (Object.keys(seo).length) config.seo = seo;
   }
   return { config, problems };

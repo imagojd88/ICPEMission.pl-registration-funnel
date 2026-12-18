@@ -74,6 +74,16 @@ def same(text):
     return {l: text for l in LANGS}
 
 
+# 17.12.2026: sposoby płatności online wymienione wprost (decyzja Jacka) — nadpisuje `pay_lead` z broszury.
+PAY_LEAD = {
+    "pl": "Rejestracja jest ważna po wpłacie zadatku. Zapłacisz online kartą Visa lub Mastercard, przez Apple Pay lub Google Pay, a także BLIKIEM lub szybkim przelewem. Możesz też wybrać zwykły przelew; dane otrzymasz po wysłaniu zgłoszenia.",
+    "en": "Your registration is valid once the deposit is paid. You can pay online by card (Visa, Mastercard), Apple Pay or Google Pay, or by bank transfer; bank details, including those for international transfers, are provided after you submit the form.",
+    "it": "L'iscrizione è valida dopo il versamento della caparra. Puoi pagare online con carta (Visa, Mastercard), Apple Pay o Google Pay, oppure con bonifico; i dati bancari, anche per i bonifici dall'estero, ti vengono comunicati dopo l'invio del modulo.",
+    "ko": "계약금을 납부하면 신청이 확정됩니다. 온라인으로 카드(Visa, Mastercard), Apple Pay 또는 Google Pay로 결제하거나 계좌 이체로 납부할 수 있습니다. 해외 송금용 계좌 정보는 신청서를 제출한 뒤 안내해 드립니다.",
+    "zh": "支付订金后报名才生效。可在线使用银行卡（Visa、Mastercard）、Apple Pay 或 Google Pay 付款，也可通过银行转账；国际汇款所需的账户信息将在提交报名表后提供。"
+}
+
+
 def img(name, alt=None, caption=None, pos=None):
     w, h = Image.open(os.path.join(IMG_DIR, name)).size
     o = {'src': IMG_URL + name, 'w': w, 'h': h}
@@ -139,7 +149,7 @@ for i, g in enumerate(C['pl']['guests']):
 sections = [
     {'id': 'hero', 'type': 'hero', 'visible': True,
      'kicker': K('over'), 'title': same(TITLE), 'dateText': K('when'), 'placeText': K('where'), 'lead': K('about_lead'),
-     'image': img('main.jpg', alt=K('cap_main'), pos='center 60%'), 'showCountdown': True, 'showSpots': False},
+     'image': img('hero-aerial.jpg', alt=K('cap_main'), pos='center 50%'), 'showCountdown': True, 'showSpots': False},
     {'id': 'about', 'type': 'about', 'visible': True,
      'kicker': K('k_about'), 'title': K('h_about'),
      'body': {l: '\n\n'.join(C[l]['about'][:2]) for l in LANGS},
@@ -173,7 +183,7 @@ sections = [
      'image': img('playroom.jpg', alt=CAPTIONS['playroom']),
      'lists': [{'title': K('h_fam_stay'), 'items': items('fam_stay')}, {'title': K('h_diets'), 'items': items('diets')}]},
     {'id': 'schedule', 'type': 'schedule', 'visible': True,
-     'kicker': K('k_pay'), 'title': K('h_pay'), 'lead': K('pay_lead'),
+     'kicker': K('k_pay'), 'title': K('h_pay'), 'lead': PAY_LEAD,
      # pay_rules[0] („zadatek 50% przy pokoju dla dwóch osób…”) pomijamy: strona wylicza to zdanie z cennika eventu.
      'lists': [{'items': items('pay_rules')[1:]}]},
     {'id': 'travel', 'type': 'travel', 'visible': True,
@@ -196,7 +206,7 @@ doc = {
     'landing': {
         'version': 1,
         'sections': sections,
-        'seo': {'title': {l: f"{TITLE} · {C[l]['over']}" for l in LANGS}, 'description': K('about_lead'), 'image': IMG_URL + 'main.jpg'},
+        'seo': {'title': {l: f"{TITLE} · {C[l]['over']}" for l in LANGS}, 'description': K('about_lead'), 'image': IMG_URL + 'og.jpg'},  # og.jpg = kadr 1200 × 630 do podglądu linku
     },
 }
 

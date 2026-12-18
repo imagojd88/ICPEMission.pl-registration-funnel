@@ -1,6 +1,7 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { LANDING_LIMITS, normalizeLandingConfig, publicLandingConfig, type LandingConfig } from '../shared';
+import { LANDING_LIMITS, linkPreviewSignature, normalizeLandingConfig, publicLandingConfig, type LandingConfig } from '../shared';
+import { LinkPreviewRefreshService } from './link-preview-refresh.service';
 
 export interface LandingAdminView {
   enabled: boolean;
@@ -46,7 +47,10 @@ export async function readPublicLanding(prisma: unknown, instanceId: string, log
 export class LandingService {
   private readonly logger = new Logger('EventLanding');
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly linkPreview?: LinkPreviewRefreshService,
+  ) {}
 
   private get db() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -87,7 +91,7 @@ export class LandingService {
    * Zapis z panelu. `rev` jest OBOWIĄZKOWE i musi równać się wersji w bazie (0 = jeszcze nie zapisano):
    * inaczej 409 i nic się nie zapisuje. Zapis warunkowy po `rev` — z dwóch równoczesnych zapisów drugi dostaje 409.
    */
-  async save(instanceId: string, dto: { rev?: unknown; enabled?: unknown; config?: unknown }, actor: string | undefined): Promise<LandingAdminView & { problems: string[] }> {
+  async save(instanceId: string, dto: { rev?: unknown; enabled?: unknown; config?: unknown }, actor: string | undefined): Promise<LandingAdminView & { problems: string[]; linkPreview: 'unchanged' | 'scheduled' | 'not-configured' }> {
     const { slug } = await this.slugOf(instanceId);
     const rev = typeof dto?.rev === 'number' && Number.isInteger(dto.rev) && dto.rev >= 0 ? dto.rev : null;
     if (rev === null) throw new BadRequestException('Brak numeru wersji („rev”) — odśwież sekcję „Strona wydarzenia” i spróbuj ponownie.');
@@ -128,7 +132,17 @@ export class LandingService {
       if (upd.count !== 1) throw new ConflictException(LANDING_CONFLICT_MESSAGE);
     }
     this.logger.log(`Zapisano landing eventu ${instanceId} (rev ${currentRev + 1}, ${enabled ? 'włączony' : 'wyłączony'}, sekcji: ${finalConfig.sections.length}) — ${actor ?? '?'}`);
+    // „Podgląd linku” (WhatsApp, Messenger…) powstaje przy buildzie frontu: gdy zmieniło się coś, od czego zależy
+    // (pola „Podgląd linku”, nagłówek, włączenie strony) — planujemy przebudowę frontu Deploy Hookiem.
+    let linkPreview: 'unchanged' | 'scheduled' | 'not-configured' = 'unchanged';
+    try {
+      const before = linkPreviewSignature(current?.enabled === true, publicLandingConfig((current?.config ?? null) as LandingConfig | null));
+      const after = linkPreviewSignature(enabled, publicLandingConfig(finalConfig));
+      if (before !== after) linkPreview = this.linkPreview ? this.linkPreview.request(`landing ${slug ?? instanceId}`) : 'not-configured';
+    } catch (e) {
+      this.logger.warn(`Podgląd linku: nie udało się zaplanować przebudowy frontu — ${(e as Error).message}`);
+    }
     const row = (await this.db.eventLanding.findUnique({ where: { instanceId } })) as Row | null;
-    return { ...this.view(row, slug), problems };
+    return { ...this.view(row, slug), problems, linkPreview };
   }
 }

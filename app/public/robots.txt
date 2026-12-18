@@ -1,0 +1,13 @@
+# rejestracja.icpemission.pl — strony wydarzeń (/r/<slug>) są publiczne; roboty komunikatorów
+# (WhatsApp, facebookexternalhit, Telegram, LinkedIn, X) nie są blokowane.
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /panel.html
+Disallow: /recepcja
+Disallow: /live/
+Disallow: /z/
+Disallow: /i/
+Disallow: /g/
+
+Sitemap: https://rejestracja.icpemission.pl/sitemap.xml

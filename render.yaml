@@ -114,6 +114,12 @@ services:
       # publikacja treści tylko loguje zdarzenie (bez rebuildu). Blueprint nie nadpisuje.
       - key: SITE_DEPLOY_HOOK_URL
         sync: false
+      # „Podgląd linku” wydarzeń (WhatsApp, Messenger…): Deploy Hook static-site'u `icpe-frontend`.
+      # Skopiuj z panelu Render (icpe-frontend ▸ Settings ▸ Deploy Hook) — to SEKRET, nie wpisuj go do repo.
+      # API wywołuje go po zmianie pól „Podgląd linku” / nagłówka strony wydarzenia i z przycisku
+      # „Odśwież podgląd linku”. Gdy pusty — podgląd odświeża się dopiero przy następnym wdrożeniu frontu.
+      - key: FRONTEND_DEPLOY_HOOK_URL
+        sync: false
       # ── Formacja online (panel kursanta) — docs/13-handoff-formacja-online.md ──
       - key: MEMBER_JWT_SECRET      # osobny sekret tokenów kursantów (≠ JWT_SECRET admina)
         generateValue: true

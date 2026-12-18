@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Calendar, ChevronLeft, ChevronRight, Mail, MapPin, X } from 'lucide-react'
 import {
   computePrice, formatMoney, groupGuests, guestGroupI18nKey, landingCta, landingPriceTable, landingSchedule, pickHeadingText,
-  pickLandingText, planLabel, priceLevels, pricingAt, pricingFor, roomLabel,
+  pickLandingText, planLabel, priceLevels, pricingAt, pricingFor, roomLabel, LINK_PREVIEW_ATTR,
 } from '@icpe/shared'
 import type {
   EventInstanceDto, LandingConfig, LandingCta, LandingEngine, LandingImage, LandingList, LandingPriceTable, LandingSection, LText, PricingConfig,
@@ -429,8 +429,9 @@ export default function EventLanding({ event, eventConfig, landing, rawPricing, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Tytuł, opis i Open Graph w języku gościa (po stronie przeglądarki; podgląd linku w komunikatorach
-  // czyta HTML bez uruchamiania skryptów — patrz „Pomoc” ▸ „Strona wydarzenia”).
+  // Tytuł, opis i Open Graph w języku gościa (po stronie przeglądarki). Podgląd linku w komunikatorach
+  // czyta HTML bez uruchamiania skryptów — te znaczniki wpisuje build (`app/vite.linkPreviews.ts`,
+  // „Pomoc” ▸ „Podgląd linku w WhatsAppie i Messengerze”).
   useEffect(() => {
     const prevTitle = document.title
     const title = pickLandingText(landing.seo?.title, lng) || heroTitle
@@ -439,8 +440,12 @@ export default function EventLanding({ event, eventConfig, landing, rawPricing, 
     const imgSrc = landing.seo?.image || hero?.image?.src || ''
     let image = ''
     try { image = imgSrc ? new URL(imgSrc, window.location.origin).href : '' } catch { image = '' }
-    const url = `${window.location.origin}${window.location.pathname}`
+    // adres kanoniczny bez końcowego ukośnika (`/r/<slug>/` i `/r/<slug>` to ta sama strona)
+    const url = `${window.location.origin}${window.location.pathname.replace(/\/+$/, '') || '/'}`
     if (title) document.title = title
+    // Znaczniki wpisane do HTML przy buildzie (podgląd linku dla robotów komunikatorów, które nie uruchamiają
+    // skryptów) zastępujemy wersją w języku gościa — bez duplikatów `og:*` i `canonical`.
+    document.head.querySelectorAll(`[${LINK_PREVIEW_ATTR}]`).forEach((el) => el.remove())
     const added: HTMLElement[] = []
     const meta = (attr: 'name' | 'property', key: string, value: string) => {
       if (!value) return

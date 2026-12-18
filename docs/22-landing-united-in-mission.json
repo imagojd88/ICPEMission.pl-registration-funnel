@@ -45,9 +45,9 @@
           "zh": "五天的赞美、培育、共融与家庭时光。整个湖畔中心只供我们使用。"
         },
         "image": {
-          "src": "/events/united-in-mission/main.jpg",
-          "w": 1200,
-          "h": 800,
+          "src": "/events/united-in-mission/hero-aerial.jpg",
+          "w": 1784,
+          "h": 1003,
           "alt": {
             "pl": "Budynek główny i baseny",
             "en": "Main building and swimming pools",
@@ -55,7 +55,7 @@
             "ko": "본관과 수영장",
             "zh": "主楼与游泳池"
           },
-          "pos": "center 60%"
+          "pos": "center 50%"
         },
         "showCountdown": true,
         "showSpots": false
@@ -791,11 +791,11 @@
           "zh": "分三期付款"
         },
         "lead": {
-          "pl": "Rejestracja jest ważna po wpłacie zadatku. Zapłacisz online: BLIKIEM, kartą lub szybkim przelewem. Możesz też wybrać zwykły przelew; dane otrzymasz po wysłaniu zgłoszenia.",
-          "en": "Your registration is valid once the deposit is paid. You can pay by card or by bank transfer; bank details, including those for international transfers, are provided after you submit the form.",
-          "it": "L'iscrizione è valida dopo il versamento della caparra. Puoi pagare con carta o con bonifico; i dati bancari, anche per i bonifici dall'estero, ti vengono comunicati dopo l'invio del modulo.",
-          "ko": "계약금을 납부하면 신청이 확정됩니다. 카드 또는 계좌 이체로 납부할 수 있습니다. 해외 송금용 계좌 정보는 신청서를 제출한 뒤 안내해 드립니다.",
-          "zh": "支付订金后报名才生效。可使用银行卡或银行转账付款；国际汇款所需的账户信息将在提交报名表后提供。"
+          "pl": "Rejestracja jest ważna po wpłacie zadatku. Zapłacisz online kartą Visa lub Mastercard, przez Apple Pay lub Google Pay, a także BLIKIEM lub szybkim przelewem. Możesz też wybrać zwykły przelew; dane otrzymasz po wysłaniu zgłoszenia.",
+          "en": "Your registration is valid once the deposit is paid. You can pay online by card (Visa, Mastercard), Apple Pay or Google Pay, or by bank transfer; bank details, including those for international transfers, are provided after you submit the form.",
+          "it": "L'iscrizione è valida dopo il versamento della caparra. Puoi pagare online con carta (Visa, Mastercard), Apple Pay o Google Pay, oppure con bonifico; i dati bancari, anche per i bonifici dall'estero, ti vengono comunicati dopo l'invio del modulo.",
+          "ko": "계약금을 납부하면 신청이 확정됩니다. 온라인으로 카드(Visa, Mastercard), Apple Pay 또는 Google Pay로 결제하거나 계좌 이체로 납부할 수 있습니다. 해외 송금용 계좌 정보는 신청서를 제출한 뒤 안내해 드립니다.",
+          "zh": "支付订金后报名才生效。可在线使用银行卡（Visa、Mastercard）、Apple Pay 或 Google Pay 付款，也可通过银行转账；国际汇款所需的账户信息将在提交报名表后提供。"
         },
         "lists": [
           {
@@ -994,7 +994,7 @@
         "ko": "찬양과 양성, 친교, 그리고 가족과 함께하는 닷새. 호숫가 센터 전체를 우리만 사용합니다.",
         "zh": "五天的赞美、培育、共融与家庭时光。整个湖畔中心只供我们使用。"
       },
-      "image": "/events/united-in-mission/main.jpg"
+      "image": "/events/united-in-mission/og.jpg"
     }
   }
 }

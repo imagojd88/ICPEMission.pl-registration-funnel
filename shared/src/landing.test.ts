@@ -341,7 +341,7 @@ test('treść startowa United In Mission: przechodzi walidację, komplet 5 języ
   const images = config.sections.flatMap((s) => [...(s.image ? [s.image] : []), ...(s.gallery ?? [])]);
   assert.ok(images.length >= 14);
   for (const im of images) {
-    assert.match(im.src, /^\/events\/united-in-mission\/[a-z0-9_]+\.jpg$/);
+    assert.match(im.src, /^\/events\/united-in-mission\/[a-z0-9_-]+\.jpg$/);
     assert.ok(im.w && im.h, im.src);
     assert.ok(findRepoFile(join('app', 'public', im.src)), `brak pliku ${im.src}`);
   }

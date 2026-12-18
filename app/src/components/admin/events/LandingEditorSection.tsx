@@ -1,16 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
-import { ArrowDown, ArrowUp, Eye, EyeOff, LayoutTemplate, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Eye, EyeOff, LayoutTemplate, Plus, Share2, Trash2 } from 'lucide-react'
 import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
 import Textarea from '@/components/ui/Textarea'
 import ConfirmDialog from '@/components/admin/ConfirmDialog'
 import ImageGalleryPicker from '@/components/admin/ImageGalleryPicker'
-import { getEventLanding, saveEventLanding, uploadImage, type EventLandingAdmin } from '@/lib/api'
+import { getEventLanding, getLinkPreviewStatus, refreshLinkPreviews, saveEventLanding, uploadImage, type EventLandingAdmin, type LinkPreviewStatus } from '@/lib/api'
 import {
   LANDING_FIELDS, LANDING_LANGS, LANDING_SECTION_LABELS, LANDING_SECTION_TYPES, LANDING_SYSTEM_SECTIONS, isLandingImageSrc, landingExport,
-  missingTranslations, normalizeLandingConfig, pickLandingText,
+  missingTranslations, normalizeLandingConfig, pickLandingText, publicLandingConfig,
+  buildLinkPreview, linkPreviewEventLangs, linkPreviewImageCandidates, linkPreviewSkipReason, LINK_PREVIEW_IMAGE_SPEC,
 } from '@icpe/shared'
-import type { LandingConfig, LandingImage, LandingLang, LandingSection, LandingSectionType, LText } from '@icpe/shared'
+import type { LandingConfig, LandingImage, LandingLang, LandingSection, LandingSectionType, LandingSeo, LinkPreviewEvent, LText } from '@icpe/shared'
+
+/** Dane eventu z formularza „Edytuj event” — do wyliczenia podglądu linku w panelu. */
+export interface LandingEventInfo {
+  title?: Record<string, string>
+  description?: Record<string, string>
+  startsAt?: string
+  endsAt?: string
+  location?: string
+  unlisted?: boolean
+  heroImageUrl?: string
+}
 
 const LANG_LABEL: Record<LandingLang, string> = { pl: 'PL', en: 'EN', it: 'IT', ko: '한국어', zh: '中文' }
 
@@ -315,11 +327,165 @@ function SectionFields({ s, lang, onChange, onError }: { s: LandingSection; lang
 }
 
 /**
+ * „Podgląd linku” — co pokaże WhatsApp, Messenger, iMessage, Facebook, Telegram, LinkedIn i X po wklejeniu adresu
+ * eventu. Pola zapisują się razem ze stroną wydarzenia (`config.seo`); pliki dla robotów powstają przy buildzie frontu.
+ */
+function LinkPreviewBlock({ config, enabled, lang, slug, locales, eventInfo, dirty, onSeo }: {
+  config: LandingConfig
+  enabled: boolean
+  lang: LandingLang
+  slug: string
+  locales: string[]
+  eventInfo?: LandingEventInfo
+  dirty: boolean
+  onSeo: (seo: LandingSeo | undefined) => void
+}) {
+  const seo = config.seo ?? {}
+  const setSeo = (patch: Partial<LandingSeo>) => {
+    const next: LandingSeo = { ...seo, ...patch }
+    for (const k of Object.keys(next) as Array<keyof LandingSeo>) if (next[k] === undefined || next[k] === '') delete next[k]
+    onSeo(Object.keys(next).length ? next : undefined)
+  }
+  const eventLangs = linkPreviewEventLangs(locales)
+  // Rodzic przekazuje nowy obiekt przy każdym odświeżeniu formularza → porównujemy po treści.
+  const infoKey = JSON.stringify(eventInfo ?? null)
+  const localesKey = locales.join(',')
+  const landing = useMemo(() => (enabled ? publicLandingConfig(config) : null), [enabled, config])
+  const ev: LinkPreviewEvent = useMemo(() => {
+    const info = JSON.parse(infoKey) as LandingEventInfo | null
+    return {
+      slug,
+      title: info?.title,
+      description: info?.description,
+      startsAt: info?.startsAt || null,
+      endsAt: info?.endsAt || null,
+      location: info?.location ?? '',
+      locales: localesKey.split(','),
+      unlisted: info?.unlisted === true,
+      theme: { heroImageUrl: info?.heroImageUrl || null },
+      landing,
+    }
+  }, [slug, infoKey, localesKey, landing])
+  const skip = linkPreviewSkipReason(ev)
+  const candidates = useMemo(() => linkPreviewImageCandidates(ev), [ev])
+  const preview = useMemo(() => buildLinkPreview(ev, { siteUrl: window.location.origin }), [ev])
+
+  // Wymiary wpisanego obrazu (podpowiedź: zalecane 1200 × 630).
+  const [dim, setDim] = useState<{ src: string; w: number; h: number } | null>(null)
+  const seoImage = seo.image ?? ''
+  useEffect(() => {
+    let off = false
+    if (!seoImage || !isLandingImageSrc(seoImage)) { setDim(null); return }
+    void probeImage(seoImage).then((d) => { if (!off) setDim(d ? { src: seoImage, ...d } : null) })
+    return () => { off = true }
+  }, [seoImage])
+
+  const [status, setStatus] = useState<LinkPreviewStatus | null>(null)
+  const [statusError, setStatusError] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  useEffect(() => {
+    getLinkPreviewStatus().then(setStatus).catch(() => setStatusError(true))
+  }, [])
+  const refresh = async () => {
+    setBusy(true)
+    setNote(null)
+    try {
+      const st = await refreshLinkPreviews()
+      setStatus(st)
+      setNote(st.outcome === 'scheduled'
+        ? 'Przebudowa strony zlecona. Nowy podgląd będzie gotowy za kilka minut (tyle trwa wdrożenie frontu na Render).'
+        : 'Na serwerze nie ustawiono adresu Deploy Hook frontu (FRONTEND_DEPLOY_HOOK_URL) — podgląd odświeży się przy następnym wdrożeniu strony. Instrukcja: „Pomoc” ▸ „Podgląd linku w WhatsAppie i Messengerze”.')
+    } catch (e: unknown) {
+      setNote(`Nie udało się zlecić odświeżenia: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const label = 'text-xs font-semibold uppercase tracking-wider'
+  const usesOwnImage = !!seoImage && candidates[0]?.src === seoImage
+  return (
+    <div className="flex flex-col gap-3 p-4 rounded-[12px]" style={{ border: '1px solid var(--border)', background: 'var(--surface-2)' }}>
+      <p className="font-bold text-sm flex items-center gap-2" style={{ color: 'var(--ink)' }}><Share2 size={15} /> Podgląd linku (WhatsApp, Messenger, Facebook…)</p>
+      <p className="text-xs" style={{ color: 'var(--muted)' }}>
+        Tak wygląda adres <code>/r/{slug}</code> wklejony w komunikatorze: tytuł, opis i obraz. Komunikator nie zna języka odbiorcy — pokazuje JEDNĄ wersję, w języku wybranym niżej.
+        Pola zapisują się przyciskiem „Zapisz stronę wydarzenia”; podgląd u odbiorców zmienia się dopiero po przebudowie strony (kilka minut).
+      </p>
+
+      <label className="flex flex-col gap-1.5" style={{ maxWidth: 320 }}>
+        <span className={label} style={{ color: 'var(--faint)' }}>Język podglądu</span>
+        <select
+          value={seo.lang && eventLangs.includes(seo.lang) ? seo.lang : ''}
+          onChange={(e) => setSeo({ lang: (e.target.value || undefined) as LandingLang | undefined })}
+          className="rounded-[12px] px-3 py-2 text-sm"
+          style={{ border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--ink)' }}
+        >
+          <option value="">Automatycznie — pierwszy język eventu ({LANG_LABEL[eventLangs[0]]})</option>
+          {eventLangs.map((l) => <option key={l} value={l}>{LANG_LABEL[l]}</option>)}
+        </select>
+      </label>
+
+      <LField label="Tytuł podglądu" hint="Puste = tytuł z nagłówka strony wydarzenia (a gdy go nie ma — nazwa eventu)." value={seo.title} lang={lang} onChange={(v) => setSeo({ title: v })} />
+      <LField label="Opis podglądu" long hint="1–2 zdania, bez cen. Data i miejsce są dopisywane na początku automatycznie (chyba że Twój tekst już je zawiera); całość jest skracana do ok. 160 znaków. Puste = hasło z nagłówka." value={seo.description} lang={lang} onChange={(v) => setSeo({ description: v })} />
+      <label className="flex flex-col gap-1.5">
+        <span className={label} style={{ color: 'var(--faint)' }}>Obraz podglądu (adres)</span>
+        <Input value={seoImage} placeholder={`/events/${slug}/og.jpg albo https://…`} onChange={(e) => setSeo({ image: e.target.value.trim() || undefined })} />
+        <span className="text-xs" style={{ color: 'var(--faint)' }}>
+          Zalecane: {LINK_PREVIEW_IMAGE_SPEC.w} × {LINK_PREVIEW_IMAGE_SPEC.h} px, JPEG, do ok. {Math.round(LINK_PREVIEW_IMAGE_SPEC.maxBytes / 1000)} kB (WhatsApp pomija zbyt ciężkie obrazy). Adres: ścieżka pliku strony zaczynająca się od „/” albo „https://”.
+          Puste = kolejno: plik <code>/events/{slug}/og.jpg</code> (jeśli jest na stronie), zdjęcie nagłówka, obraz domyślny ICPE.
+        </span>
+        {seoImage && !isLandingImageSrc(seoImage) && <span className="text-xs" style={{ color: 'var(--err)' }}>Adres musi zaczynać się od „/” albo „https://” — taki obraz zostanie pominięty.</span>}
+        {dim && dim.src === seoImage && (dim.w !== LINK_PREVIEW_IMAGE_SPEC.w || dim.h !== LINK_PREVIEW_IMAGE_SPEC.h) && (
+          <span className="text-xs" style={{ color: 'var(--warn)' }}>Ten obraz ma {dim.w} × {dim.h} px — komunikator przytnie go do swoich proporcji. Najlepiej przygotować kadr {LINK_PREVIEW_IMAGE_SPEC.w} × {LINK_PREVIEW_IMAGE_SPEC.h}.</span>
+        )}
+        {seoImage && isLandingImageSrc(seoImage) && !usesOwnImage && (
+          <span className="text-xs" style={{ color: 'var(--faint)' }}>To ten sam plik co zdjęcie nagłówka — jeśli na stronie jest gotowy kadr <code>/events/{slug}/og.jpg</code>, podgląd użyje kadru.</span>
+        )}
+      </label>
+
+      <div className="flex flex-col gap-2">
+        <span className={label} style={{ color: 'var(--faint)' }}>Podgląd (przybliżony){dirty ? ' — z niezapisanymi zmianami' : ''}</span>
+        {skip ? (
+          <p className="text-sm" style={{ color: 'var(--warn)' }}>Ten event nie dostanie własnego podglądu ({skip}) — link pokaże ogólny podgląd „ICPE Mission — Rejestracja”.</p>
+        ) : (
+          <div className="rounded-[12px] overflow-hidden" style={{ border: '1px solid var(--border)', background: 'var(--surface)', maxWidth: 420 }}>
+            {preview.image && <img src={preview.image} alt="" style={{ width: '100%', aspectRatio: '1200 / 630', objectFit: 'cover', display: 'block', background: 'var(--surface-3)' }} />}
+            <div className="px-3 py-2 flex flex-col gap-0.5">
+              <span className="text-sm font-bold" style={{ color: 'var(--ink)' }}>{preview.title}</span>
+              <span className="text-xs" style={{ color: 'var(--muted)' }}>{preview.description}</span>
+              <span className="text-xs" style={{ color: 'var(--faint)' }}>{window.location.host}</span>
+            </div>
+          </div>
+        )}
+        <p className="text-xs" style={{ color: 'var(--faint)' }}>
+          {!enabled && 'Strona wydarzenia jest wyłączona — podgląd bierze nazwę, datę, miejsce i zdjęcie z ustawień eventu (pola powyżej zaczną działać po włączeniu strony). '}
+          Obraz: strona bierze pierwszy plik z listy, który naprawdę istnieje — {candidates.map((c) => c.src).join(' → ')}. Każdy komunikator przycina obraz i skraca tekst po swojemu.
+        </p>
+      </div>
+
+      <div className="flex items-center gap-2 flex-wrap">
+        <Button type="button" variant="outline" size="sm" onClick={() => { void refresh() }} disabled={busy || dirty || statusError}>{busy ? 'Zlecam…' : 'Odśwież podgląd linku teraz'}</Button>
+        <span className="text-xs" style={{ color: 'var(--faint)' }}>
+          {statusError && 'Serwer nie obsługuje jeszcze odświeżania podglądu (wymaga wdrożenia API). '}
+          {dirty && !statusError && 'Najpierw zapisz stronę wydarzenia. '}
+          {status && !status.configured && 'Automatyczne odświeżanie nie jest ustawione (brak FRONTEND_DEPLOY_HOOK_URL na serwerze) — podgląd zmieni się przy następnym wdrożeniu strony. '}
+          {status?.configured && 'Po zapisaniu zmian w tych polach albo w nagłówku strona przebudowuje się sama; przycisk służy do wymuszenia (np. po zmianie nazwy, daty albo widoczności eventu). '}
+          {status?.pending && 'Przebudowa jest zaplanowana. '}
+          {status?.lastRequestedAt && `Ostatnie zlecenie: ${new Date(status.lastRequestedAt).toLocaleString('pl-PL')}${status.lastError ? ` — błąd: ${status.lastError}` : status.lastStatus ? ` — przyjęte (HTTP ${status.lastStatus})` : ''}.`}
+        </span>
+      </div>
+      {note && <p className="text-sm" role="status" style={{ color: 'var(--ink)' }}>{note}</p>}
+    </div>
+  )
+}
+
+/**
  * „Edytuj event” ▸ „Strona wydarzenia (landing page)”: gotowe sekcje, kolejność, widoczność, treść w pięciu językach,
  * zdjęcia, podgląd, import / eksport JSON. Zapis osobną trasą API z własnym numerem wersji (`rev`) —
  * niezależnie od „Zapisz zmiany” eventu i od cennika; zapis ze starej karty dostaje 409.
  */
-export default function LandingEditorSection({ instanceId, slug, locales }: { instanceId: string; slug: string; locales: string[] }) {
+export default function LandingEditorSection({ instanceId, slug, locales, eventInfo }: { instanceId: string; slug: string; locales: string[]; eventInfo?: LandingEventInfo }) {
   const [loaded, setLoaded] = useState<EventLandingAdmin | null>(null)
   const [config, setConfig] = useState<LandingConfig>({ version: 1, sections: [] })
   const [enabled, setEnabled] = useState(false)
@@ -385,7 +551,12 @@ export default function LandingEditorSection({ instanceId, slug, locales }: { in
       const res = await saveEventLanding(instanceId, { rev: loaded.rev, enabled, config })
       apply(res)
       setProblems(res.problems ?? [])
-      setInfo(`Zapisano (wersja ${res.rev}). ${res.enabled ? 'Strona wydarzenia jest włączona.' : 'Strona wydarzenia jest wyłączona — goście widzą dotychczasową stronę zapisu.'}`)
+      const lp = res.linkPreview === 'scheduled'
+        ? ' Podgląd linku (WhatsApp, Messenger…) odświeży się sam za kilka minut — strona właśnie się przebudowuje.'
+        : res.linkPreview === 'not-configured'
+          ? ' Uwaga: podgląd linku (WhatsApp, Messenger…) zmieni się dopiero przy następnym wdrożeniu strony — na serwerze nie ustawiono Deploy Hooka frontu.'
+          : ''
+      setInfo(`Zapisano (wersja ${res.rev}). ${res.enabled ? 'Strona wydarzenia jest włączona.' : 'Strona wydarzenia jest wyłączona — goście widzą dotychczasową stronę zapisu.'}${lp}`)
       return true
     } catch (e: unknown) {
       const status = (e as { status?: number } | null)?.status
@@ -600,6 +771,17 @@ export default function LandingEditorSection({ instanceId, slug, locales }: { in
               </select>
               <Button type="button" variant="outline" onClick={addSection}><Plus size={14} /> Dodaj sekcję</Button>
             </div>
+
+            <LinkPreviewBlock
+              config={config}
+              enabled={enabled}
+              lang={lang}
+              slug={loaded.slug || slug}
+              locales={locales}
+              eventInfo={eventInfo}
+              dirty={dirty}
+              onSeo={(seo) => { const next: LandingConfig = { ...config }; if (seo) next.seo = seo; else delete next.seo; change(next) }}
+            />
           </>
         )}
       </div>
@@ -622,7 +804,7 @@ export default function LandingEditorSection({ instanceId, slug, locales }: { in
           onConfirm={() => { change(pendingImport.config); setProblems(pendingImport.problems); setPendingImport(null); setOpenId(null) }}
           onClose={() => setPendingImport(null)}
         >
-          Źródło: „{pendingImport.source}” — {pendingImport.config.sections.length} sekcji. Wczytana treść ZASTĄPI wszystkie obecne sekcje w tym formularzu
+          Źródło: „{pendingImport.source}” — {pendingImport.config.sections.length} sekcji. Wczytana treść ZASTĄPI wszystkie obecne sekcje strony wydarzenia (formularz rejestracji, cennik i zgłoszenia pozostają bez zmian)
           {config.sections.length > 0 ? ` (teraz: ${config.sections.length})` : ''}. Nic nie zostanie zapisane, dopóki nie klikniesz „Zapisz stronę wydarzenia”; włączenie strony pozostaje bez zmian.
           {pendingImport.problems.length > 0 && ` Uwagi: ${pendingImport.problems.join(' ')}`}
         </ConfirmDialog>

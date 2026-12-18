@@ -1318,7 +1318,12 @@ export default function EventEditForm({
 
       {/* Strona wydarzenia (landing page): osobna tabela i trasa API z własnym numerem wersji — poza cennikiem i „Zapisz zmiany” */}
       {eventType !== 'STANDALONE' && eventType !== 'INVITE' && (
-        <LandingEditorSection instanceId={editTarget.instanceId} slug={editTarget.slug} locales={activeLocales} />
+        <LandingEditorSection
+          instanceId={editTarget.instanceId}
+          slug={editTarget.slug}
+          locales={activeLocales}
+          eventInfo={{ title: nameMap, description: descMap, startsAt: dateStart, endsAt: dateEnd, location, unlisted, heroImageUrl }}
+        />
       )}
 
       {/* Ekran na żywo (rzutnik): osobna trasa API, zapis od razu — poza cennikiem i „Zapisz zmiany” */}

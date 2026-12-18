@@ -1576,6 +1576,28 @@ export interface EventLandingAdmin {
   slug: string | null
   /** uwagi z normalizacji przy zapisie (co pominięto) */
   problems?: string[]
+  /** po zapisie: czy zaplanowano przebudowę frontu (podgląd linku); brak pola = starsze API */
+  linkPreview?: 'unchanged' | 'scheduled' | 'not-configured'
+}
+
+/** „Podgląd linku”: stan Deploy Hooka frontu na serwerze (sam adres nigdy nie wychodzi z API). */
+export interface LinkPreviewStatus {
+  configured: boolean
+  pending: boolean
+  lastRequestedAt: string | null
+  lastStatus: number | null
+  lastError: string | null
+  lastReason: string | null
+  outcome?: 'scheduled' | 'not-configured'
+}
+
+export function getLinkPreviewStatus(): Promise<LinkPreviewStatus> {
+  return apiFetch('/admin/link-preview/status', { headers: authHeaders() })
+}
+
+/** „Odśwież podgląd linku”: przebudowa frontu (nowe pliki `r/<slug>/index.html`) — trwa kilka minut. */
+export function refreshLinkPreviews(): Promise<LinkPreviewStatus> {
+  return apiFetch('/admin/link-preview/refresh', { method: 'POST', headers: authHeaders() })
 }
 
 /** Pełna konfiguracja landingu (także wyłączonego, z ukrytymi sekcjami) — tylko zalogowany admin. */
