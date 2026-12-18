@@ -15,6 +15,7 @@ import CashAmountBox from '../components/funnel/CashAmountBox'
 import LeaderDepositBox from '../components/funnel/LeaderDepositBox'
 import ManagePayments from '../components/funnel/ManagePayments'
 import ManageDeclarations from '../components/funnel/ManageDeclarations'
+import GuestCard from '../components/card/GuestCard'
 import type { Participant, RoomEntry } from './PublicFunnel'
 
 let uid = 0
@@ -241,6 +242,10 @@ export default function ManageRegistration() {
             onChange={(next) => setReg((prev) => (prev ? { ...prev, declarations: next } : prev))}
           />
         )}
+
+        {/* Karta Uczestnika (docs/24): podróż, obywatelstwo i paszport obcokrajowców, diety, wiadomości.
+            Pobiera się sama; gdy event jej nie ma — nic nie pokazuje. */}
+        {token && <GuestCard token={token} />}
 
         <div className="flex flex-col gap-3">
           <h2 className="text-base font-semibold" style={{ color: 'var(--ink)' }}>

@@ -9,6 +9,7 @@ import ConfigHistorySection from './ConfigHistorySection'
 import LiveScreenSection from './LiveScreenSection'
 import LandingEditorSection from './LandingEditorSection'
 import DeclarationsSection from './DeclarationsSection'
+import CardConfigSection from './CardConfigSection'
 import CurrencyPricingEditor, { currencyFormsFrom, currencyFormsToConfig, currencyFormsToTransfers, currencyFormsError, type CurrencyForms } from './CurrencyPricingEditor'
 import { clientStamp, usePanelStale, STALE_SAVE_MESSAGE } from '@/lib/panelVersion'
 import { PriceUnitSelect, priceHint } from './RoomPriceFields'
@@ -1330,6 +1331,11 @@ export default function EventEditForm({
       {/* Deklaracje udziału w wydarzeniu towarzyszącym (np. ewangelizacja po rekolekcjach): osobna tabela i trasa API — poza cennikiem i „Zapisz zmiany” */}
       {eventType !== 'STANDALONE' && eventType !== 'INVITE' && (
         <DeclarationsSection instanceId={editTarget.instanceId} locales={activeLocales} />
+      )}
+
+      {/* Karta Uczestnika (docs/24): podróż, paszport obcokrajowców, akceptacja diet — osobna tabela i trasa API, własny zapis */}
+      {eventType !== 'STANDALONE' && eventType !== 'INVITE' && (
+        <CardConfigSection instanceId={editTarget.instanceId} />
       )}
 
       {/* Ekran na żywo (rzutnik): osobna trasa API, zapis od razu — poza cennikiem i „Zapisz zmiany” */}

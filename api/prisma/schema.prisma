@@ -366,6 +366,8 @@ model Registration {
   // Status sprzed anulowania w panelu (do „Przywróć zgłoszenie”); null = nieznany (starsze anulowania,
   // anulowania ze ścieżki zaproszeń) — wtedy status przywrócenia wynika z samych wpłat.
   statusBeforeCancel  String?
+  // Karta Uczestnika: ostatnie przypomnienie o uzupełnieniu karty.
+  cardRemindedAt      DateTime?
   requests            RegistrationRequest[]
   editToken           String             @unique @default(cuid())
   participants        Participant[]
@@ -391,6 +393,15 @@ model Participant {
   // { [id deklaracji]: { on: boolean, at: ISO, by: 'guest' | 'admin' } }; null = brak deklaracji.
   // Nie wpływa na cenę ani miejsca. Dane wrażliwe (przekonania religijne) — nigdy do analityki ani publicznie.
   declarations   Json?
+  // Karta Uczestnika (docs/24): obywatelstwo (ISO, np. „PL”, „IT”, „KR”; null = nie podano) — paszport tylko od
+  // obcokrajowców; `passportRequested` = wyjątek admina (true = poproś o paszport, false = nie wymagaj).
+  citizenship       String?
+  passportRequested Boolean?
+  // Akceptacja diety: null (brak diety) | PENDING | ACCEPTED | NEEDS_CONTACT; komentarz widoczny dla gościa.
+  dietStatus        String?
+  dietReviewNote    String?
+  dietReviewedBy    String?
+  dietReviewedAt    DateTime?
   assignment     RoomAssignment?
   createdAt      DateTime        @default(now())
 }
@@ -1063,4 +1074,173 @@ model BookSubscriber {
   updatedAt      DateTime  @updatedAt
 
   @@index([status])
+}
+
+// ─── Karta Uczestnika — docs/24-plan-karta-uczestnika.md ─────────────────────────────────────
+
+// Konfiguracja karty per event (CardConfig z shared/src/card.ts). Osobna tabela jak EventDeclarations:
+// poza pricingConfig i poza wierszem instancji zwracanym publicznie; własna ochrona wersji (`rev`).
+model EventCard {
+  instanceId String   @id
+  enabled    Boolean  @default(false)
+  config     Json
+  rev        Int      @default(0)
+  updatedBy  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+// Odcinek podróży (przyjazd / wyjazd) dla wybranych osób zgłoszenia. Tylko informacja dla organizatora (D8).
+// Bez relacji — tabela w pełni addytywna (jak OnlinePayment).
+model TravelLeg {
+  id               String   @id @default(cuid())
+  registrationId   String
+  direction        String   // ARRIVAL | DEPARTURE
+  mode             String   // PLANE | TRAIN | BUS | CAR | OTHER
+  airport          String?  // kod IATA z listy eventu, inny IATA albo OTHER
+  carrier          String?
+  flightNo         String?  // „LO 3921”
+  fromPlace        String?
+  localTime        String   // czas lokalny z biletu „2027-08-21T14:35” (bez strefy — patrz plan, R3)
+  participantIds   String[] // puste = całe zgłoszenie
+  transportHelp    String   @default("NONE") // NONE | REQUESTED | HANDLED
+  transportPersons Int?
+  transportNeeds   Json?    // { childSeats, boosters, bigLuggage, wheelchair }
+  transportNote    String?  // notatka organizatora (np. „przekazano do partnera 3.06”)
+  note             String?
+  updatedBy        String   // 'guest' | e-mail admina
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([registrationId])
+}
+
+// Paszport obcokrajowca (D9). Numer zaszyfrowany AES-256-GCM (api/src/card/card-crypto.ts, klucz CARD_DATA_KEY),
+// AAD = participantId. Kasowany automatycznie po `retentionDaysAfterEvent` od końca eventu.
+model ParticipantDocument {
+  participantId  String   @id
+  registrationId String
+  instanceId     String
+  kind           String   @default("PASSPORT")
+  numberEnc      String
+  numberLast4    String
+  issuingCountry String?
+  expiresOn      String?  // RRRR-MM-DD
+  nameAsInDoc    String?
+  birthDate      String?  // tylko jeśli ośrodek wymaga
+  updatedBy      String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([registrationId])
+  @@index([instanceId])
+}
+
+// Notatki organizatora: wewnętrzne albo widoczne dla gościa (zakładka „Wiadomości” na karcie).
+model RegistrationNote {
+  id             String    @id @default(cuid())
+  registrationId String
+  participantId  String?
+  body           String    @db.Text
+  visibility     String    @default("INTERNAL") // INTERNAL | GUEST
+  showAtDesk     Boolean   @default(false)
+  pinned         Boolean   @default(false)
+  mailedAt       DateTime?
+  readByGuestAt  DateTime?
+  createdBy      String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([registrationId, createdAt])
+}
+
+// Dziennik karty: kto, co, kiedy (także odsłonięcia numeru paszportu). NIGDY numer paszportu w `detail`.
+model CardChangeLog {
+  id             String   @id @default(cuid())
+  instanceId     String
+  registrationId String
+  participantId  String?
+  section        String   // TRAVEL | DOCUMENT | CITIZENSHIP | DIET | ROOM | DISCOUNT | NOTE | DECLARATION | DOC_REVEAL
+  action         String
+  actor          String   // 'guest' | e-mail admina / pomocnika
+  afterDeadline  Boolean  @default(false)
+  detail         Json?
+  createdAt      DateTime @default(now())
+
+  @@index([registrationId, createdAt])
+  @@index([instanceId, createdAt])
+}
+
+// ── „Zgłoś poprawki tłumaczenia” (panel ▸ Ustawienia ▸ Tłumaczenia — poprawki od tłumaczy) ─────────────
+// Trzy osobne tabele, bez relacji do zgłoszeń i eventów. Poprawki są PROPOZYCJAMI: na żywo wchodzą dopiero
+// po zmianie plików repo (deploy/apply-translation-fixes.mjs) i wdrożeniu. Logika: shared/src/translations.ts.
+
+/// Zaproszenie tłumacza: strona /tlumaczenia/<key> bez logowania. Mail do tłumacza NIE jest wysyłany.
+model TranslatorInvite {
+  id           String    @id @default(cuid())
+  /// losowy klucz z linku (32 znaki base64url), porównywany w stałym czasie; nowy klucz unieważnia stary link
+  key          String    @unique
+  /// pl | en | it | ko | zh
+  lang         String
+  name         String    @default("")
+  email        String?
+  enabled      Boolean   @default(true)
+  /// dodatkowe pozycje „do szczególnej uwagi” od admina: [{ id, note }]
+  attention    Json?
+  /// szkic uwagi ogólnej (przenoszony do tury przy „Gotowe”)
+  generalNote  String    @default("")
+  /// po „Gotowe” strona jest tylko do odczytu, aż tłumacz kliknie „Otwórz ponownie”
+  lockedAt     DateTime?
+  lastActiveAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+/// Propozycja tłumacza do jednej frazy katalogu (albo sam komentarz / znacznik „przejrzane”).
+model TranslationProposal {
+  id           String    @id @default(cuid())
+  inviteId     String
+  /// identyfikator frazy: locale:<klucz> | mail:<typ>:<nr> | shared:<plik>:<nr>
+  phraseId     String
+  lang         String
+  /// "draft" = bieżący szkic tłumacza; po „Gotowe” = id tury
+  slot         String    @default("draft")
+  /// wartość frazy, którą widział tłumacz (do wykrycia, że fraza zmieniła się w międzyczasie)
+  base         String
+  /// proponowany tekst; "" = bez zmiany tekstu
+  proposal     String    @default("")
+  comment      String    @default("")
+  /// „OK, bez zmian” — pozycja przejrzana
+  reviewed     Boolean   @default(false)
+  /// DRAFT | SUBMITTED | DEPLOYED | REJECTED | STALE
+  status       String    @default("DRAFT")
+  rejectReason String?
+  decidedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([inviteId, phraseId, slot])
+  @@index([lang, phraseId])
+  @@index([slot])
+}
+
+/// Tura zgłoszenia poprawek („Gotowe — przekazuję poprawki”); kolejne zgłoszenie tego samego tłumacza = nowa tura.
+model TranslationRound {
+  id               String    @id @default(cuid())
+  inviteId         String
+  no               Int
+  lang             String
+  /// WAITING (czeka na wdrożenie) | DEPLOYED (wdrożona)
+  status           String    @default("WAITING")
+  fixes            Int       @default(0)
+  comments         Int       @default(0)
+  generalNote      String    @default("")
+  /// klucz odczytu eksportu (GET /translations/export/<id>?k=…); wygasa po 14 dniach albo po wdrożeniu tury
+  readKey          String?
+  readKeyExpiresAt DateTime?
+  submittedAt      DateTime  @default(now())
+  deployedAt       DateTime?
+
+  @@index([status])
+  @@index([inviteId])
 }

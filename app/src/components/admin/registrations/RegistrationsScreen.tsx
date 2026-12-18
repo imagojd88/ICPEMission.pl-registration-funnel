@@ -25,6 +25,8 @@ import { DEFAULT_PRICING, addonLines, displayDietary, eventAddons, isDeclared, p
 import DietSummaryPanel from './DietSummaryPanel'
 import DeclarationSummaryPanel from './DeclarationSummaryPanel'
 import LodgingSummaryPanel from './LodgingSummaryPanel'
+import CardOverviewPanel from './CardOverviewPanel'
+import AdminCardModal from './AdminCardModal'
 import RegistrationEditForm from './RegistrationEditForm'
 import UnfinishedRegistrations from './UnfinishedRegistrations'
 import { useAutoRefresh } from '@/hooks/useAutoRefresh'
@@ -90,6 +92,7 @@ function RegistrationDrawer({
   onStatusChange,
   onEdit,
   onChanged,
+  onOpenCard,
 }: {
   registration: RegistrationDto
   /** event ma typy pokoi → edycja zgłoszenia ma sekcję „Pokoje” */
@@ -104,6 +107,8 @@ function RegistrationDrawer({
   onEdit: (r: RegistrationDto, section?: 'rooms') => void
   /** po przywróceniu / trwałym usunięciu: odśwież listę (drawer zamyka się sam) */
   onChanged: (message: string) => void
+  /** Karta Uczestnika (docs/24) — otwiera kartę zgłoszenia */
+  onOpenCard?: (registrationId: string) => void
 }) {
   const r = registration
   const fullName = `${r.contact.firstName} ${r.contact.lastName}`.trim()
@@ -490,6 +495,11 @@ function RegistrationDrawer({
               <Button size="sm" variant="outline" onClick={() => onEdit(r)}>
                 Edytuj zgłoszenie
               </Button>
+              {onOpenCard && (
+                <Button size="sm" variant="outline" onClick={() => onOpenCard(r.id)}>
+                  Karta uczestnika (podróż, paszport, diety, notatki)
+                </Button>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <Button
                   size="sm"
@@ -687,6 +697,9 @@ export default function RegistrationsScreen() {
   const [declCfg, setDeclCfg] = useState<DeclarationsConfig | null>(null)
   const [declOpen, setDeclOpen] = useState(false)
   const [declOnly, setDeclOnly] = useState(false)
+  // Karta Uczestnika (docs/24): zwijany przegląd kart eventu + otwarta karta zgłoszenia.
+  const [cardOpen, setCardOpen] = useState(false)
+  const [cardRegId, setCardRegId] = useState<string | null>(null)
 
   const [instances, setInstances] = useState<EventInstanceDto[]>([])
   const [selectedInstanceId, setSelectedInstanceId] = useState<string>('')
@@ -917,6 +930,23 @@ export default function RegistrationsScreen() {
           </button>
         )}
 
+        {selectedInstanceId && (
+          <button
+            type="button"
+            onClick={() => setCardOpen((v) => !v)}
+            aria-expanded={cardOpen}
+            className="text-sm font-medium px-3 py-2 rounded-[12px]"
+            style={{
+              background: cardOpen ? 'var(--brand-soft)' : 'var(--surface)',
+              color: cardOpen ? 'var(--brand)' : 'var(--ink)',
+              border: `1px solid ${cardOpen ? 'var(--brand)' : 'var(--border)'}`,
+              cursor: 'pointer',
+            }}
+          >
+            {cardOpen ? 'Ukryj: Karty uczestników' : 'Karty uczestników'}
+          </button>
+        )}
+
         {selectedInstanceId && declCfg && (
           <button
             type="button"
@@ -1011,6 +1041,11 @@ export default function RegistrationsScreen() {
           location={currentInstance?.location}
           onOpen={(r) => setOpenDrawer(r)}
         />
+      )}
+
+      {/* Karty uczestników — kompletność, diety do akceptacji, przyjazdy i transport (docs/24) */}
+      {cardOpen && selectedInstanceId && (
+        <CardOverviewPanel key={selectedInstanceId} instanceId={selectedInstanceId} eventTitle={eventTitle} onOpenCard={(id) => setCardRegId(id)} />
       )}
 
       {/* Filter bar */}
@@ -1219,12 +1254,22 @@ export default function RegistrationsScreen() {
           onMarkPaid={handleMarkPaid}
           onStatusChange={handleStatusChange}
           onEdit={(r, section) => { setOpenDrawer(null); setEditSection(section); setEditing(r) }}
+          onOpenCard={(id) => { setOpenDrawer(null); setCardRegId(id) }}
           onChanged={(message) => {
             setOpenDrawer(null)
             setSelected((prev) => { const next = new Set(prev); next.delete(openDrawer.id); return next })
             setNotice({ tone: 'ok', text: message })
             void loadRegs(selectedInstanceId)
           }}
+        />
+      )}
+
+      {/* Karta Uczestnika zgłoszenia */}
+      {cardRegId && (
+        <AdminCardModal
+          registrationId={cardRegId}
+          title={(() => { const r = regs.find((x) => x.id === cardRegId); return r ? `${r.contact.firstName} ${r.contact.lastName}`.trim() : '' })()}
+          onClose={() => setCardRegId(null)}
         />
       )}
 
